@@ -91,6 +91,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 153640727 | Grand Central | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=72f01064-9ea7-424a-97a0-897c63dc9bf9), [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=dcdadcb5-ef7f-48e3-9708-60435cd42491), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=2fa75982-9347-47c0-ab9d-5a1524a22840), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=69a6c086-7b63-4c33-a9ad-0539f2718d56), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=c9e2dd3c-a633-4cdf-846e-dcf4b0e0fab1) |
 | 102318274 | Alchemy Apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=4413ecb4-edfe-41da-9cf1-96d9efc62e56), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=cfd4d870-16ac-4db2-87fa-46dd9f2f41f5), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=abffc90a-f641-4205-8b18-a1de2356f57d) |
 | 1430664958 | Collegiate Madison | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=43b4c443-9cd6-4a13-aedc-4540096fa910), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=cfd4d870-16ac-4db2-87fa-46dd9f2f41f5), [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=04d9e797-2441-45dd-8e98-3101bc5ebd13) |
+| 603742823 | The Waterfront Apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=055f73eb-4bd9-4664-8666-05bdf8efecdc), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=185b7b5b-6726-44ed-a0fb-04b2aae131d1) |
 
 ## Buildings without a clear view
 
@@ -98,6 +99,7 @@ The number is the OpenStreetMap way or relation used in the game.
 - **The Lux (670996462)**: the curved front, the street side and part of the north side follow the photographs. A building site hides the south and east sides, which continue the gray metal walls.
 - **City View (102737840)**: the east side is only visible from far away.
 - **X01 (360724943)**: no photograph shows the south and west sides, which repeat the windows and balconies of the other two.
+- **The Waterfront (603742823)**: only the southeast end is visible, from about 100 meters away. The other sides repeat it.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
 - Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Small apartment lots with up to three floors are treated as frame houses. So are small buildings without a use tag, unless they stand among shops and offices.
 - **878041888** has a front porch in the photograph. Its mapped outline already reaches the sidewalk, so the model leaves the porch out.

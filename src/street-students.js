@@ -238,10 +238,34 @@ const collegiate={
   }
 };
 
+/* ---- The Waterfront -----------------------------------------------------
+ * Brown-red brick with tan end bays and a recessed top floor. Only the
+ * southeast end shows in the photographs; the other sides repeat it. */
+const russet=0x9a5c46,biscuit=0xc9a77d;
+const wfWindow=(p,o)=>bay(p,1.8,1.75,.7,{c:2,r:2,sash:W,glass:0x8fa1a8,lintel:0xc9b08c,...o});
+const wfBalcony=p=>bay(p,2.4,2.3,.12,{c:2,depth:.9,glass:0x5b666b,blind:false,balcony:{d:1.1,w:3,rail:'picket',tint:0x54575a,slab:0x8c8274}});
+const wfWall=(tint,...bays)=>[{h:3.6,n:1,wall:[S,0xb7a88f],bays:[bay(3.6,2,1.8,.9)],belt:0xc9b99d},
+  {n:4,wall:[B,tint],margin:.6,bays}];
+const waterfront={
+  masses:b=>[[b[6][0],16.9,wfBrick],[offset(b[6][0],-2.3),b[4],wfRoof]]
+};
+const wfBrick={
+  split:e=>e.len>14?[part(e,0,3.9,1),part(e,3.9,e.len-3.9,0),part(e,e.len-3.9,e.len,1)]:null,
+  pick:e=>e.part??2,
+  zones:[wfWall(russet,wfWindow(3.3),wfBalcony(3.5),wfWindow(3.3)),wfWall(biscuit,wfWindow(3.9)),wfWall(russet,wfWindow(3.2))],
+  crown:{type:'cornice',tint:0xb9a07c,d:.35},roof:0x99948a,plant:null
+};
+const wfRoof={
+  from:16.8,
+  zones:[{h:16.8,wall:[B,russet]},{h:4,n:1,wall:[P,0x5b6367],bays:[bay(3.4,2,2.2,.5,{c:2,glass:0x8fa1a8})]}],
+  crown:{type:'eave',tint:0x4b5154,d:.5},plant:0x6c7376
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
   [153640727,grandCentral],
   [102318274,alchemy],
   [1430664958,collegiate],
+  [603742823,waterfront],
 ];
