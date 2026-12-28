@@ -6,6 +6,7 @@ import {material} from './light.js';
 import {reliefMasks} from './landmark-relief.js';
 import {facadeGrid,reflectedFacadeShader} from './landmark-reflections.js';
 import {distantFacade} from './landmark-distance.js';
+import {picketShader} from './landmark-pickets.js';
 
 export const GLASS=-1,ENAMEL=-2,CUT_STONE=-3,OAK=-4,BRONZE=-5,
   COLUMN=-6,MILK_GLASS=-7,TERRACOTTA=-8,PAVING=-9,STAIR=-10,PATINA=-11,LETTERS=-12;
@@ -14,6 +15,12 @@ export const PAINTED_SASH=-13,IRON_SASH=-14,GLASS_BLOCK=-15,CREST=-16,
 export const VOLUTE=-22,CARTOUCHE=-23,FRET=-24,ROSETTE=-25,LEADED=-26;
 export const STRAP=-27,CORBEL=-28,DATE=-29;
 export const GRANITE=-30,BUFF_BRICK=-31,LOUVRES=-32;
+export const SIDING=-33,PANELS=-34,PICKETS=-35;
+// Distant elevations: a whole wall, or one column of bays, in a single quad.
+// U counts bays, V counts floors, and the tint is the wall.
+export const FAR_BRICK=-36,FAR_WALL=-37,FAR_STRIP=-38;
+// Modular brick of any color, for the ordinary buildings on the streets.
+export const STREET_BRICK=-39;
 
 // Roman capitals for metal lettering, packed into a single mipmapped mask.
 // The geometry only has to carry a quad per glyph, independent of font size.
@@ -81,7 +88,7 @@ function reflectionGrid(world){
   return t
 }
 
-const surfaceShader=`
+const surfaceShader=picketShader+`
 uniform sampler2D letterMask,canopyAtlas,treeGrid;
 vec2 facadePoint(vec3 p,vec3 n){
   vec3 a=abs(n);
@@ -322,9 +329,10 @@ void main(){
     gl_FragColor=vec4(fogged(color,vP),1.);
     return;
   }
+  float rail=id==-35.?cutPickets(vUv):1.;
   vec2 p=facadePoint(vP,n);
   vec3 speckle=tex(31.,p*vec2(.532,.177)).rgb;
-  vec3 base=vColor,lightAdd=vec3(0.);
+  vec3 base=vColor*rail,lightAdd=vec3(0.);
   float sh=visibility(vP,n);
   float sunlit=mix(1.,sh*smoothstep(.0,.148,dot(n,sun)),lowSun());
   if(id==-2.||id==-5.){
@@ -369,6 +377,37 @@ void main(){
     float sharp=1.-smoothstep(.09,.611,fwidth(pitch.y));
     float slat=.663+.65*fract(pitch.y);
     base*=mix(.828,slat,sharp)*(1.-.37*smoothstep(.479,.494,abs(fract(pitch.x)-.5)));
+  }else if(id==-33.){
+    // Lapped boards. The lower edge of each course throws a thin shadow.
+    float lap=p.y*7.3,f=fract(lap);
+    float sharp=1.-smoothstep(.13,.62,fwidth(lap));
+    base*=mix(.958,.93+.085*f-.31*(1.-smoothstep(.02,.15,f)),sharp);
+    base*=.945+.07*speckle.g+.045*mix(.5,hash12(vec2(floor(lap),7.)),sharp);
+  }else if(id==-34.){
+    // Cassette and fibre-cement panels, with dark open joints. Follow the
+    // wall itself so the joint spacing is the same on a diagonal street.
+    vec2 q=vec2(dot(vP.xz,vec2(n.z,-n.x)),vP.y)/vec2(1.22,.784);
+    vec2 cell=floor(q),e=min(fract(q),1.-fract(q))*vec2(1.22,.784);
+    float px=max(fwidth(q.x),fwidth(q.y));
+    float sharp=1.-smoothstep(.06,.4,px);
+    float joint=1.-smoothstep(.008,.013+px*.7,min(e.x,e.y));
+    base*=mix(1.,.93+.14*hash12(cell+floor(n.xz*9.)),sharp);
+    base*=(1.-.24*joint*sharp)*(.96+.07*speckle.g);
+  }else if(id==-39.){
+    // Running bond at true size: 203 mm bricks in 68 mm courses.
+    vec2 q=p/vec2(.2032,.0677);
+    q.x+=.5*mod(floor(q.y),2.);
+    vec2 cell=floor(q),e=min(fract(q),1.-fract(q))*vec2(.2032,.0677);
+    vec2 w=fwidth(p);
+    float sharp=1.-smoothstep(.012,.05,max(w.x,w.y));
+    float joint=1.-smoothstep(.0035,.0065+max(w.x,w.y)*.8,min(e.x,e.y));
+    float fire=hash12(cell+floor(n.xz*7.));
+    float patchy=tex(31.,p*vec2(.089,.054)).g;
+    base=mix(vec3(dot(base,vec3(.299,.587,.114))),base,.8);
+    vec3 mortar=mix(vec3(.62,.59,.54),base,.35);
+    base*=1.+sharp*(.34*fire-.2)*step(.0,fire);
+    base=mix(base,mortar,joint*sharp*.8+.1*(1.-sharp));
+    base*=.86+.09*speckle.b+.15*patchy;
   }else if(id==-31.){
     // Cream brick, with the same fired faces and recessed mortar as the
     // red clay courses. Desaturate before applying the local wall tint.

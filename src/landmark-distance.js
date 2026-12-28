@@ -1,11 +1,12 @@
 import {common,material,objVert} from './light.js';
 import {sashShadow} from './landmark-reflections.js';
+import {picketShader} from './landmark-pickets.js';
 
 // Most distant city blocks have no cutouts at all. In that case remove
 // every discard at compile time so buildings hidden by the hill, foliage
 // and nearer wings can use early depth rejection. Keep the same wall and
 // sash atlas coordinates at all three geometry levels.
-const fragment=sashShadow+`
+const fragment=facade=>sashShadow+(facade?picketShader:'')+`
 varying vec3 vP,vN,vColor;
 varying vec2 vUv;
 varying float vTile;
@@ -13,6 +14,11 @@ varying float vTile;
 uniform sampler2D letterMask;
 #endif
 
+// The average of the bricks and mortar drawn by the near shader.
+vec3 streetBrick(vec3 c){
+  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,.8);
+  return mix(c,mix(vec3(.62,.59,.54),c,.35),.1)*.98;
+}
 vec3 stoneColor(float tile,vec2 st){
   vec3 c=tex(tile,st).rgb;
   if(tile==7.)c=mix(c,tex(39.,st).rgb,.218)*vec3(.906,.862,.841)+.023;
@@ -141,6 +147,22 @@ void main(){
     vec3 clay=tex(7.,p*.92).rgb;
     base*=.264+1.21*clay.r+.182*(clay.g-clay.r);
   }
+  else if(id==-33.)base*=.958;
+  else if(id==-34.)base*=.98;
+  else if(id==-35.)base*=cutPickets(vUv);
+  else if(id==-39.)base=streetBrick(base);
+  else if(id<=-36.&&id>=-38.){
+    if(id==-36.)base=streetBrick(base);
+    // Box-filter the opening so the rows fade out instead of shimmering.
+    vec2 w=max(fwidth(vUv),vec2(.0001)),c=abs(fract(vUv)-vec2(.5,.52));
+    vec2 k=clamp((vec2(id==-38.?.6:.245,.26)-c)/w+.5,0.,1.);
+    k=mix(k,vec2(id==-38.?1.:.49,.52),smoothstep(.4,1.,w));
+    vec3 ray=reflect(normalize(vP-cameraPosition),n);
+    vec3 pane=mix(vec3(.181,.174,.145),vec3(.216,.303,.349),smoothstep(.018,.242,ray.y));
+    pane=lateReflection(pane,ray,n)*(.74+.16*hash12(floor(vUv)));
+    glass=k.x*k.y;
+    base=mix(base,pane,glass);
+  }
   else if(id==-6.)base*=.994;
   else if(id==-11.&&base.r<.36)base=mix(base,vec3(.118,.311,.281),.41);
   else if(id==-9.||id==-10.)base*=.93;
@@ -178,7 +200,7 @@ export function distantFacade(light,landmark,mask){
   if(!shaders[index]){
     const flags=landmark?'#define LANDMARK\n':'';
     const uniforms=landmark?{...light.u,letterMask:{value:mask}}:light.u;
-    const shader=material(uniforms,objVert,flags+common+fragment);
+    const shader=material(uniforms,objVert,flags+common+fragment(landmark));
     shader.name=landmark?'Distant landmarks':'Distant masonry';
     shaders[index]=shader
   }
