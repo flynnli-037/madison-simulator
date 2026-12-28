@@ -500,8 +500,18 @@ export function facadeMesh(batch,w,light,lod){
   if(typeof document==='undefined'||!light.plants?.uniforms?.trees)
     return batch.mesh(light.solid,lod!==2);
   const software=light.software&&light.u.highQuality.value<.5;
-  const decorated=batch.tile.some(t=>t<0||t>=16&&t<100);
-  if(!software&&(lod===0||lod===1&&decorated))
+  const special=t=>t<0||t>=16&&t<100;
+  const decorated=batch.tile.some(special);
+  // Reflections and rooms behind the glass are for landmarks at this range.
+  // Street buildings use the same materials all over town, and the distant
+  // shader draws every one of them.
+  const street=batch.street||[];
+  let k=0;
+  const landmark=lod===1&&decorated&&batch.tile.some((t,i)=>{
+    while(k<street.length&&i>=street[k][1])k++;
+    return special(t)&&!(k<street.length&&i>=street[k][0])
+  });
+  if(!software&&(lod===0||landmark))
     return batch.mesh(facadeMaterial(light,w),true);
   const far=distantFacade(light,decorated,decorated?atlas(light.solid):null);
   if(lod)return batch.mesh(far,lod!==2);

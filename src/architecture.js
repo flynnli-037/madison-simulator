@@ -118,7 +118,9 @@ export function building(m,b,w,lod){
   }
   const spec=hasLandmark(id)||historicIds(id)?null:streetSpec(b,w);
   if(spec){
+    const from=m.tile.length;
     dressed(m,b,w,lod,spec);
+    (m.street||=[]).push([from,m.tile.length]);
     m.at();return
   }
   const style=design(b),{tint,tile,window,home,small,historic}=style;
