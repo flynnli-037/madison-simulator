@@ -39,10 +39,13 @@ const x01Balcony=p=>loggia(p,2.5,chrome);
 const x01Wall=(...bays)=>[{h:5.2,n:1,wall:[B,sand],bays:[bay(5.2,1.5,2.4,.9,{c:2,glass:0x59656c})]},{n:7,wall:[B,sand],margin:.4,bays}];
 const x01={
   masses:b=>{
-    const c=corner(b),x=c(36)[0]+2.4,main=span(4,36).map(c);
+    // The lobby roof ends just behind the jog on University Avenue.
+    // Cut the slanted west wall at that depth so both pieces meet.
+    const c=corner(b),z=c(1)[1]+1.55,t=(z-c(0)[1])/(c(37)[1]-c(0)[1]);
+    const west=[c(0)[0]+t*(c(37)[0]-c(0)[0]),z],east=[c(4)[0],z];
     return [
-      [[...main,[x,c(36)[1]],[x,c(4)[1]]].flat(),b[4],x01Main],
-      [[...span(0,4).map(c),[x,c(4)[1]],[x,c(36)[1]],c(36),c(37)].flat(),20.7,x01Lobby]]
+      [[...span(4,37).map(c),west,east].flat(),b[4],x01Main],
+      [[...span(0,3).map(c),east,west].flat(),19.1,x01Lobby]]
   }
 };
 const x01Main={
@@ -58,9 +61,9 @@ const x01Main={
       {n:7,wall:[P,chrome],margin:.05,bays:[x01Glass({balcony:{d:1.4,w:2.9,rail:'picket',tint:chrome,slab:0xb9bcba}})]}]],
   crown:{type:'coping',tint:0xb99c70},plant:sand,
   extra(m,b,plan,lod){
-    // Three balconies look out over the roof of the lobby block.
+    // The two upper balconies look out over the lobby roof.
     if(lod===2)return;
-    const e=wallOf(plan,0);
+    const e=wallOf(plan,35);
     m.at(e.x,b[3],e.z,e.angle);
     for(const y of [20.9,24])m.box(e.len*.27,y,.65,3.4,.2,1.3,0xb9bcba,ENAMEL),
       m.panel(e.len*.27,y+.62,1.29,3.4,1.05,chrome,PICKETS,27,1)
@@ -271,15 +274,19 @@ const hbBalcony=(p=5.1)=>bay(p,p-1.6,2.2,.12,{c:3,sash:W,glass:0x7b878c,depth:.3
 const hbWall=(tint,...bays)=>[{h:3.4,n:1,wall:[S,0x5f5d5a],bays:[hbWindow(3.4)]},{n:7,wall:[S,tint],margin:.5,bays}];
 const humbucker={
   masses:b=>{
-    const c=corner(b),z=c(2)[1],back=[c(0)[0],z];
-    return [[[c(0),c(1),c(2),back].flat(),b[4],hbTower],[[back,c(2),c(3),c(4),c(5)].flat(),10.4,hbWing]]
+    // The 2017 Dane County returns put the break between the 26.4 m
+    // and 11 m roofs near z = 803. The eastern jog belongs to the tower.
+    const c=corner(b),z=c(4)[1]-3.2,west=[c(5)[0],z],east=[c(4)[0],z];
+    return [
+      [[c(0),c(1),c(2),c(3),east,west].flat(),b[4],hbTower],
+      [[west,east,c(4),c(5)].flat(),10.95,hbWing]]
   }
 };
 const hbTower={
   // From the street: a balcony, windows, two wide balconies, then gray.
-  split:e=>e.index===3?[part(e,0,4,1),part(e,4,10,0),part(e,10,20,1),part(e,20,e.len,2)]:
+  split:e=>e.index===5?[part(e,0,4.4,1),part(e,4.4,12.4,0),part(e,12.4,24.8,1),part(e,24.8,e.len,2)]:
     e.index===1?[part(e,0,8,2),part(e,8,12,3),part(e,12,e.len,0)]:null,
-  pick:e=>e.part??(e.index===2?2:0),
+  pick:e=>e.part??(e.index>=2?2:0),
   zones:[hbWall(oat,hbWindow(3.1,1.6)),hbWall(oat,hbBalcony(4.9)),hbWall(smoke,hbWindow(3.6)),hbWall(oat,hbBalcony(4))],
   crown:{type:'coping',tint:slip,h:.7,d:.2},plant:0x8a5a48
 };
@@ -287,14 +294,14 @@ const hbStreet=(...bays)=>[
   {h:3.6,n:1,wall:[S,oat],plinth:0x6a6865,bays,belt:slip,beltHeight:.5},
   {h:3.2,n:1,wall:[S,oat],bays,belt:slip,beltHeight:.5},{n:1,wall:[S,smoke],bays}];
 const hbWing={
-  split:e=>e.index===0?[part(e,0,7.6,0),part(e,7.6,11.2,1),part(e,11.2,e.len,0)]:null,
-  pick:e=>e.part||0,
+  pick:e=>e.index===0?1:0,
   zones:[hbStreet(hbWindow(3),hbWindow(3),hbWindow(3.3,2.4)),hbStreet(hbBalcony(3.6))],
   crown:{type:'coping',tint:slip,h:.85,d:.4},roof:0xb3aea3,plant:null,
   extra(m,b,plan,lod){
-    const e=wallOf(plan,4);
+    const e=wallOf(plan,3),x=e.len*.761;
     m.at(e.x,b[3],e.z,e.angle);
-    m.box(e.len*.66,3.7,.22,2.3,6.9,.44,0x2f5f8c,ENAMEL)
+    m.box(x,3.7,.22,2.3,6.9,.44,0x2f5f8c,ENAMEL);
+    if(lod<2)lettering(m,'1216',x,1.54,.453,1.034,.421,slip)
   }
 };
 
