@@ -185,8 +185,22 @@ const grandCentral={
   }
 };
 
+/* ---- Alchemy ------------------------------------------------------------
+ * Tan panels and dark bronze windows, set low in each floor. */
+const wheat=0xcdb48c,umber=0x4c4238;
+const alWindow=(p,w=1.6,o)=>bay(p,w,1.95,.6,{c:2,r:2,sash:I,glass:0x86939a,trim:umber,frame:umber,...o});
+const alWall=(tint,...bays)=>[{h:3.6,n:1,wall:[S,0xa39a8a],bays:[bay(4,2.3,2.2,.6,{c:2,glass:0x5c676c})],belt:0xb7a27c},
+  {wall:[P,tint],n:7,margin:.9,bays}];
+const alchemy={
+  pick:e=>e.index===9||e.index===0?1:e.index===12||e.index===14||e.index===10?2:0,
+  zones:[alWall(wheat,alWindow(3.4)),alWall(wheat,alWindow(3.3),alWindow(3.3),alWindow(2.6,.9,{c:1})),
+    alWall(0xaaa294,alWindow(3.3),alWindow(2.7,.9,{c:1,sash:W}))],
+  crown:{type:'coping',tint:0xb09a74,h:.5},plant:0xb8a684
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
   [153640727,grandCentral],
+  [102318274,alchemy],
 ];
