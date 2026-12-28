@@ -162,7 +162,7 @@ function farWindows(m,wall,zone,y0,y1,blind,rand,from,to){
         if(bay.arch)lunette(m,cx,b,ww,.07,bay.arch)
       }
       if(bay.balcony&&(k>0||!bay.balcony.up))balcony(m,cx,y0+k*H+.05,bay.balcony,r-l-.1);
-      else if(!far&&bay.juliet&&k>0)railing(m,cx-ww,cx+ww,y0+k*H+.12,.1,0,'picket',bay.juliet)
+      else if(!far&&bay.juliet&&(k>0||zone.n===1))railing(m,cx-ww,cx+ww,y0+k*H+.12,.1,0,'picket',bay.juliet)
     }
   }
 }
@@ -207,7 +207,7 @@ function windows(m,wall,zone,y0,y1,blind,rand,from,to){
         const trim=bay.trim??zone.trim??shade(scol,.92);
         shelf(m,L,R,a,-depth,skin+.001,shade(trim,.94));
         shelf(m,L,R,b,-depth,skin+.001,shade(trim,.55),false);
-        if(rand()<.38){
+        if(rand()<.38&&bay.blind!==false){
           const drop=(b-a)*(.18+.5*rand());
           m.panel(cx,b-drop/2,-depth+.012,2*ww-.09,drop,rand()<.5?0xcfc8b8:0xb9b7ae)
         }
@@ -220,7 +220,7 @@ function windows(m,wall,zone,y0,y1,blind,rand,from,to){
         if(bay.ac&&rand()<.72)block(m,cx+ww*.36,a-.27,.1,.68,.42,.3,0x8d877c)
       }
       if(bay.balcony&&(k>0||!bay.balcony.up))balcony(m,cx,y0+k*H+.05,bay.balcony,r-l-.1);
-      else if(bay.juliet&&k>0)railing(m,L,R,y0+k*H+.12,.07,0,'picket',bay.juliet)
+      else if(bay.juliet&&(k>0||zone.n===1))railing(m,L,R,y0+k*H+.12,.07,0,'picket',bay.juliet)
     }
     face(m,L,R,done,y1,scol,stile,skin);
     if(near&&open)for(const s of [-1,1]){
@@ -357,6 +357,11 @@ function penthouse(m,b,plan,top,tint){
   }
 }
 
+/** A stretch of a wall, from l to r, that uses its own set of zones. */
+export function part(e,l,r,zones){
+  const len=r-l,mid=(l+r)/2;
+  return {...e,part:zones,len,x:e.x+e.dx*l,z:e.z+e.dz*l,mx:e.x+e.dx*mid,mz:e.z+e.dz*mid}
+}
 /** Build one ordinary street building from its description. */
 export function streetBuilding(m,b,w,lod,spec){
   const plan=survey(b,w),base=b[3],h=b[4],top=base+h,rand=random(b[0]^0x5bd1);
@@ -364,7 +369,7 @@ export function streetBuilding(m,b,w,lod,spec){
   const roof=spec.mansard?Math.min(3.6,h*.3):0;
   if(spec.mansard)m.at().flat(b[6].map(p=>offset(p,-1.5)),top,0x7f7a74,10,4);
   else m.at().flat(b[6],top,spec.roof??0xa9a49b,10,4.25);
-  for(const e of plan.walls){
+  for(const e of spec.split?plan.walls.flatMap(e=>spec.split(e)||[e]):plan.walls){
     const {len}=e,blind=e.party>1.5?e.party+.4:-9;
     const mode=spec.pick?spec.pick(e,b):0;
     let zones=Array.isArray(spec.zones[0])?spec.zones[mode]:spec.zones;
