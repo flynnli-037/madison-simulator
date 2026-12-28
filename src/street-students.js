@@ -198,9 +198,50 @@ const alchemy={
   crown:{type:'coping',tint:0xb09a74,h:.5},plant:0xb8a684
 };
 
+/* ---- Collegiate Madison -------------------------------------------------
+ * Brick with pale quoins and a steep green mansard. Tall white windows join
+ * the top two brick floors under pointed dormers. */
+const oxblood=0x8d5748,chalk=0xdcd6c6,verdigris=0x7fae99;
+const coWindow=(p,w=1.3)=>bay(p,w,1.75,.75,{c:2,r:2,sash:W,sill:chalk,glass:0x92a3a8});
+const coTall=(p,w=1.35)=>bay(p,w,4.7,.3,{c:2,r:5,sash:W,glass:0x92a3a8,blind:false,frame:chalk});
+const coWall=(...pitch)=>[
+  {h:3.9,n:1,wall:[S,0xd4d0c3],bays:[bay(3.7,2.6,2.7,.45,{c:3,glass:0x56645f,blind:false})],belt:chalk,beltHeight:.4,beltDepth:.2},
+  {h:11.6,n:4,wall:[B,oxblood],margin:1,bays:pitch.map(p=>coWindow(p)),belt:chalk},
+  {h:6.1,n:1,wall:[B,oxblood],margin:1,bays:pitch.map(p=>coTall(p))}];
+const collegiate={
+  pick:e=>e.index===1?1:0,
+  zones:[coWall(3.2),coWall(3.9,4.4,3.9)],
+  mansard:{tint:verdigris,tile:PANELS,dormers:false,trim:chalk},roof:0x6f8f80,
+  extra(m,b,plan,lod){
+    const eave=b[4]-3.6;
+    if(lod===2)return;
+    for(const e of plan.walls){
+      if(e.len<2)continue;
+      m.at(e.x,b[3],e.z,e.angle);
+      // Quoins are thin plates: there are too many of them for solid blocks.
+      if(!lod)for(const end of [0,1])for(let y=4.2,k=0;y<eave-.5;y+=.62,k++){
+        const w=k%2?.5:.78;
+        m.panel(end?e.len-w/2:w/2,y+.28,.035,w,.5,k%2?shade(chalk,.94):chalk,CUT_STONE)
+      }
+      if(e.len<12)continue;
+      // Pointed dormers rise from the eave to just over the roof.
+      const n=e.index===1?2:3;
+      for(let i=0;i<n;i++){
+        const x=e.len*(i+.5)/n,h=3.9,w=1.75,Y=eave+.1;
+        m.tri([x-w,Y,.24],[x+w,Y,.24],[x,Y+h,.24],chalk,CUT_STONE);
+        m.tri([x-w+.42,Y+.2,.28],[x+w-.42,Y+.2,.28],[x,Y+h-.8,.28],0x4d625b,ENAMEL);
+        m.quad([x+w,Y,.24],[x+w,Y,-2.2],[x,Y+h,-2.2],[x,Y+h,.24],shade(verdigris,.86),PANELS);
+        m.quad([x-w,Y,-2.2],[x-w,Y,.24],[x,Y+h,.24],[x,Y+h,-2.2],shade(verdigris,.86),PANELS)
+      }
+      if(e.index===1)m.oval(e.len/2,eave-3.2,.05,.55,.85,.09,chalk,14,4,CUT_STONE)
+    }
+  }
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
   [153640727,grandCentral],
   [102318274,alchemy],
+  [1430664958,collegiate],
 ];
