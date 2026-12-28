@@ -522,6 +522,18 @@ const homes=new Set(['house','detached','semidetached_house','residential','gara
 // Untagged outlines are houses in the neighborhoods, but sheds and plant
 // rooms on the campus itself. Leave those to the original generator.
 const onCampus=b=>b.x>-2300&&b.x<60&&b.z>-560&&b.z<560;
+// An untagged building among shops and offices is probably one of them.
+const trade=/^(retail|commercial|office|hotel|parking|industrial|warehouse|civic|government)$/;
+function amongShops(b,w){
+  const seen=new Set([b]);let shops=0;
+  for(let dx=-36;dx<=36;dx+=12)for(let dz=-36;dz<=36;dz+=12)for(const o of w.solid.get(b.x+dx,b.z+dz)){
+    if(o.type!=='building'||!o.b||seen.has(o.b))continue;
+    seen.add(o.b);
+    if(homes.has(o.b[2]))return false;
+    if(trade.test(o.b[2]))shops++
+  }
+  return shops>0
+}
 const chosen=new Map();
 /** Description of a street building, or null for the original generator. */
 export function streetSpec(b,w){
@@ -538,7 +550,7 @@ export function streetSpec(b,w){
     // apartments. Tell them from walk-ups by the size of the lot.
     else if(kind==='apartments'&&n<=3&&h<14&&(lot(b[6][0])?.size??0)<340&&(spec=houseSpec(b,w)));
     else if(kind==='apartments'&&h>6.4&&b.r>8)spec=apartments(r);
-    else if(homes.has(kind)||kind==='yes'&&!name&&!onCampus(b)||kind==='apartments'){
+    else if(homes.has(kind)||kind==='yes'&&!name&&!onCampus(b)&&!amongShops(b,w)||kind==='apartments'){
       if(h<13.5&&n<=3&&b.r<17)spec=houseSpec(b,w)
     }
   }
