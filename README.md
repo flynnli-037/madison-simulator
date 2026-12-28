@@ -135,6 +135,7 @@ The game combines surveyed building outlines and heights with original models. T
 
 - **Porter Boathouse** follows the lake-facing elevation, boat bays, windows and roof forms documented by [K E E Architecture](https://keearch.com/civiccultural/uw-madison-porter-boathouse), [VJAA](https://www.vjaa.com/porter-boathouse/) and [Wisconsin Athletics](https://uwbadgers.com/sports/2015/8/21/GEN_2014010131).
 - **Union South** uses [Wisconsin Union’s visitor photographs](https://union.wisc.edu/visit/union-south) for its entrance, sign, stepped upper storeys and curved roof.
+- **State Street, University Avenue and the downtown apartments** follow open [Panoramax](https://panoramax.xyz) street photographs by hobbesvsboyle (CC BY-SA 4.0). They guided the brick and panel colors, window rhythm, storefronts, balconies and signs of about 75 individual buildings. The photographs are not included. The [list of buildings and photographs](tests/street-references.md) also names the buildings that had no clear view and use a general Madison type instead.
 
 ## Graphics and testing
 

@@ -33,6 +33,14 @@ Ground, tree crowns and roof heights have been sampled and interpolated.
 https://www.usgs.gov/3d-elevation-program
 https://usgs-lidar-public.s3.amazonaws.com/WI_DaneCo_2017/ept.json
 
+STREET REFERENCES
+
+Colors, windows, storefronts and signs of the buildings on and around State
+Street were described from street photographs by hobbesvsboyle, published on
+Panoramax (https://panoramax.xyz) under CC BY-SA 4.0. No photograph is
+included. Business names appear as seen in 2025 and 2026 and do not imply
+any affiliation or endorsement.
+
 ART AND SOUND
 
 Original project work includes the title illustration, environment art,

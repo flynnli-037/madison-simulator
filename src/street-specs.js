@@ -183,7 +183,7 @@ export const streetSpecs=new Map(Object.entries({
     crown:{type:'eave',tint:0xaab0ae,d:.95}},
   // The Statesider: plain red brick over the old green and oxblood shopfronts.
   102352930:{
-    zones:[{h:7.1,type:'shop',wall:[ENAMEL,0x5e2429],unit:5.4,band:3.6,shops:[{sign:0x20372f,awning:[0x24473a]},{sign:0x20372f,awning:[0x24473a]}],belt:0x2a4a3f,beltTile:ENAMEL,beltDepth:.36},
+    zones:[{h:7.1,type:'shop',wall:[ENAMEL,0x5e2429],unit:5.4,band:3.6,shops:[{name:'POTBELLY',sign:0x20372f,awning:[0x24473a]},{sign:0x20372f,awning:[0x24473a]}],belt:0x2a4a3f,beltTile:ENAMEL,beltDepth:.36},
       {wall:[B,0xaa5c3d],floor:2.8,bays:[bay(3.6,1.35,1.3,.95,{c:1}),bay(3.3,1.35,1.3,.95,{c:1})],sill:0xa99a83}],
     signs:[{edge:2,x:.72,y:9.4,w:5.4,h:2.5,bg:0xc93043,text:'THE STATESIDER',size:.24},{edge:1,x:.8,y:9.4,w:5.4,h:2.5,bg:0xc93043,text:'THE STATESIDER',size:.24}]},
   // The Towers: dark brown brick, narrow fins and grouped openings.
