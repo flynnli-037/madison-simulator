@@ -297,6 +297,23 @@ const hbWing={
   }
 };
 
+/* ---- Vantage Point ------------------------------------------------------
+ * Dark red brick with wide black windows, black balconies in dark bays and
+ * gray upper floors on the west side. */
+const maroon=0x84402f,jet=0x33373a,iron=0x6e6c6b,pewter=0x7e8388;
+const vpWindow=(p,w=1.9)=>bay(p,w,2,.55,{c:2,r:2,sash:I,glass:0x7f949a,frame:jet});
+const vpBalcony=(p=4)=>bay(p,2.6,2.45,.12,{c:3,sash:I,glass:0x6c7f85,depth:.45,blind:false,strip:[P,0x33373a],balcony:{d:1.45,w:3.6,rail:'picket',tint:iron,slab:0x8b867d}});
+const vpWall=(...bays)=>[{h:6,n:2,wall:[B,maroon],plinth:0xa9a296,bays,belt:0xb7a78f},{n:6,wall:[B,maroon],bays}];
+const vantage={
+  pick:e=>e.index===2||e.index===1?1:e.index===7||e.index===5?2:e.index===3?3:0,
+  zones:[vpWall(vpWindow(3.2,2)),
+    vpWall(vpBalcony(),vpWindow(3.3),vpWindow(3.3),vpWindow(3.3),vpBalcony(),vpWindow(3.3),vpWindow(3.3),vpBalcony()),
+    [{h:6,n:2,wall:[B,maroon],plinth:0xa9a296,bays:[vpWindow(3.6)],belt:0xb7a78f},{h:6.4,n:2,wall:[B,maroon],bays:[vpWindow(3.6)]},
+      {n:4,wall:[P,pewter],bays:[vpWindow(3.4),vpWindow(3.4,1.6)]}],
+    vpWall(vpBalcony(3.8),vpWindow(3.8))],
+  crown:{type:'coping',tint:0x6b4034},plant:pewter
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
@@ -305,4 +322,5 @@ export const students=[
   [1430664958,collegiate],
   [603742823,waterfront],
   [159530353,humbucker],
+  [295320000,vantage],
 ];

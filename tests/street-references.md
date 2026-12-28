@@ -93,6 +93,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 1430664958 | Collegiate Madison | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=43b4c443-9cd6-4a13-aedc-4540096fa910), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=cfd4d870-16ac-4db2-87fa-46dd9f2f41f5), [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=04d9e797-2441-45dd-8e98-3101bc5ebd13) |
 | 603742823 | The Waterfront Apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=055f73eb-4bd9-4664-8666-05bdf8efecdc), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=185b7b5b-6726-44ed-a0fb-04b2aae131d1) |
 | 159530353 | Humbucker Apartments | [2025-10-30](https://api.panoramax.xyz/#focus=pic&pic=9e95c894-60a3-47e6-a9df-021c20f7a9a5), [2025-10-30](https://api.panoramax.xyz/#focus=pic&pic=c5d30c40-efa1-4497-83f4-4c4d4aa9e0b7), [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=bc12f8df-6362-4898-981c-ce3b8b3076d2), [2026-04-21](https://api.panoramax.xyz/#focus=pic&pic=224d902b-4908-4a77-825d-484b30039879) |
+| 295320000 | Vantage Point | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=60f4f877-a8b3-4428-bb13-b3da0ab741d2), [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=85721719-66ac-48fb-ba51-923dd5733372), [2026-01-03](https://api.panoramax.xyz/#focus=pic&pic=38562d26-44d4-41df-a7e3-70add3f0e6fb), [2026-01-03](https://api.panoramax.xyz/#focus=pic&pic=5aed1b54-c825-450a-a404-d010432b6012) |
 
 ## Buildings without a clear view
 
