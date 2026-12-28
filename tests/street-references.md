@@ -76,12 +76,20 @@ The number is the OpenStreetMap way or relation used in the game.
 | 733711345 | apartments | [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=936f8218-43a9-463f-b02b-a54b39443436) |
 | 102730964 | The Embassy | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=ac4ec3c7-6003-4825-b760-8fbbb4481264) |
 | 875584140 | shop beside 875584138 | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=1adfa59c-41cf-4397-b1be-359b8dff82c3), seen beside its neighbor |
+| 102371708 | apartments | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=f4794902-6c53-4962-a83e-fd32c280d322) |
+| 102746075 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=2ba0d214-1b62-4175-9e38-4b3eb5ba526f) |
+| 878041888 | apartments | [2026-04-21](https://api.panoramax.xyz/#focus=pic&pic=172ea837-9932-4f41-ba29-82aae03ed189) |
+| 102737844 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=7c9a0912-aac1-41a5-a2a5-75db206bd29f) |
+| 102726292 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e2538a01-9d73-441e-8bcf-8551c4653691) |
+| 102316443 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e0e62fad-5205-478e-b91c-1e066d4072a4) |
+| 102746065 | Ofek Shalom Co-Op | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=4614a853-5a1d-4100-8d62-b29638f71e71) |
+| 102737841 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=af13cbed-6f97-457e-9631-9c8377543018) |
 
 ## Buildings without a clear view
 
 - **The Lux (670996462)** and **Equinox (102386702)**: the available photographs show construction sites in front of or on the lot. **City View (102737840)** is hidden from the street. All three use a general apartment tower.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
-- Every other apartment building, shop, hotel and ramp uses one of the general types at the end of `src/street-specs.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Houses, and small apartment lots that are likely frame houses, keep the original generator.
+- Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Small apartment lots with up to three floors are treated as frame houses.
 
 ## Doors
 
