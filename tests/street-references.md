@@ -92,6 +92,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 102318274 | Alchemy Apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=4413ecb4-edfe-41da-9cf1-96d9efc62e56), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=cfd4d870-16ac-4db2-87fa-46dd9f2f41f5), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=abffc90a-f641-4205-8b18-a1de2356f57d) |
 | 1430664958 | Collegiate Madison | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=43b4c443-9cd6-4a13-aedc-4540096fa910), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=cfd4d870-16ac-4db2-87fa-46dd9f2f41f5), [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=04d9e797-2441-45dd-8e98-3101bc5ebd13) |
 | 603742823 | The Waterfront Apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=055f73eb-4bd9-4664-8666-05bdf8efecdc), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=185b7b5b-6726-44ed-a0fb-04b2aae131d1) |
+| 159530353 | Humbucker Apartments | [2025-10-30](https://api.panoramax.xyz/#focus=pic&pic=9e95c894-60a3-47e6-a9df-021c20f7a9a5), [2025-10-30](https://api.panoramax.xyz/#focus=pic&pic=c5d30c40-efa1-4497-83f4-4c4d4aa9e0b7), [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=bc12f8df-6362-4898-981c-ce3b8b3076d2), [2026-04-21](https://api.panoramax.xyz/#focus=pic&pic=224d902b-4908-4a77-825d-484b30039879) |
 
 ## Buildings without a clear view
 

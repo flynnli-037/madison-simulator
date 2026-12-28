@@ -261,6 +261,42 @@ const wfRoof={
   crown:{type:'eave',tint:0x4b5154,d:.5},plant:0x6c7376
 };
 
+/* ---- Humbucker ----------------------------------------------------------
+ * A tall block with solid brown balconies behind a three-floor street wing
+ * in gray and tan, trimmed with white. */
+const oat=0xc0aa88,smoke=0x77736e,cinnamon=0xa05f43,slip=0xe8e6df;
+const hbWindow=(p,w=1.8)=>bay(p,w,1.25,1.05,{c:2,sash:W,glass:0x9fb0b8});
+const hbBalcony=(p=5.1)=>bay(p,p-1.6,2.2,.12,{c:3,sash:W,glass:0x7b878c,depth:.3,strip:[S,shade(oat,.8)],balcony:{d:1.6,w:p-.1,rail:'panel',tint:cinnamon,slab:0x55504b}});
+const hbWall=(tint,...bays)=>[{h:3.4,n:1,wall:[S,0x5f5d5a],bays:[hbWindow(3.4)]},{n:7,wall:[S,tint],margin:.5,bays}];
+const humbucker={
+  masses:b=>{
+    const c=corner(b),z=c(2)[1],back=[c(0)[0],z];
+    return [[[c(0),c(1),c(2),back].flat(),b[4],hbTower],[[back,c(2),c(3),c(4),c(5)].flat(),10.4,hbWing]]
+  }
+};
+const hbTower={
+  // From the street: a balcony, windows, two wide balconies, then gray.
+  split:e=>e.index===3?[part(e,0,4,1),part(e,4,10,0),part(e,10,20,1),part(e,20,e.len,2)]:
+    e.index===1?[part(e,0,8,2),part(e,8,12,3),part(e,12,e.len,0)]:null,
+  pick:e=>e.part??(e.index===2?2:0),
+  zones:[hbWall(oat,hbWindow(3.1,1.6)),hbWall(oat,hbBalcony(4.9)),hbWall(smoke,hbWindow(3.6)),hbWall(oat,hbBalcony(4))],
+  crown:{type:'coping',tint:slip,h:.7,d:.2},plant:0x8a5a48
+};
+const hbStreet=(...bays)=>[
+  {h:3.6,n:1,wall:[S,oat],plinth:0x6a6865,bays,belt:slip,beltHeight:.5},
+  {h:3.2,n:1,wall:[S,oat],bays,belt:slip,beltHeight:.5},{n:1,wall:[S,smoke],bays}];
+const hbWing={
+  split:e=>e.index===0?[part(e,0,7.6,0),part(e,7.6,11.2,1),part(e,11.2,e.len,0)]:null,
+  pick:e=>e.part||0,
+  zones:[hbStreet(hbWindow(3),hbWindow(3),hbWindow(3.3,2.4)),hbStreet(hbBalcony(3.6))],
+  crown:{type:'coping',tint:slip,h:.85,d:.4},roof:0xb3aea3,plant:null,
+  extra(m,b,plan,lod){
+    const e=wallOf(plan,4);
+    m.at(e.x,b[3],e.z,e.angle);
+    m.box(e.len*.66,3.7,.22,2.3,6.9,.44,0x2f5f8c,ENAMEL)
+  }
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
@@ -268,4 +304,5 @@ export const students=[
   [102318274,alchemy],
   [1430664958,collegiate],
   [603742823,waterfront],
+  [159530353,humbucker],
 ];
