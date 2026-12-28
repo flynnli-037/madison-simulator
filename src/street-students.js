@@ -250,7 +250,8 @@ const waterfront={
   masses:b=>[[b[6][0],16.9,wfBrick],[offset(b[6][0],-2.3),b[4],wfRoof]]
 };
 const wfBrick={
-  split:e=>e.len>14?[part(e,0,3.9,1),part(e,3.9,e.len-3.9,0),part(e,e.len-3.9,e.len,1)]:null,
+  // The southeast gable is plain red brick from corner to corner.
+  split:e=>e.len>14&&e.nx+e.nz<1.2?[part(e,0,3.9,1),part(e,3.9,e.len-3.9,0),part(e,e.len-3.9,e.len,1)]:null,
   pick:e=>e.part??2,
   zones:[wfWall(russet,wfWindow(3.3),wfBalcony(3.5),wfWindow(3.3)),wfWall(biscuit,wfWindow(3.9)),wfWall(russet,wfWindow(3.2))],
   crown:{type:'cornice',tint:0xb9a07c,d:.35},roof:0x99948a,plant:null
