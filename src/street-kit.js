@@ -241,6 +241,30 @@ function windows(m,wall,zone,y0,y1,blind,rand,from,to){
   face(m,last,to,y0,y1,tint,tile,zone.pier&&bays.length?zone.pier:0)
 }
 
+// Numeric street addresses in short strokes, independent of the letter atlas.
+export function address(m,num,x,y,d,h,ink){
+  const digits={
+    0:[[1,0],[4,0],[5,1],[5,7],[4,8],[1,8],[0,7],[0,1],[1,0]],
+    1:[[1,6],[3,8],[3,0],[1,0],[5,0]],
+    2:[[0,7],[1,8],[4,8],[5,7],[5,5],[0,0],[5,0]],
+    4:[[4,0],[4,8],[0,3],[5,3]],
+    5:[[5,8],[0,8],[0,4],[4,4],[5,3],[5,1],[4,0],[0,0]],
+    6:[[5,8],[3,8],[0,5],[0,1],[1,0],[4,0],[5,1],[5,3],[4,4],[0,4]],
+    7:[[0,8],[5,8],[1,0]],
+    8:[[1,4],[0,5],[0,7],[1,8],[4,8],[5,7],[5,5],[4,4],[1,4],[0,3],[0,1],[1,0],[4,0],[5,1],[5,3],[4,4]],
+    3:[[0,8],[4,8],[5,7],[5,5],[4,4],[1,4],[4,4],[5,3],[5,1],[4,0],[0,0]],
+    9:[[5,4],[1,4],[0,5],[0,7],[1,8],[4,8],[5,7],[5,2],[3,0],[1,0]]
+  };
+  for(const [i,n] of [...num].entries()){
+    const points=digits[n].map(([u,v])=>[x+h*(i-(num.length-1)/2+(u-2.5)/8),y+h*(v-4)/8,d]);
+    for(let j=1;j<points.length;j++){
+      const [a,b]=points[j-1],[c,e]=points[j],s=h*.074/Math.hypot(c-a,e-b);
+      const dx=(e-b)*s,dy=(a-c)*s;
+      m.quad([a+dx,b+dy,d],[c+dx,e+dy,d],[c-dx,e-dy,d],[a-dx,b-dy,d],ink)
+    }
+  }
+}
+
 const plain=t=>t.toUpperCase().replace(/[^A-Z' ]/g,'').trim();
 export function lettering(m,text,x,y,d,width,height,tint){
   if(m.buildingLod<2)capitals(m,plain(text),x,y,d,width,height,tint)
@@ -407,7 +431,7 @@ export function streetBuilding(m,b,w,lod,spec){
     const mode=spec.pick?spec.pick(e,b):0;
     let zones=Array.isArray(spec.zones[0])?spec.zones[mode]:spec.zones;
     m.at(e.x,base,e.z,e.angle);
-    const level=u=>{const [X,,Z]=m.point(u,0,.3);return w.floor(X,Z)-base};
+    const level=(u,d=.3)=>{const [X,,Z]=m.point(u,0,d);return w.floor(X,Z)-base};
     const foot=Math.min(0,level(0),level(len/2),level(len))-.9;
     const fixed=zones.reduce((s,z)=>s+(z.h||0),0),avail=h-roof;
     const squeeze=Math.min(1,avail*(zones.some(z=>!z.h)?.72:1)/Math.max(.1,fixed));
@@ -419,7 +443,8 @@ export function streetBuilding(m,b,w,lod,spec){
       // An upper block starts at the roof of the block that carries it.
       if(spec.from&&y1<spec.from+.3){y=y1;continue}
       const shops=zone.type==='shop'&&(e.street<24||e.path<7||zone.always)&&e.party<1.5&&len>2.1;
-      if(len<1.35||blind>=y1||zone.type==='shop'&&!shops&&(len<4||blind>0)){
+      if(zone.draw&&blind<0)zone.draw(m,e,y1,level,foot);
+      else if(len<1.35||blind>=y1||zone.type==='shop'&&!shops&&(len<4||blind>0)){
         face(m,0,len,y0,y1,tint,tile)
       }else if(shops)shopfront(m,e,zone,y,y1,level,foot,e===plan.front||!!zone.always);
       else if(zone.type==='deck')deck(m,e,zone,Math.max(y0,y-.6),y1);

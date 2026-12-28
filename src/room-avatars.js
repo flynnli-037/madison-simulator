@@ -3,7 +3,7 @@ import {clamp} from './geo.js';
 import {Footprints} from './life-shadows.js';
 import {animateStudent,reachTarget,shoulderPoint} from './people.js';
 import {Vehicles,pedals,spindle,crankHeight} from './room-vehicles.js';
-import {Batch} from './mesh.js';
+import {Angler} from './room-angler.js';
 import {bridgeFloor} from './park-bridge.js';
 import {visitorFor} from './life-visitor.js';
 
@@ -75,54 +75,6 @@ function sit(record,time){
     m[s+'shoe'].makeRotationX(reclined?-1.21:-1.09).setPosition(ankle);
     const wrist=reclined?new V(j*.283,.752,-.197):new V(j*.333,0,0).applyMatrix4(parts.paddle.matrix);
     hand(actor,j,wrist,-j*.255)
-  }
-}
-
-// The cast endpoint is relative to the angler. All line points stay in
-// world space so the lure won't move when the player turns to look back.
-class Cast{
-  constructor(game){
-    const m=new Batch();
-    m.tube([0,0,-.355],[0,0,.124],.017,.013,0x987459,9,0,1,true);
-    m.tube([0,0,.111],[0,0,1.894],.011,.003,0x212326,8);
-    m.tube([0,0,.039],[0,-.086,.065],.01,.012,0x323030,6);
-    m.tube([0,-.081,.028],[0,-.081,.111],.032,.034,0x75766f,9,0,1,true);
-    for(const z of [.125,.623,1.118,1.65,1.882])
-      m.tube([0,0,z-.01],[0,0,z+.01],.012-.004*z,.012-.004*z,0xedb144,6);
-    this.rod=new T.Mesh(m.geometry(),game.light.solid);
-    this.rod.name='Spinning rod';
-    const g=new T.BufferGeometry();
-    this.points=new T.BufferAttribute(new Float32Array(21*3),3).setUsage(T.DynamicDrawUsage);
-    g.setAttribute('position',this.points);
-    this.line=new T.Line(g,new T.LineBasicMaterial({color:0xd0d3bd,transparent:true,opacity:.64,depthWrite:false}));
-    this.line.frustumCulled=false;
-    game.scene.add(this.rod,this.line)
-  }
-  visible(v){this.rod.visible=this.line.visible=v}
-  update(actor,s){
-    const f=s.fishing,water=s.mode==='kayak';
-    const grip=new V(.167,water?.601:1.127,water?.336:.327);
-    const dir=new V(.058,Math.sin(f.pitch*Math.PI/180),Math.cos(f.pitch*Math.PI/180)).normalize();
-    hand(actor,1,grip.clone().addScaledVector(dir,-.066),-.2);
-    hand(actor,-1,new V(-.031,grip.y-.07,grip.z+.038),.25);
-    actor.mesh.updateMatrix();
-    this.rod.position.copy(grip).applyMatrix4(actor.mesh.matrix);
-    this.rod.quaternion.setFromUnitVectors(new V(0,0,1),dir.applyQuaternion(actor.mesh.quaternion));
-    const tip=this.rod.position.clone().addScaledVector(dir,1.894);
-    const end=new V(s.x+f.dx,f.dy,s.z+f.dz);
-    const droop=Math.min(.94,tip.distanceTo(end)*.038)*(1-f.tension);
-    const v=new V();
-    for(let i=0;i<this.points.count;i++){
-      const a=i/(this.points.count-1);
-      v.lerpVectors(tip,end,a);
-      this.points.setXYZ(i,v.x,v.y-droop*4*a*(1-a),v.z)
-    }
-    this.points.needsUpdate=true;
-    this.visible(true)
-  }
-  dispose(){
-    this.rod.removeFromParent();this.line.removeFromParent();
-    this.rod.geometry.dispose();this.line.geometry.dispose();this.line.material.dispose()
   }
 }
 
@@ -212,8 +164,8 @@ export class Company{
       if(parts.paddle)parts.paddle.visible=!s.fishing
     }
     if(s.fishing&&d<86){
-      r.cast??=new Cast(this.game);
-      r.cast.update(actor,s)
+      r.cast??=new Angler(this.game);
+      r.cast.update(actor,s,dt,hand)
     }else r.cast?.visible(false);
     wave(actor,since);
     if(actor.visitor){

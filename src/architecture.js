@@ -37,8 +37,15 @@ import {universitySquare} from './landmark-university-square.js';
 import {streetBuilding as dressed} from './street-kit.js';
 import {streetSpec} from './street-specs.js';
 import {libraryId} from './library-site.js';
+import {ovation} from './landmark-ovation.js';
+import {globe} from './landmark-globe.js';
+import {olive} from './landmark-oliv.js';
+import {northModels} from './henry-north.js';
+import {gorhamModels} from './henry-gorham.js';
 
-const universityAvenue=new Map([
+const streetLandmarks=new Map([
+  ...northModels,...gorhamModels,[1059739111,olive],
+  [880849781,ovation],[425416196,globe],
   [39201161,lathrop],[39015616,mcardle],[49982700,kohl],[-18849422,elvehjem],
   [37749302,hasler],[37749299,waterScience],
   [1391651477,morgridge],[1531310168,levy],[916831421,bakke],
@@ -155,7 +162,7 @@ export function building(m,b,w,lod){
   if(district==='village'||district==='eagle'||district==='heights')return apartments(m,b,w,lod,district);
   if(district==='greenhouse')return greenhouse(m,b,w,lod);
   if(district==='ashlar')return kronshage(m,b,w,lod);
-  const streetBuilding=universityAvenue.get(id);
+  const streetBuilding=streetLandmarks.get(id);
   if(id===173710620&&rings[0].length===72||id===173710621&&rings[0].length===76)return courts(m,b,w,lod);
   if(id===1543013592&&rings[0].length===50)return athletic(m,b,w,lod);
   if(id===295708135&&rings[0].length===46)return chazen(m,b,w,lod);

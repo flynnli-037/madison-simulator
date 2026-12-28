@@ -252,6 +252,8 @@ void main(){
   float distanceToEye=length(eye);
   vec2 outside=max(bounds.xy-position.xz,position.xz-bounds.zw);
   float farSide=1.-smoothstep(-32.,.1,max(outside.x,outside.y));
+  // Keep the coarse backdrop below the extended State Street terrain.
+  if(position.x>=768.&&position.x<1024.&&position.z>0.&&position.z<512.)farSide=1.;
   float nearLimit=highQuality<.5?446.:highQuality<1.5?704.:940.;
   if(tile>1.5&&tile<2.5){
     nearLimit=highQuality<.5?393.:highQuality<1.5?658.:892.;

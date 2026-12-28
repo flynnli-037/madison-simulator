@@ -3,6 +3,7 @@ import {Grid,dist,clamp} from './geo.js';
 import {release} from './mesh.js';
 import {buildGround} from './ground.js';
 import {WalkField} from './walk-surface.js';
+import {terrain} from './henry.js';
 import {cityBlock} from './architecture.js';
 import {updateCanopy} from './near-canopy.js';
 import {stand} from './foliage.js';
@@ -62,7 +63,10 @@ export class WorldStream{
         [q===0?26:33+level*7,104+level*(q===0?60:87)]:[97,313+level*42,571+level*68];
       for(let i=Math.floor((px-max)/size);i<=Math.floor((px+max)/size);i++)for(let j=Math.floor((pz-max)/size);j<=Math.floor((pz+max)/size);j++){
         const x=i*size,z=j*size;
-        if(kind==='g'&&(x<minX||z<minZ||x>=maxX||z>=maxZ))continue;
+        if(kind==='g'){
+          if(x<minX||z<minZ||z>=maxZ)continue;
+          if(x>=maxX&&(!w.east||x>=terrain.east||z<terrain.north||z>=terrain.south))continue;
+        }
         const items=grid?.get(x,z);
         if(grid&&!items.length)continue;
         const d=dist(px,pz,clamp(px,x,x+size),clamp(pz,z,z+size));

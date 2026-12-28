@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {Batch,shade} from './mesh.js';
 import {PI, TAU, RAD, bbox, clamp, closest, dist, Grid, inPolygon, random} from './geo.js';
-import {lamp as mallLamp,planter as mallPlanter,furnishMall} from './mall-furniture.js';
+import {lamp as mallLamp,planter as mallPlanter,furnishMall,shelter} from './mall-furniture.js';
 import {car} from './life-motor.js';
 import {finish} from './life-enamel.js';
 import {StreetShadows} from './life-shadows.js';
@@ -308,11 +308,13 @@ function lots(w,tiles){
 }
 function renderProps(group,surface,lod,world){
   const m=new Batch();
+  let glass;
   for(const o of group){
     m.at(o.x,o.y,o.z,o.a);
     switch(o.kind){
       case 'mall-pot': mallPlanter(m,o,lod); break;
       case 'mall-light': mallLamp(m,lod); break;
+      case 'bus_shelter': glass=shelter(m,o,lod,world); break;
       case 'touring': tourer(m,lod); break;
       case 'street_lamp': lantern(m,lod,o.side); break;
       case 'traffic_signals': crossing(m,o,lod); break;
@@ -329,6 +331,13 @@ function renderProps(group,surface,lod,world){
   }
   if(!m.idx.length)return null;
   const obj=m.mesh(surface,lod<2);
+  if(glass){
+    obj.add(glass);
+    obj.geometry.addEventListener('dispose',()=>{
+      glass.geometry.dispose();
+      glass.material.dispose()
+    })
+  }
   obj.name='Campus furnishings';return obj
 }
 

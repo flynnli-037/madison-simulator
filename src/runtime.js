@@ -117,6 +117,7 @@ export class Runtime{
   }
   setPiers(show){
     if(!!show===this.world.summerPiers)return;
+    this.fishing?.stow();
     const {x,z}=this.state;
     this.rays.invalidate();
     this.lake.dispose?.();
@@ -144,6 +145,7 @@ export class Runtime{
     }
   }
   relocate(p){
+    this.fishing?.stow();
     this.apply();this.player.relocate(p);this.optics.temporal.reset();this.optics.rays.reset();
     this.bike.raising=this.state.mode==='bike'?1:0;
     this.recumbent.raising=this.state.mode==='recumbent'?1:0;
@@ -221,6 +223,7 @@ export class Runtime{
     // overlay across the dinghy, even on an immediate B-key switch.
     if(this.state.mode==='sail')this.kayak.raising=this.recumbent.raising=this.bike.raising=0;
     const showBoat=this.kayak.preparePose(camera,player,dt,photo,this.settings.reduce);
+    if(showBoat)this.fishing?.paddle(this.kayak);
     this.weather.wake.update(this.kayak,this.time,this.settings.reduce);
     updateSailing(this,this.settings.reduce||photo);
     if(this.friends?.room)this.friends.frame(camera,dt,this.time,q,photo);
@@ -230,10 +233,12 @@ export class Runtime{
     const reflections=save&&!this.software?Math.max(1,q):q;
     this.landscape.view.render(this.landscape.cells,camera,reflections>0&&camera.position.y<15&&camera.position.z<135);
     this.weather.reflect(renderer,scene,camera,this.time,reflections,force||moveLens||settle);
+    const fishing=this.fishing?.prepare(photo);
     if(save&&q>0&&!this.software)this.optics.photograph(scene,camera,this.time);
     else this.optics.render(scene,camera,this.time,save&&!this.compact?2:q);
     this.bike.render(renderer,camera,player,dt,photo,this.settings.reduce);
     this.recumbent.render(renderer,camera,player,dt,photo,this.settings.reduce);
-    if(showBoat)this.kayak.draw(renderer)
+    if(showBoat)this.kayak.draw(renderer);
+    if(fishing)this.fishing.draw(renderer)
   }
 }

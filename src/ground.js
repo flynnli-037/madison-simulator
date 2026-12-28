@@ -347,7 +347,7 @@ export function buildGround(w,light,x,z,lod,walk){
   const bank=shoulderField(w.roadsGrid.get(x,z),x,z);
   const extra=bank?{shoulders:{value:bank},tileOrigin:{value:new T.Vector2(x,z)}}:{};
   const defines=bank?{TEMIN:1}:{};
-  if(z===128&&x>=128&&x<768)defines.STATE_MALL=1;
+  if((z===128&&x>=128)||(z===256&&x>=768))defines.STATE_MALL=1;
   extra.grassMap={value:grassField()};
   if(!lod&&walk){defines.WALK_FIELD=1;Object.assign(extra,walk.u)}
   const shader=material({...light.u,...extra,groundMap:{value:t}},vert,frag,{defines});

@@ -38,7 +38,7 @@ for(let i=0;i<archive.readUInt16LE(end+10);i++){
   cursor+=46+n+archive.readUInt16LE(cursor+30)+archive.readUInt16LE(cursor+32)
 }
 assert.equal(cursor,end,'Corrupt ZIP index');
-for(const file of ['public/world/campus.gz','public/world/height.gz','public/world/backdrop.gz','public/world/light.gz','public/world/groves.gz','public/world/afternoon.gz','public/art/afternoon.webp','public/art/treeline-late.webp',
+for(const file of ['public/world/campus.gz','public/world/height.gz','public/world/backdrop.gz','public/world/light.gz','public/world/groves.gz','public/world/henry.gz','public/world/afternoon.gz','public/art/afternoon.webp','public/art/treeline-late.webp',
   'public/art/treeline.webp','public/art/perennials.webp','public/art/close.webp','public/art/close-maps.webp',
   'public/credits.txt','public/art/terrace.webp','public/art/relief.webp','public/art/woodland.gz','public/art/woodland.webp',
   'server/meeting.js','server/local.mjs','server/site.js','drizzle/0000_rooms.sql','scripts/build-rooms.mjs',
@@ -97,7 +97,7 @@ try{
   assert(ready.loaded>=2,'Expected both typefaces');
   const click=s=>page.locator(s).first().click();
   await click('#title [data-do=about]');
-  for(const f of ['credits.txt','campus.gz','height.gz','backdrop.gz','groves.gz','light.gz','afternoon.gz']){
+  for(const f of ['credits.txt','campus.gz','height.gz','backdrop.gz','groves.gz','henry.gz','light.gz','afternoon.gz']){
     const selector='#panel a[download="'+f+'"]';
     const type=await page.locator(selector).evaluate(a=>a.href.slice(0,5));
     assert.equal(type,'data:')

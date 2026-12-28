@@ -18,8 +18,9 @@ and combined with elevation records, inferred details and manual corrections.
 
 The complete processed database used by this edition is available at no
 charge under ODbL 1.0. Open About in either edition to download the Campus
-data, Height grid, Horizon, Shore trees and both lighting files. The source archive
-includes campus.gz, height.gz, backdrop.gz, groves.gz, light.gz and afternoon.gz under
+data, Height grid, Horizon, Shore trees, N Henry Street and both lighting files.
+The source archive includes campus.gz, height.gz, backdrop.gz, groves.gz,
+henry.gz, light.gz and afternoon.gz under
 public/world/. A hosted build supplies these under world/ relative to the
 game page. Keep this offer, the attribution and the license URL with any
 redistributed database copies. The README explains how to read the data.
@@ -47,6 +48,10 @@ Ground, tree crowns and roof heights have been sampled and interpolated.
 https://www.usgs.gov/3d-elevation-program
 https://usgs-lidar-public.s3.amazonaws.com/WI_DaneCo_2017/ept.json
 
+The N Henry addition also uses Mapzen Terrain Tiles from AWS Open Data.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
 STREET REFERENCES
 
 Colors, windows, storefronts and signs of the buildings on and around State
@@ -54,6 +59,10 @@ Street were described from street photographs by hobbesvsboyle, published on
 Panoramax (https://panoramax.xyz) under CC BY-SA 4.0. No photograph is
 included. Business names appear as seen in 2025 and 2026 and do not imply
 any affiliation or endorsement.
+
+The east blocks use additional storefront, transit and architectural
+references listed in tests/henry-references.md in the source archive.
+Store displays, tenant signs and some architectural dimensions are estimates.
 
 ART AND SOUND
 

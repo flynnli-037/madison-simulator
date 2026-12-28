@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
-const afloat=process.env.AFLOAT==='1';
+const afloat=process.env.AFLOAT==='1',fishing=process.env.ANGLING==='1';
 const base=process.env.URL||'http://127.0.0.1:5227/';
 const out=process.env.OUT||'../scratch',tag=process.env.TAG||'players-';
 mkdirSync(out,{recursive:true});
@@ -30,6 +30,7 @@ async function enter(link,phone){
   const url=new URL(link);
   url.searchParams.set('quality','performance');url.searchParams.set('rt','off');
   if(afloat){url.searchParams.set('mode','sail');url.searchParams.set('start','terrace');url.searchParams.set('light','afternoon')}
+  if(fishing){url.searchParams.set('mode','walk');url.searchParams.set('start','mendota')}
   await page.goto(url.href);
   await wait(page,()=>window.tour||document.querySelector('#panel[data-name=error]'));
   await page.evaluate(slow=>{
@@ -47,7 +48,7 @@ async function enter(link,phone){
     game.render=(dt,opt)=>{
       if(dt===0||opt?.force||game.force||!game.ready)draw(dt,opt)
     }
-  },afloat?'afloat':process.env.DRAW_LIMIT==='1');
+  },afloat||fishing?'afloat':process.env.DRAW_LIMIT==='1');
   await tap(page,'#play');
   await wait(page,()=>!document.querySelector('#hud').hidden&&document.querySelector('#loading').hidden);
   log('Ready',phone?'touch':'desktop');
@@ -105,7 +106,10 @@ try{
   await wait(a,()=>{const s=tour.state,p=[...tour.friends.room.peers.values()][0].motion.read(performance.now());
     return Math.hypot(s.x-p.x,s.z-p.z)>2});
   await tap(a,'.room-resume');
-  if(afloat){
+  if(fishing){
+    const {testFishing}=await import('./fishing-friends.mjs');
+    await testFishing({a,b,wait,log,out,tag})
+  }else if(afloat){
     const {testBoats}=await import('./two-boats.mjs');
     await testBoats({a,b,wait,log,out,tag})
   }else{
@@ -131,6 +135,7 @@ try{
   await tap(a,'[data-room="leave"]');
   assert.equal(await a.evaluate(()=>tour.friends.company),null);
   assert.deepEqual(errors,[]);
-  if(afloat)log('Consent, two boats, five rig channels and leaving passed.');
+  if(fishing)log('Consent, pier and kayak casting, visible lure, stowing and leaving passed.');
+  else if(afloat)log('Consent, two boats, five rig channels and leaving passed.');
   else log('No network calls before consent. Invitation, one mobile guest, meeting, wave, riding and leaving passed.')
 }finally{await browser.close()}

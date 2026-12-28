@@ -14,6 +14,8 @@ import {face} from './landmark-corridor-kit.js';
 import {houseSpec,lot} from './street-house.js';
 import {towers} from './street-towers.js';
 import {students} from './street-students.js';
+import {henryApartments} from './henry-apartments.js';
+import {henryShops} from './henry-shops.js';
 
 const B=STREET_BRICK,P=PANELS,S=CUT_STONE,W=PAINTED_SASH,I=IRON_SASH;
 // A bay: pitch, window width, height and sill, in metres.
@@ -289,12 +291,6 @@ export const streetSpecs=new Map(Object.entries({
     zones:[{h:5.4,type:'shop',wall:[B,0x5a4a43],unit:5.8,shops:[{sign:0x2f3032},{sign:0x2f3032},{sign:0x2f3032}],belt:0x3f3733},
       {wall:[B,0x7d6355],pier:.3,strip:[B,0x6d564b],floor:2.75,bays:[bay(2.7,1.35,1.3,.9),bay(1.7,.8,1.3,.9,{c:1})]}],
     signs:[{edge:3,x:.8,y:8.4,w:4.9,h:2.4,bg:0xc92f40,text:'THE TOWERS',size:.27}],crown:{type:'coping',tint:0x51443d}},
-  // oLiv: terracotta-colored brick to the street, charcoal set above.
-  1059739111:{
-    zones:[{h:4.9,type:'shop',wall:[B,0xa8633f],unit:7.6,post:.95,shops:[{name:'STUFFED OLIVE',sign:0x26282a},{sign:0x26282a},{sign:0x7b2d29},{sign:0x26282a}],belt:0xb9714c,beltTile:B},
-      {h:9.6,n:3,wall:[B,0xad6641],strip:[P,0x2a2c2f],margin:.8,bays:[bay(4.3,2.9,2.1,.5,{c:3}),bay(2.3,1,2.1,.5,{c:1}),bay(2.3,1,2.1,.5,{c:1})],belt:0xb87450,beltTile:B,beltDepth:.2},
-      {wall:[B,0x4d5155],bays:[bay(2.2,1,1.9,.6,{c:1}),bay(3.6,2.3,1.9,.6,{c:3}),bay(2.2,1,1.9,.6,{c:1}),door(3.8,2.4,{d:1.4,w:3.3,tint:0x2a2c2e,up:true})]}],
-    crown:{type:'coping',tint:0x33363a},deckRail:'glass',plant:0x5a5f63},
   // Hub: limestone and bronze portal on State Street, tan tower behind.
   245018515:{
     // The State Street side reads as six buildings, each with its own front.
@@ -439,21 +435,16 @@ export const streetSpecs=new Map(Object.entries({
   420979669:{zones:[{h:4,type:'shop',wall:[S,0xe7e6e2],unit:7,post:2.2,shops:[{name:'SEE',sign:0xe7e6e2,ink:0x1f1f20}]},{wall:[S,0xe9e8e4],sash:W,sill:0x2a2a2b,bays:[bay(3.2,1.05,1.9,.6,{frame:0x2b2c2e})]}],crown:{type:'cornice',tint:0x33302e,d:.6}},
   420979672:{zones:[{h:4,type:'shop',wall:[S,0xe7e6e2],unit:7,post:2.2,shops:[{sign:0xe7e6e2}]},{wall:[S,0xe9e8e4],sash:W,sill:0x2a2a2b,bays:[bay(3.2,1.05,1.9,.6,{frame:0x2b2c2e})]}],crown:{type:'cornice',tint:0x33302e,d:.6}},
   102352927:{zones:[{h:4,wall:[S,0xe3e0d8],n:1,bays:[bay(4.4,2.4,2.5,.4,{c:3})],belt:0xd4cfc4},{wall:[S,0xe6e3da],sash:I,bays:[bay(3.2,1.3,1.6)]}],crown:{type:'coping',tint:0xd9d5ca}},
-  875584142:{zones:[{h:4.3,type:'shop',wall:[B,0x4a332b],shops:[{sign:0x191919}]},{wall:[B,0x6f4436],pier:.18,sill:0xb9a585,bays:[bay(4.2,2.9,2,.6,{c:3,r:2})]}],crown:{type:'cornice',tint:0x8a7660,d:.75}},
   875584144:{ // Flatiron corner with a green oriel
     zones:[{h:4,type:'shop',wall:[S,0xe4e0d5],unit:4.8,shops:[{sign:0xe9e5da,sash:I}],belt:0xe9e5da,beltDepth:.3},{wall:[B,0x7e4335],n:2,sash:W,sill:0xd2bd95,lintel:0xd2bd95,bays:[bay(3.4,1.35,1.8,.7),bay(2.8,1,1.3,1.2)]}],crown:{type:'cornice',tint:0x2d4f42,d:.6},extra:turret},
   875584138:{zones:[{h:4,type:'shop',wall:[B,0x40312b],shops:[{sign:0x2b2420,name:'HAIR FORUM'},{sign:0x1f1f20}]},{wall:[B,0x74503f],sash:W,sill:0xb7a283,bays:[bay(3.7,2,1.7,.75)]}],crown:{type:'coping',tint:0xb08a5d,h:.6}},
   875584140:{zones:[{h:4,type:'shop',wall:[S,0xd7cdb9],shops:[{sign:0x3b2a26},{sign:0xe36f98,base:0xe06d96}]},{wall:[B,0x8a4a3b],sash:W,sill:0xcfc0a2,bays:[bay(3.5,1.5,1.75,.75)]}],crown:{type:'coping',tint:0xcdbf9f,h:.5,tile:S}},
   875584153:{zones:[{h:3.6,type:'shop',wall:[S,0xb9b0a0],unit:7,shops:[{name:'CULTURE COLLECTIVES',sign:0x1c1c1e,awning:[0x1f1f21]}]},{wall:[B,0xcda56c],bays:[bay(4.6,2.7,1.8,.5,{c:3,r:2})]}],crown:{type:'coping',tint:0xb18f60}},
   1421401863:{zones:[{h:4.2,type:'shop',wall:[B,0x7b4032],shops:[{sign:0x1f2c3c},{sign:0x23211f}]},{wall:[B,0x8b4d3b],sash:W,sill:0xc9b896,bays:[bay(3,1.25,1.75,.7)]}],crown:{type:'cornice',tint:0xc9b896,d:.4}},
-  425416186:{ // Yellow-brick corner at Johnson and Henry
-    zones:[{h:4.1,type:'shop',wall:[B,0xd4b26d],unit:7,post:1.4,shops:[{sign:0x25272a},{sign:0x25272a,awning:[0x222326]}],belt:0xe2c78c,beltTile:B},{wall:[B,0xe0c07b],sash:W,sill:0xd9c08c,lintel:0xecd59c,bays:[bay(3,1.1,1.8,.75)]}],crown:{type:'cornice',tint:0x6b3f2d,d:.75}},
-  425409550:{ // Skylight Apartments
-    zones:[{h:4.1,type:'shop',wall:[S,0x9d917d],unit:8,shops:[{sign:0x4b463e},{sign:0x3e3a35}]},{wall:[S,0xb3a68f],bays:[bay(2,1.05,1.9,.65)]}],crown:{type:'coping',tint:0xa89b85,h:.8,d:.14,tile:S}},
   102291502:{ // The Eleanor
     zones:[{h:4.1,type:'shop',wall:[B,0x54372e],shops:[shops.black,shops.plain,shops.blue],belt:0xd8cab0},{wall:[B,0x86483a],sash:W,sill:0xd2c3a5,bays:[bay(3.8,2.2,1.7,.75,{c:3}),bay(3,1.2,1.7,.75)]}],crown:{type:'cornice',tint:0xddd1ba,d:.55}},
   733711345:{zones:[{h:3.1,wall:[B,0x8e4a3a],bays:[bay(4,1.8,.9,1.3)],belt:0xd8c49b},{wall:[S,0xdbc79c],sash:W,bays:[bay(3.7,2.2,1.4,.9,{c:3})]}],crown:{type:'coping',tint:0xcdb88d}},
-}).map(([id,spec])=>[Number(id),spec]).concat(towers,students));
+}).map(([id,spec])=>[Number(id),spec]).concat(towers,students,[...henryApartments],[...henryShops]));
 
 /* ---- Everything without a clear photograph ------------------------------
  * These recipes summarise what the surveyed streets have in common. They

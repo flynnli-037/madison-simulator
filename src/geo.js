@@ -1,4 +1,5 @@
 import {onStateMall} from './state-street.js';
+import {addHenry,buildHenryHeight,henryFixtures,henryHeight,terrain} from './henry.js';
 import {unionFloor,unionWall,summitGrade} from './landmark-floor.js';
 import {gradePorticoes,porticoRings} from './portico-floor.js';
 import {libraryId,prepareLibrary,registerArcade} from './library-site.js';
@@ -101,9 +102,11 @@ export class Campus {
     restoreLinks(this);
     this.hillWalks=hillWalks(this.roads);
     prepareLibrary(this);
+    addHenry(this);
     const [a,b,c,d]=this.bounds,cols=this.cols=(c-a)/2+1;
     for(let i=0;i<elevation.length;i+=cols)for(let j=i+1;j<i+cols;j++)elevation[j]+=elevation[j-1];
     this.elevation=elevation;
+    if(this.east)this.henryField=buildHenryHeight(this);
     for(const key of ['buildings','roads','areas','trees','props','walls','gardens']){
       const grid=this[key+'Grid']=new Grid();
       for (const o of this[key]){
@@ -122,6 +125,7 @@ export class Campus {
       }
     }
     this.solid=new Grid(12);
+    if(this.east)henryFixtures(this);
     restoreSurfaces(this);
     gradeDrive(this);
     preparePiers(this);
@@ -191,6 +195,8 @@ export class Campus {
     for(const p of this.piers)this.piersGrid.extent(p,p[0],2);
   }
   altitude(x,z){
+    if(this.east&&x>terrain.west&&x<=terrain.east&&z>=terrain.north&&z<=terrain.south)
+      return henryHeight(this.henryField,x,z);
     const y=this.survey(x,z);
     if(x> -309&&x< -295&&z>177&&z<197)return summitGrade(x,z,y);
     return x>=-42&&x<=144&&z>=-20&&z<=60?waterfrontHeight(x,z,y):y;
@@ -216,14 +222,15 @@ export class Campus {
     const v=r+.46;this.solid.insert({x,z,r,type},x-v,z-v,x+v,z+v)
   }
   collide(x,z,r=.26){
-    if(x<this.minX||z<this.minZ||x>this.maxX||z>this.maxZ)return 'boundary';
+    if(x<this.minX||z<this.minZ||z>this.maxZ)return 'boundary';
+    if(x>this.maxX&&(!this.east||z<this.east.north||z>this.east.south||x>this.east.east))return 'boundary';
     if(this.floor(x,z)<.14)return 'lake';
     if(unionWall(x,z,r))return 'wall';
     for(const o of this.solid.get(x,z)){
       if(o.type==='swimObject'&&!this.summerPiers)continue;
-      if(o.type==='building'){
-        if(inPolygon(o.rings,x,z))return 'building';
-        for(const p of o.rings)if(closest(p,x,z,true).dist<r)return 'building';
+      if(o.rings){
+        if(inPolygon(o.rings,x,z))return o.type;
+        for(const p of o.rings)if(closest(p,x,z,true).dist<r)return o.type;
       } else if((x-o.x)**2+(z-o.z)**2<(r+o.r)**2)return o.type;
     }
     return null;

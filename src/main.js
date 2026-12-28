@@ -1,6 +1,8 @@
 import './style.css';
 import './hud.css';
 import './panels.css';
+import './fishing.css';
+import {Fishing} from './fishing.js';
 import {decorate,icon,$,all,showPage} from './interface.js';
 import {PLACES} from './places.js';
 import {dist,closest} from './geo.js';
@@ -43,7 +45,8 @@ const settings={
 let origin=resolveDestination(link.get('start'))||resolveDestination(stored.origin)||PLACES[0];
 const MODES=['walk','bike','recumbent','kayak','sail'];
 const isWheeled=m=>m==='bike'||m==='recumbent';
-const initialMode=MODES.includes(link.get('mode'))?link.get('mode'):stored.mode;
+let initialCast=link.get('fish')==='1';
+const initialMode=MODES.includes(link.get('mode'))?link.get('mode'):initialCast?'walk':stored.mode;
 const state={
   ...origin,speed:0,target:null,afternoon:settings.afternoon,mode:MODES.includes(initialMode)?initialMode:'walk',
   visited:new Set(Array.isArray(stored.visited)?stored.visited.filter(place):[])
@@ -91,6 +94,7 @@ function sound(){
 function mode(to){
   const prev=state.mode,wheeled=isWheeled(to);
   if(prev!==to){
+    game?.fishing?.stow();
     state.mode=to;
     if(player&&active()){
       if(isAfloat(to)||isAfloat(prev)){
@@ -129,6 +133,7 @@ function mode(to){
 }
 function unlock(){if(document.pointerLockElement)document.exitPointerLock?.()}
 function stop(){
+  game?.fishing?.suspend();
   cancelGuide();
   player?.stop();state.speed=0;
   unlock();cancelAnimationFrame(queued);queued=0;
@@ -142,7 +147,7 @@ function screen(to){
   action('friends').hidden=to!=='game';
   action('options').hidden=to!=='title';action('pause').hidden=to!=='game';
   document.body.classList.toggle('playing',to!=='title');
-  if(to==='title'){friends?.leave();audio.mode('title');return}
+  if(to==='title'){game?.fishing?.stow();friends?.leave();audio.mode('title');return}
   lastTick=lastDraw=performance.now();lastInfo=0;
   audio.mode('game');
   canvas.focus({preventScroll:true});
@@ -169,11 +174,12 @@ async function prepare(){
       guide=new Guide(player,atlas);
       helm=new SailingPanel({hud,player,guide,game,activity,active,
         focus:()=>canvas.focus({preventScroll:true}),dock:()=>mode('walk')});
+      game.fishing=new Fishing(game,{view:()=>view,guide,activity,physics,travel,mode,unlock});
       $('#map-thumb').prepend(atlas.mini);
       enableLook(canvas,player,{
         active,photo:()=>zoom,activity,
         moveTo:(x,y)=>{
-          if(view==='game')player.moveToPoint(game.camera,x,y);
+          if(view==='game'&&!game.fishing.busy)player.moveToPoint(game.camera,x,y);
           else if(view==='photo')setFocus(x/innerWidth,1-y/innerHeight)
         }
       });
@@ -224,7 +230,11 @@ async function travel(destination=origin){
     });
     loading.style.setProperty('--progress',1);
     await frame();
-    screen('game');firstWalk();friends.welcome()
+    screen('game');firstWalk();friends.welcome();
+    if(initialCast){
+      initialCast=false;
+      if(view==='game'&&(state.mode==='walk'||state.mode==='kayak'))game.fishing.toggle()
+    }
   }catch(err){
     if(err!==problem)console.error(err);
     screen('title');popup('error',err.message||String(err))
@@ -250,6 +260,7 @@ function cancelGuide(){
 }
 function assist(){
   if(!state.target||view!=='game')return;
+  game.fishing.stow();
   if(guide.active){cancelGuide();return}
   if(guide.start())toast(isTouch?'Use the stick or touch the view to take control':'Move or drag to take control',2400,'Navigation');
   else toast('Use the map to choose another route');
@@ -280,6 +291,7 @@ function areaName(nearest,distance){
   return 'Madison, Wisconsin'
 }
 function telemetry(start=false){
+  game.fishing.refresh(start);
   const {x,z,visited}=state;
   let nearest=null,best=Infinity;
   for(const p of PLACES){
@@ -323,7 +335,8 @@ function physics(now){
   if(view==='photo'&&state.mode==='sail'&&!player.keys.size&&!player.goal){lastTick=now;return}
   const dt=Math.min(.38,(now-lastTick)/1000);
   if(dt>.0003){
-    if(guide.active){
+    if(view==='game'&&game.fishing.busy)game.fishing.tick(dt);
+    else if(guide.active){
       guide.tick(dt);
       if(!guide.active){
         assistanceUI();
@@ -397,6 +410,7 @@ function dismiss(silent=false,back=false){
 }
 function photo(){
   if(!active())return;
+  game.fishing.suspend();
   cancelGuide();player.stop();unlock();hintOff();flash.classList.remove('visible');
   setZoom(1);setFocus();screen(view==='photo'?'game':'photo')
 }
@@ -501,6 +515,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');
   if(b?.dataset.do)dispatch(b.dataset.do);
   if(b?.dataset.start){
+    initialCast=false;
     origin=place(b.dataset.start);$('#origin').textContent=origin.name;
     persist();dismiss()
   }
@@ -539,6 +554,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(e.target instanceof HTMLInputElement&&key!=='Escape'&&key!=='KeyP'&&key!=='Enter')return;
+  if(game?.fishing?.key(e))return;
   if((key==='Enter'||key==='Space')&&e.target.closest('button'))return;
   const sailing=active()&&state.mode==='sail';
   if(active()&&(motionKeys.has(key)||sailing&&(key==='KeyZ'||key==='KeyX'))){
@@ -578,6 +594,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('keyup',e=>{
+  game?.fishing?.keyUp(e);
   if(player?.keys.has(e.code)){physics(performance.now());player.keys.delete(e.code)}
 });
 window.addEventListener('blur',()=>{cancelGuide();player?.stop()});

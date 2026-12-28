@@ -57,7 +57,8 @@ async function test(){
     for(let i=0;i<a.children.length;i++)check(a.children[i],b.children[i],id)
   };
   try{
-    for(const [x,z,yaw] of [[41,29,359],[-196,-13,279],[-690,-100,281],[120,218,11],[349,238,173],[461,242,258],[335,623,91],[505,802,46]]){
+    for(const [x,z,yaw] of [[41,29,359],[-196,-13,279],[-690,-100,281],[120,218,11],[349,238,173],[461,242,258],
+      [762,244,91],[796,214,47],[783,285,137],[335,623,91],[505,802,46]]){
       cam.position.set(x,w.floor(x,z)+1.7,z);
       cam.rotation.set(-.07,-yaw*Math.PI/180,0,'YXZ');
       cam.updateMatrixWorld();

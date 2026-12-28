@@ -53,7 +53,8 @@ for(const road of w.roads)if(road[0]===5){
   assert(w.street.get(p[0],p[1]).includes(road));
   assert.equal(w.roadsGrid.get(p[0],p[1]).includes(road),style!=='no'&&style!=='lines');
 }
-assert.deepEqual(crossings,{no:110,lines:271,ladder:43,other:651});
+// The N Henry addition has 16 parallel-line and 15 other crossings.
+assert.deepEqual(crossings,{no:110,lines:287,ladder:43,other:666});
 for(const [x,z,n] of [[-81,791,1],[-66,798,1],[-88,788,0],[-59,801,0],[65.7,850,4]]){
   const r=w.roadway(x,z);
   assert(r&&r[0]===n,'missing tunnel way at '+[x,z]);
