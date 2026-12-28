@@ -105,11 +105,10 @@ function halfTimber(m,b,plan){
     for(let i=0;i<n;i++)m.tube([i*u+.1,y+.1,.06],[i*u+u*.48,h-.1,.06],.07,.07,0x3a1d18,4,OAK)
   }
 }
-function turret(m,b,plan){
+function turret(m,b){
   // The green, two-storey oriel at the corner of State and Gorham.
-  const e=plan.walls.filter(e=>!e.ring&&e.party<2&&e.len>3).sort((a,c)=>a.street-c.street)[0];
-  if(!e)return;
-  const x=e.x,z=e.z,n=m.buildingLod===2?8:14,r=2.15,h=b[4];
+  // The surveyed outline already rounds this corner.
+  const x=650.2,z=252.4,n=m.buildingLod===2?8:14,r=2.15,h=b[4];
   m.at(x,b[3],z);
   const tier=(y,H,R,tint,tile,u=1)=>m.tube([0,y,0],[0,y+H,0],R,R,tint,n,tile,u);
   tier(4.1,.8,r,0x2c5142,ENAMEL);tier(4.9,1.9,r-.05,0x8ea2a6,W,1);tier(6.8,1.15,r,0x2c5142,ENAMEL);
@@ -137,6 +136,7 @@ function visor(depth,tint,soffit){
   return (m,b)=>course(m,b[6][0],b[3]+b[4]+.1,b[3]+b[4]+.62,depth,tint,ENAMEL,soffit)
 }
 
+const paulBase={h:5.6,wall:[S,0xc6b79a],n:1,bays:[bay(4.4,1.7,3.3,.9,{c:2,r:4,arch:0xd8caad})],belt:0xd4c6a9,beltDepth:.3};
 export const streetSpecs=new Map(Object.entries({
   // The James: black podium, red brick piers above, grey panels to the north.
   422842901:{
@@ -171,7 +171,7 @@ export const streetSpecs=new Map(Object.entries({
     crown:{type:'cornice',tint:0xdcc9a2,d:.45},plant:0xc9b48b},
   // Aberdeen: brown brick shaft on an arched stone base, slate mansard.
   102753416:{
-    zones:[{h:5.1,wall:[S,0xbfb094],bays:[bay(4.2,2,2.9,.9,{c:2,r:2,glass:0xb7bfc0})],n:1,sash:I,belt:0xcfc0a4,beltDepth:.3},
+    zones:[{h:5.1,wall:[S,0xbfb094],bays:[bay(4.2,2,2.7,.9,{c:2,r:2,glass:0xb7bfc0,arch:0xcdbfa3})],n:1,sash:I,belt:0xcfc0a4,beltDepth:.3},
       {wall:[B,0xa38a6d],sash:I,sill:0xb9a88a,bays:[bay(2.7,1.25,1.6),bay(2.7,1.25,1.6),bay(3.4,2.1,1.9,.5,{depth:.7,juliet:0x3c3d3e})]}],
     mansard:{tint:0x7a7670,trim:0xb3a589,pitch:3.6}},
   // Hampton Inn: terracotta end walls, long strips of glass, cream piers.
@@ -216,13 +216,15 @@ export const streetSpecs=new Map(Object.entries({
     crown:{type:'coping',tint:0xb6bcbc}},
   // Pres House Apartments: buff brick, tall balcony bays, limestone arcade.
   338130757:{
-    zones:[{h:5.2,wall:[S,0xd4c19a],n:1,bays:[bay(4,2.3,3.4,.35,{c:2,r:3})],sash:I,belt:0xdccba6,beltDepth:.28},
+    zones:[{h:5.2,wall:[S,0xd4c19a],n:1,bays:[bay(4,2.3,3.3,.35,{c:2,r:3,arch:0xdfceaa})],sash:I,belt:0xdccba6,beltDepth:.28},
       {wall:[B,0xd9bf8d],sill:0xcfbb95,bays:[bay(2.8,1.4,1.6),door(4,2.5,{d:1.5,w:3.4,tint:0x35383a,slab:0xcab893}),bay(2.8,1.4,1.6)]}],
     crown:{type:'coping',tint:0xd9c9a8,h:.5,d:.2,tile:S},extra:gables([[.5,9,3.7,0xd4c39f]])},
   // Saint Paul: banded brick, limestone arches, and the mosaic.
   360719081:{
-    zones:[{h:5.6,wall:[S,0xc6b79a],n:1,bays:[bay(4.4,1.7,3.6,.9,{c:2,r:4})],belt:0xd4c6a9,beltDepth:.3},
-      {wall:[B,0x8d5a4b],n:4,lintel:0xcbbb9c,sill:0xcbbb9c,bays:[bay(4.6,1.25,1.9,.7)]}],
+    pick:e=>e.nz<-.6&&e.len>6?1:0,
+    zones:[[paulBase,{wall:[B,0x8d5a4b],n:4,lintel:0xcbbb9c,sill:0xcbbb9c,bays:[bay(4.6,1.25,1.9,.7)]}],
+      // The mosaic and its arcade take the whole wall above the doors.
+      [paulBase,{wall:[B,0x8d5a4b]}]],
     crown:{type:'coping',tint:0xcdbd9e,h:.7,d:.24,tile:S},extra:mosaic},
   // Witte: exposed-aggregate parapets and continuous dark ribbons.
   153630414:{
