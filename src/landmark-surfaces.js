@@ -379,9 +379,11 @@ void main(){
     base*=mix(.828,slat,sharp)*(1.-.37*smoothstep(.479,.494,abs(fract(pitch.x)-.5)));
   }else if(id==-48.){
     // Lapped boards. The lower edge of each course throws a thin shadow.
-    float lap=p.y*7.3,f=fract(lap);
-    float sharp=1.-smoothstep(.1,.34,fwidth(lap));
-    base*=mix(.958,.93+.085*f-.31*(1.-smoothstep(.02,.15,f)),sharp);
+    // Widen and fade that line with the pixel, or it turns into moire.
+    float lap=p.y*7.3,f=fract(lap),px=max(fwidth(lap),.001);
+    float sharp=1.-smoothstep(.12,.42,px);
+    float line=clamp((.07-abs(fract(lap+.43)-.5))/px+.5,0.,1.)*min(1.,.14/px);
+    base*=mix(.958,.971+.085*f-.31*line,sharp);
     base*=.945+.07*speckle.g+.045*mix(.5,hash12(vec2(floor(lap),7.)),sharp);
   }else if(id==-49.){
     // Cassette and fibre-cement panels, with dark open joints. Follow the
