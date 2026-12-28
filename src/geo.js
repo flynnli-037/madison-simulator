@@ -1,4 +1,5 @@
 import {unionFloor,unionWall,summitGrade} from './landmark-floor.js';
+import {libraryId,prepareLibrary,registerArcade} from './library-site.js';
 import {creekLevel,reserveSpans,restoreSurfaces} from './campus-surfaces.js';
 import groves from './groves.json' with {type:'json'};
 import {restoreLinks} from './overpasses.js';
@@ -90,12 +91,13 @@ export class Campus {
     // constructing the spatial indices, including for older world packs.
     for(const road of this.roads)if(road[3]==='Observatory Drive'&&road[1]===78.8)road[1]=8;
     restoreLinks(this);
+    prepareLibrary(this);
     const [a,b,c,d]=this.bounds,cols=this.cols=(c-a)/2+1;
     for(let i=0;i<elevation.length;i+=cols)for(let j=i+1;j<i+cols;j++)elevation[j]+=elevation[j-1];
     this.elevation=elevation;
     for(const key of ['buildings','roads','areas','trees','props','walls','gardens']){
       const grid=this[key+'Grid']=new Grid();
-      for (const o of data[key]){
+      for (const o of this[key]){
         if(key==='buildings') grid.extent(o,o[6][0],3);
         else if(key==='roads'){
           // Keep all pedestrian links in the routing graph. A crossing
@@ -140,7 +142,8 @@ export class Campus {
     for (const b of this.buildings) {
       const [x,z,X,Z]=bbox(b[6][0]);
       b.x=(x+X)/2;b.z=(z+Z)/2;b.r=Math.hypot(X-x,Z-z)*.5;
-      this.solid.extent({type:'building',rings:b[6],b},b[6][0],.6);
+      this.solid.extent({type:'building',rings:b.groundRings??b[6],b},b[6][0],.6);
+      if(b[0]===libraryId&&b.groundRings)registerArcade(this,b);
     }
     for (let i=0;i<this.trees.length;i++){
       const t=this.trees[i];t.id=i;

@@ -1,7 +1,8 @@
-import {PI,TAU} from './geo.js';
-import {leafDoor,inscription,steps,limestone} from './landmark-kit.js';
+import {TAU} from './geo.js';
+import {librarySouth} from './landmark-library.js';
+import {libraryWest} from './landmark-library-west.js';
 
-const travertine=0xe2d0b3,granite=0x938f85;
+const granite=0x938f85;
 
 export {historicalSociety} from './landmark-history.js';
 
@@ -44,27 +45,7 @@ function fountain(m,lod){
 }
 
 export function library(m,b,w,lod){
-  m.at(123.048,b[3],181.544,PI/2+.008);
-  // Memorial Library's western entrance looks out over Library Mall.
-  m.box(0,12.704,.207,12.75,25.279,.984,0xefe2ce,9,3.359);
-  m.panel(0,14.834,.728,10.887,18.069,0xe4dfd6,18,4,5);
-  m.box(0,25.276,.399,13.332,.569,1.311,limestone);
-  m.box(0,5.321,1.344,14.089,1.073,3.412,travertine);
-  m.box(0,4.712,1.442,14.321,.283,3.754,0x886d52);
-  if(lod<2){
-    for(let j=-2;j<=2;j++)m.box(j*2.786,15.019,.803,.361,18.803,.384,travertine);
-    for(let j=-1;j<=1;j++)leafDoor(m,j*3.449,.857,.756,3.327,3.451,3,0x3e403b);
-    for(let side of [-1,1]){
-      m.box(side*6.266,2.606,1.875,.779,4.207,.781,travertine,9,3.353);
-      m.panel(side*5.592,2.677,.704,.725,3.341,0x3b4b4b);
-      const d=side<0?23.281:21.614;
-      for(let i=0;i<4;i++)m.box(side*(8.079+i*5.961),12.763,-.561,.48,24.424,1.5,limestone);
-      m.box(side*20.659,25.324,-.956,d+5.844,.748,1.928,travertine)
-    }
-    m.box(0,.22,1.954,13.113,1.303,3.718,granite);
-    steps(m,0,.872,3.731,12.947,3,2.193,.256,false,0xc5b9a3);
-    inscription(m,'MEMORIAL LIBRARY',0,5.323,3.106,10.662,.594,0x4d3b2b,.112)
-  }
-  m.at();
+  librarySouth(m,b,w,lod);
+  libraryWest(m,b,w,lod);
   fountain(m,lod)
 }

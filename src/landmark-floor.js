@@ -1,5 +1,6 @@
 // Local datums shared by campus landmarks and their approach stairs.
 // Keep movement smooth across treads, especially in bicycle mode.
+import {libraryFloor,libraryWall} from './library-steps.js';
 export const unionBase={x:12.58,y:5.5,z:99.72,a:.016};
 const bc=Math.cos(-1.423),bs=Math.sin(-1.423);
 // Survey cells are larger than the curved retaining wall and average
@@ -66,6 +67,7 @@ function societyWall(x,z,r){
   return v>9.167-r&&v<14.203+r&&Math.min(Math.abs(u-2.083),Math.abs(u-5.923))<.066+r
 }
 export function unionFloor(x,z,ground){
+  if(x>110&&x<125&&z>169&&z<192)return libraryFloor(x,z,ground);
   if(x> -320&&x< -292&&z>171&&z<203)return summitFloor(x,z,ground);
   if(x>99&&x<106&&z>66&&z<76)return westStair(x,z,ground);
   if(z>141&&z<214&&x>26&&x<44)return societyFloor(x,z,ground);
@@ -85,6 +87,7 @@ export function unionFloor(x,z,ground){
 }
 
 export function unionWall(x,z,r=.26){
+  if(x>110&&x<125&&z>169&&z<192)return libraryWall(x,z,r);
   if(x> -320&&x< -292&&z>171&&z<203)return summitWall(x,z,r);
   if(z>141&&z<214&&x>26&&x<44)return societyWall(x,z,r);
   if(x< -3||x>29||z<98||z>113)return false;

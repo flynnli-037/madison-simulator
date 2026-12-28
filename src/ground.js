@@ -278,7 +278,7 @@ function splat(world,x,z,scale){
   // Baked soft contact shadows beneath footprints and the measured canopy.
   ctx.globalCompositeOperation='destination-out';
   for(const b of world.buildingsGrid.get(x,z)){
-    for(const p of b[6]){
+    for(const p of b.groundRings??b[6]){
       ctx.beginPath();path(ctx,p);ctx.closePath();ctx.lineJoin='round';
       for(const [w,o] of [[5,.056],[2.2,.084],[.88,.14],[.26,.24]]){
         ctx.lineWidth=w;ctx.strokeStyle='rgba(0,0,0,'+o+')';ctx.stroke()

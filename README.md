@@ -76,6 +76,7 @@ The second command uses the existing production build. It writes **Autumn-in-Mad
 
 ```sh
 node tests/landmarks.mjs
+node tests/library.mjs
 node tests/waterfront.mjs
 node tests/guide.mjs --all
 node tests/irradiance.mjs
@@ -126,6 +127,7 @@ The first few metres of open water use an estimated submerged slope. Gravel, san
 
 The game combines surveyed building outlines and heights with original models. These plans and photographs informed the models. The reference photographs remain with their publishers. Some show earlier renovations, summer planting or temporary banners. The fall scene combines observations from different dates.
 
+- **Memorial Library** uses [UW plans and street-level photographs](tests/library-references.md) for the State Street entrance, the covered walk toward Lake Street and the windows facing Library Mall.
 - **Memorial Union** uses the [National Register nomination](https://npgallery.nps.gov/AssetDetail/NRIS/15000255), especially the floor plans and exterior photographs. The [Langdon Street entrance](https://commons.wikimedia.org/wiki/File:Memorial_Union%2C_University_of_Wisconsin%2C_Langdon_Street_and_Park_Street%2C_Madison%2C_WI_-_54303356848.jpg), [Commons wing](https://commons.wikimedia.org/wiki/File:Front_of_UW_Memorial_Union.jpg) and [lake-facing rotunda](https://commons.wikimedia.org/wiki/File:Memorial_Union_Terrace_2024.jpg) guided the placement of arches, galleries, staircases and windows.
 - **Terrace** seating and concessions follow the [Wisconsin Union terrace plan](https://union.wisc.edu/sites/default/files/image/2025-05/terrace-map-digital-22-0389-01.jpg), [fall seating](https://union.wisc.edu/sites/default/files/image/2025-05/Fall2020Terrace.jpg), [Brat Stand](https://union.wisc.edu/sites/default/files/image/2025-04/BratStandNEW.jpg) and [BBQ Stand](https://union.wisc.edu/sites/default/files/image/2025-04/BBQStandNEW.jpg). The chairs, stage equipment, menus and planting arrangements are original interpretations. Menu text is illustrative.
 - **Wisconsin Historical Society** uses the [National Register description and photographs](https://npgallery.nps.gov/AssetDetail/NRIS/72000049) and a [view from Library Mall](https://commons.wikimedia.org/wiki/File:State_Historical_Society_Library%2C_University_of_Wisconsin%2C_State_Street_and_Campus_Mall%2C_Madison%2C_WI_-_54303357393.jpg). These show the closed first-story windows, Ionic portico, entrance arcade and reading-room clerestory.

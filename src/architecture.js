@@ -10,6 +10,7 @@ import {chadbourne,sellery} from './landmark-residence.js';
 import {universitySquare} from './landmark-university-square.js';
 import {streetBuilding as dressed} from './street-kit.js';
 import {streetSpec} from './street-specs.js';
+import {libraryId} from './library-site.js';
 
 const universityAvenue=new Map([
   [153060483,grainger],[153060489,vilas],[-2075103,mosse],
@@ -19,7 +20,7 @@ const universityAvenue=new Map([
 const mason=new Set([-17672451,37751913,39201168,37751914,37751417,158973590,37804099,-19355831,38855394,-18793475]);
 const redBrick=new Set([37804098,37723611,39201163,37723613,412585896,37965202]);
 const historicIds=id=>mason.has(id)||redBrick.has(id);
-const custom=new Set([565832280,565832283,38019748,153660065,-21128419,158973590,-19355831,37804098,26720999,37727228]);
+const custom=new Set([libraryId,565832280,565832283,38019748,153660065,-21128419,158973590,-19355831,37804098,26720999,37727228]);
 const palette=[0xdec8b8,0xf3e9d3,0xf6f4ed,0xf1e4d8,0xd8cab5,0xede4db];
 const houses=new Set(['house','detached','garage','garages','semidetached_house','shed','residential']);
 const modest=new Set(['garage','garages','shed','service','utility']);
@@ -63,7 +64,7 @@ function design(b){
     window=h>22||r()<.39?2:r()<.45?0:1;
     tint=tile===7?0xf9efea:palette[Math.floor(r()*palette.length)]
   }
-  if(id===101606146||id===37749300){tile=9;window=id===101606146?1:2;tint=0xfce8c9}
+  if(id===37749300){tile=9;window=2;tint=0xfce8c9}
   if(id===38019748||id===153660065){tile=8;window=2;tint=0xf8efe3}
   if(id===37965202){tile=7;window=0;tint=0xfdddc8}
   if(id===38855393||id===37965574){tile=7;window=1;tint=0xf4d4bc}
