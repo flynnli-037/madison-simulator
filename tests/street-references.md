@@ -1,6 +1,6 @@
 # Street buildings
 
-Open 360-degree street photographs guided the colors, window rhythm, ground floors, balconies and signs in `src/street-specs.js`. They were published on [Panoramax](https://panoramax.xyz) by the contributor hobbesvsboyle under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and taken between October 2025 and April 2026. The game does not contain these photographs, and nothing was traced or measured from them. Outlines, heights and floor counts come from the map and lidar. Sizes of windows, bays and trim are estimates.
+Open 360-degree street photographs guided the colors, window rhythm, ground floors, balconies and signs in `src/street-specs.js`, `src/street-towers.js` and `src/street-students.js`. They were published on [Panoramax](https://panoramax.xyz) by the contributor hobbesvsboyle under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and taken between October 2025 and April 2026. The game does not contain these photographs, and nothing was traced or measured from them. Outlines, heights and floor counts come from the map and lidar. Where one outline holds blocks of different heights, the lower heights come from counting floors in the photographs. Sizes of windows, bays and trim are estimates.
 
 Signs name a business only where its name can be read in a photograph. They describe the street on those dates and are not an endorsement.
 
@@ -86,12 +86,14 @@ The number is the OpenStreetMap way or relation used in the game.
 | 102316443 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e0e62fad-5205-478e-b91c-1e066d4072a4) |
 | 102746065 | Ofek Shalom Co-Op | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=4614a853-5a1d-4100-8d62-b29638f71e71) |
 | 102737828 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=af13cbed-6f97-457e-9631-9c8377543018) |
+| 360724943 | X01 | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=b9b981cb-f21c-4481-a048-89bc741292b5), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=57b3738e-beeb-4d7e-95a8-4c0fdd4aeffe), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=a7a3543e-996a-422d-8881-ffaa459db6d8), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=bbc46eac-0769-4323-85c9-43eb61da319b) |
 
 ## Buildings without a clear view
 
 - **Equinox (102386702)**: the photographs show a construction site on the lot, so it uses a general apartment tower.
 - **The Lux (670996462)**: the curved front, the street side and part of the north side follow the photographs. A building site hides the south and east sides, which continue the gray metal walls.
 - **City View (102737840)**: the east side is only visible from far away.
+- **X01 (360724943)**: no photograph shows the south and west sides, which repeat the windows and balconies of the other two.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
 - Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Small apartment lots with up to three floors are treated as frame houses. So are small buildings without a use tag, unless they stand among shops and offices.
 - **878041888** has a front porch in the photograph. Its mapped outline already reaches the sidewalk, so the model leaves the porch out.
