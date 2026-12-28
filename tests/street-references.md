@@ -18,7 +18,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 102352930 | The Statesider | [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=7efaf6a5-cc05-47ea-9eb4-caa4fb4b6c0b), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=c8b97102-11dd-4a49-b140-090bc5644afc) |
 | 102316970 | Buckner | [2025-11-02](https://api.panoramax.xyz/#focus=pic&pic=a5d459f2-3b88-4c3f-b2d7-38873a8fb4b4), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=24c34b45-0ecd-4ff0-8069-2a930c9f308a) |
 | 1059739111 | ōLiv Madison | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=435384e0-f266-4886-b7d6-d923ce49474d), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=8cfae4a7-fd90-4d3f-8f5e-864be6d91d1c), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=99e8168b-a302-4d44-a164-751a686eb9dc) |
-| 245018515 | The HUB Madison | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=f23a0248-b839-4559-8350-3d41492e731a), [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=68c3b128-b532-4328-8c26-3b37a57835a7), [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=fb4b1ce2-5a2f-4e9f-9246-9e8d5c007472) |
+| 245018515 | The HUB Madison | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=f23a0248-b839-4559-8350-3d41492e731a), [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=68c3b128-b532-4328-8c26-3b37a57835a7), [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=fb4b1ce2-5a2f-4e9f-9246-9e8d5c007472), [Colectivo](https://api.panoramax.xyz/#focus=pic&pic=ec8d6e4e-6403-4c33-a29a-f63428d87322), [Raising Cane's](https://api.panoramax.xyz/#focus=pic&pic=c8b97102-11dd-4a49-b140-090bc5644afc), [Conrad's](https://api.panoramax.xyz/#focus=pic&pic=ae52bb42-674c-4cf9-a267-7eeb3ff00c6c), [Naf Naf](https://api.panoramax.xyz/#focus=pic&pic=f5936cec-3bfa-4c02-8c26-63b12946f5f0) |
 | 670996463 | Domain | [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=96e401c3-89ba-446a-ab03-bf811d540981), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=94be5ead-8293-4dd3-9499-8bcd6c5292b7), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=6e32d3a7-daa2-4283-bdc2-f6a24656534c), [2026-04-21](https://api.panoramax.xyz/#focus=pic&pic=e607af10-e164-40d0-9ce3-c9b727f18244) |
 | 101606150 | Extension Building | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=852def5d-5455-4429-8c15-1f5a43a348d8) |
 | 338130757 | Pres House Apartments | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=5df6b668-d5d5-4bac-ad0a-50c2b4efeaa5), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=95013ee2-a08a-45a1-8575-48d02802f1f6) |
@@ -52,7 +52,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 415152476 | apartments | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=6b68f46b-d737-4bb9-a36e-c9c6c25c8216), [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=69c4a565-d482-4446-9c6d-83a883a81056) |
 | 415152478 | retail | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=071db24a-31d9-4263-ba77-c7ecec2c8b8b) |
 | 415152481 | apartments | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=73ba5468-a414-4047-8b36-98b2fe9f9d2b) |
-| 886357869 | State Street Brats | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=ee8a0705-a7ed-4fd9-86b2-2011b51c74f8) |
+| 886357869 | State Street Brats | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=ee8a0705-a7ed-4fd9-86b2-2011b51c74f8), [front](https://api.panoramax.xyz/#focus=pic&pic=676d1b8b-6d19-485c-a92f-83e6728d38d9), [sign and windows](https://api.panoramax.xyz/#focus=pic&pic=f39ba17f-ed36-4685-910e-ac4a15964648), [door](https://api.panoramax.xyz/#focus=pic&pic=8603d091-70be-45e1-bf4b-ea0887a3cc47) |
 | 886357871 | apartments | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=051a2439-1a19-4a08-8e88-35180252e598) |
 | 102378263 | apartments | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=1fd07b21-6aba-43e5-9efa-45d9627ed5c3) |
 | 1304263832 | apartments | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=068aeddc-3697-47f5-8a0b-b01deb4f3414) |
@@ -74,14 +74,6 @@ The number is the OpenStreetMap way or relation used in the game.
 | 425409550 | Skylight Apartments | [2026-04-19](https://api.panoramax.xyz/#focus=pic&pic=993b5091-617b-4afc-acbe-080d56a87b28) |
 | 102291502 | The Eleanor | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=c946d104-5bed-480f-8991-43bba35a199f) |
 | 733711345 | apartments | [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=936f8218-43a9-463f-b02b-a54b39443436) |
-| 102371708 | apartments | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=f4794902-6c53-4962-a83e-fd32c280d322) |
-| 102746075 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=2ba0d214-1b62-4175-9e38-4b3eb5ba526f) |
-| 878041888 | apartments | [2026-04-21](https://api.panoramax.xyz/#focus=pic&pic=172ea837-9932-4f41-ba29-82aae03ed189) |
-| 102737844 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=7c9a0912-aac1-41a5-a2a5-75db206bd29f) |
-| 102726292 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e2538a01-9d73-441e-8bcf-8551c4653691) |
-| 102316443 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e0e62fad-5205-478e-b91c-1e066d4072a4) |
-| 102746065 | Ofek Shalom Co-Op | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=4614a853-5a1d-4100-8d62-b29638f71e71) |
-| 102737841 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=af13cbed-6f97-457e-9631-9c8377543018) |
 | 102730964 | The Embassy | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=ac4ec3c7-6003-4825-b760-8fbbb4481264) |
 | 875584140 | shop beside 875584138 | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=1adfa59c-41cf-4397-b1be-359b8dff82c3), seen beside its neighbor |
 
@@ -89,4 +81,8 @@ The number is the OpenStreetMap way or relation used in the game.
 
 - **The Lux (670996462)** and **Equinox (102386702)**: the available photographs show construction sites in front of or on the lot. **City View (102737840)** is hidden from the street. All three use a general apartment tower.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
-- Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says.
+- Every other apartment building, shop, hotel and ramp uses one of the general types at the end of `src/street-specs.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Houses, and small apartment lots that are likely frame houses, keep the original generator.
+
+## Doors
+
+`node tests/street-doors.mjs` lists the street doors of the named shops in world coordinates. The doors of State Street Brats and Raising Cane's follow the photographs, to within about 1.5 meters. The others stand at a regular place in each storefront.
