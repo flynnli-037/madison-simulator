@@ -87,6 +87,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 102746065 | Ofek Shalom Co-Op | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=4614a853-5a1d-4100-8d62-b29638f71e71) |
 | 102737828 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=af13cbed-6f97-457e-9631-9c8377543018) |
 | 360724943 | X01 | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=b9b981cb-f21c-4481-a048-89bc741292b5), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=57b3738e-beeb-4d7e-95a8-4c0fdd4aeffe), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=a7a3543e-996a-422d-8881-ffaa459db6d8), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=bbc46eac-0769-4323-85c9-43eb61da319b) |
+| 880849782 | Round House | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=1b6ff7e6-55e2-4c18-a3a7-aabe01bdd0bf), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=2883e76d-e080-4592-a06d-46748218a606), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=78d708d5-8b3f-4f75-9aed-a6bb6e6a7e33), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=a8c71b67-1486-4e40-80b0-72f121b3423f), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=f99787d2-5f5d-4fa3-8cb1-7931d3f3bfc5) |
 
 ## Buildings without a clear view
 

@@ -88,6 +88,68 @@ const x01Lobby={
   }
 };
 
+/* ---- Round House --------------------------------------------------------
+ * A round tower. Six brick walls stand forward of the balconies between
+ * them, under a heavy concrete ring. A lower brick block joins it on the
+ * east side. */
+const clay=0xb4663c,concrete=0xb9a88c,ivory=0xecebe4,ember=0xa9583c,soot=0x45494c;
+const HUB=[279.3,103.8];
+const circle=r=>Array.from({length:32},(_,i)=>[HUB[0]+r*Math.cos(i*Math.PI/16),HUB[1]+r*Math.sin(i*Math.PI/16)]).flat();
+const roundHouse={
+  masses:b=>{
+    const c=corner(b),east=[[293.5,100],[294.6,104.5],[293.2,110],[289.6,115]];
+    return [
+      [[...span(2,25).map(c),...east].flat(),b[4],roundTower],
+      [[...span(0,2).map(c),...east.slice().reverse(),...span(25,28).map(c)].flat(),25.3,roundBlock]]
+  }
+};
+const roundFoot=[bay(2.4,1.65,1.85,.75,{c:2,r:2,sash:W,glass:0x8ea6a0})];
+// Walls of the tower that hold balconies. The others are plain brick.
+const roundOpen=new Set([3,7,11,15,19,23]);
+const roundTower={
+  pick:e=>roundOpen.has(e.index)?1:e.len>4?0:2,
+  zones:[
+    [{h:6,n:2,wall:[B,clay],margin:.3,bays:roundFoot},{h:37.4,wall:[B,clay]},{h:2.4,wall:[S,0x6d5a48]}],
+    [{h:6,n:2,wall:[B,clay],margin:.3,bays:roundFoot},
+      {h:37.4,n:13,wall:[B,shade(clay,.86)],margin:.05,bays:[bay(4.9,4.3,2.2,.12,{c:4,sash:W,glass:0xb9c4c6,depth:.3,balcony:{d:1.55,w:4.9,rail:'picket',tint:ivory,slab:concrete}})]},
+      {h:2.4,wall:[S,0x5d4c3d]}],
+    [{h:43.4,wall:[B,clay]},{h:2.4,wall:[S,0x6d5a48]}]],
+  crown:{type:'none'},plant:0x9b8b76,
+  extra(m,b,plan,lod){
+    const top=b[3]+b[4];
+    course(m,circle(14.3),top-1.25,top+.18,1.7,concrete,CUT_STONE,0x7d6c58);
+    if(lod===2)return;
+    for(const e of plan.walls){
+      if(e.len<4)continue;
+      m.at(e.x,b[3],e.z,e.angle);
+      const open=roundOpen.has(e.index);
+      // Short piers carry the ring over the open top floor.
+      for(const x of [.4,e.len-.4])m.box(x,b[4]-1.8,.2,.5,1.35,.5,concrete,CUT_STONE);
+      if(lod)continue;
+      if(open){
+        // One slanted post runs up the right-hand end of every balcony.
+        for(let k=0;k<12;k++){
+          const y=6.05+k*37.4/13;
+          m.tube([e.len-.3,y+.1,.12],[e.len-.3,y+37.4/13-.1,1.45],.05,.05,ivory,4,ENAMEL)
+        }
+      }else for(let k=0;k<13;k++)for(const x of [.36,.62])
+        m.panel(e.len*x,6+(k+.55)*37.4/13,.02,.62,.26,0x6f5440,LOUVRES,1,1)
+    }
+  }
+};
+const roundWindow=p=>bay(p,2.5,1.5,.85,{c:3,sash:I,glass:0x93a5ab,frame:soot});
+const roundBalcony=o=>bay(4.2,3.2,2.45,.12,{c:3,depth:1.25,glass:0x3f474b,blind:false,strip:[P,0x3a3431],juliet:0x6e6c6b,...o});
+const roundBlock={
+  pick:e=>e.index===1?1:e.index===2?2:0,
+  zones:[
+    ...[[roundWindow(4)],[roundWindow(5.2),roundBalcony(),roundWindow(5.2)],
+      [bay(3,2.2,2.2,.12,{glass:0x4c5559,blind:false,balcony:{d:1.5,w:3,rail:'picket',tint:0x6e6c6b,slab:0x55585a}})]].map(bays=>[
+      {h:4.6,n:1,wall:[B,ember],margin:.7,bays:[bay(4.9,3.5,2.7,.55,{c:3,glass:0x4a5357,blind:false})],belt:0x35373a,beltHeight:.8,beltDepth:.75,beltTile:ENAMEL},
+      {n:7,wall:[B,ember],margin:.5,bays}])],
+  crown:{type:'coping',tint:0x57504a},plant:0x8b7a6a
+};
+
 export const students=[
   [360724943,x01],
+  [880849782,roundHouse],
 ];
