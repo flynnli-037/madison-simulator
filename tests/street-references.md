@@ -83,7 +83,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 102726292 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e2538a01-9d73-441e-8bcf-8551c4653691) |
 | 102316443 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=e0e62fad-5205-478e-b91c-1e066d4072a4) |
 | 102746065 | Ofek Shalom Co-Op | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=4614a853-5a1d-4100-8d62-b29638f71e71) |
-| 102737841 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=af13cbed-6f97-457e-9631-9c8377543018) |
+| 102737828 | apartments | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=af13cbed-6f97-457e-9631-9c8377543018) |
 
 ## Buildings without a clear view
 

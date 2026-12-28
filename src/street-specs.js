@@ -516,7 +516,7 @@ const frameHouses=new Map([
   [102726292,{tint:0xeae6da,brick:false,hip:false,dormer:true}],
   [102316443,{tint:0xeeede8,brick:false,hip:false,dormer:true}],
   [102746065,{tint:0xdccfa6,brick:false,hip:false,two:true}],
-  [102737841,{tint:0xe9e8e2,brick:false,hip:false}],
+  [102737828,{tint:0xe9e8e2,brick:false,hip:true,dormer:true}],
 ]);
 const homes=new Set(['house','detached','semidetached_house','residential','garage','garages','shed']);
 // Untagged outlines are houses in the neighborhoods, but sheds and plant

@@ -30,6 +30,8 @@ if(process.argv[2]){
     if(!spec?.eave)continue;
     houses++;
     assert(!/Hall|Center|Library|Building|Museum|Church/.test(b[1]||''),b[1]+' is not a house');
+    // A misplaced photo reference once turned an eight-story block into a house.
+    assert(b[5]<=4,'House '+b[0]+' is mapped with '+b[5]+' floors');
     let peak=0;
     for(let lod=0;lod<3;lod++){
       const m=new Batch();
