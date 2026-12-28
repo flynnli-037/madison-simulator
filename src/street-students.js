@@ -314,6 +314,60 @@ const vantage={
   crown:{type:'coping',tint:0x6b4034},plant:pewter
 };
 
+/* ---- Lark at Randall ----------------------------------------------------
+ * White frames over a dark brick ground floor, filled with green glass,
+ * ribbed gray bands and orange panels. The upper floors step back from the
+ * east side, and a white box with the name hangs over Regent Street. */
+const frost=0xe9ebeb,slate=0x5f666c,tango=0xb7552d,wine=0x4a2226,mint=0xa7c2b6,mocha=0x5a463b;
+const lrGlass=(p,w,o)=>bay(p,w,2.35,.45,{c:3,r:2,sash:W,glass:mint,strip:[LOUVRES,slate],blind:false,...o});
+const lrOrange=(p=1.1)=>bay(p,p-.25,2.35,.45,{c:1,sash:I,glass:0x4c4038,strip:[P,tango],tight:true,blind:false});
+const lrRise=3.4;
+const lrFloors=(tint,...bays)=>[{h:4.9,wall:[B,mocha]},{h:lrRise,n:1,wall:[P,tango],margin:.6,bays:[lrGlass(3.4,2.4),lrOrange(1.2)],belt:tint===frost?frost:0,beltHeight:.5},
+  {h:14.1,n:4,wall:[P,tint],margin:.8,bays}];
+const larkUpper={
+  from:4.9,
+  split:e=>e.index===1?[part(e,0,9,1),part(e,9,40.5,0),part(e,40.5,49.5,2),part(e,49.5,e.len,3)]:
+    e.index===2?[part(e,0,e.len-9,0),part(e,e.len-9,e.len,1)]:null,
+  pick:e=>e.part??(e.index===3?3:e.index===4?1:0),
+  zones:[
+    lrFloors(frost,lrGlass(3.3,2.7),lrOrange(),lrGlass(2.6,2),blank(1.3)),
+    lrFloors(slate,lrGlass(3,2.8,{tight:true}),lrGlass(3,2.8,{tight:true})),
+    lrFloors(frost,lrGlass(3,2.6)),
+    lrFloors(tango,lrGlass(3.3,2.7),lrOrange(),lrGlass(3.3,2.7),lrOrange())],
+  crown:{type:'coping',tint:0x6a7176,h:.5},plant:0xcfd3d3,
+  extra(m,b,plan,lod){
+    if(lod<2)for(const e of plan.walls){
+      // Dark red fins stand between the panes.
+      if(e.len<14)continue;
+      m.at(e.x,b[3],e.z,e.angle);
+      const n=Math.round(e.len/5.2);
+      for(let i=1;i<n;i++)if(e.index!==1||e.len*i/n<39||e.len*i/n>51)m.box(e.len*i/n,15.1,.16,.24,13.2,.34,wine,ENAMEL)
+    }
+    const e=wallOf(plan,1),x=45,w=8.2,y0=5.4,y1=18.4,mid=(y0+y1)/2,H=y1-y0;
+    m.at(e.x,b[3],e.z,e.angle);
+    m.box(x,mid,.8,w,H,1.6,frost,P);
+    m.panel(x,mid,1.63,w-1,H-1,0xb9bf3a,ENAMEL);
+    m.panel(x-.9,mid,1.66,w-3.1,H-2,0x6d93b8,W,5,6);
+    m.panel(x+2.45,mid,1.66,1,H-1.6,wine,ENAMEL);
+    m.box(x+w/2-.2,mid-1.6,2.35,.3,7.4,1.5,0x25407c,ENAMEL);
+    if(lod<2)lettering(m,'LARK',x-.9,y0+.42,1.68,3.2,.62,0x25407c)
+  }
+};
+const larkBase={
+  pick:e=>e.index===1?0:e.index===2?1:2,
+  zones:[
+    [{wall:[B,mocha],n:1,margin:1,bays:[bay(5.6,4.4,3.6,.4,{c:4,r:3,glass:0x71858a,blind:false})]}],
+    [{wall:[B,mocha],n:1,margin:1,bays:[blank(5),bay(7,5,2.4,1.4,{c:5,r:2,glass:0x71858a,blind:false}),blank(5)]}],
+    [{wall:[B,mocha]}]],
+  crown:{type:'coping',tint:0x8f8272},roof:0x9f9a90,plant:null
+};
+const lark={
+  masses:b=>{
+    const c=corner(b),x=c(2)[0];
+    return [[[c(0),c(1),[x-.4,815],[x-10.6,823.4],...span(3,6).map(c)].flat(),b[4],larkUpper],[b[6][0],4.9,larkBase]]
+  }
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
@@ -323,4 +377,5 @@ export const students=[
   [603742823,waterfront],
   [159530353,humbucker],
   [295320000,vantage],
+  [245021126,lark],
 ];
