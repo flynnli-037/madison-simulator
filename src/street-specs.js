@@ -102,7 +102,22 @@ function stateStreetBrats(m,b,plan){
   const l=3.25,r=7.85,c=(l+r)/2,box=(x,y,z,w,H,d,t,k=OAK)=>m.box(x,y,z,w,H,d,t,k);
   const door=r+.62;
   entrance(m,b[1],door,0,.04);
-  if(m.buildingLod===2)return;
+  if(m.buildingLod===2){
+    // Keep the outline and the broad bands of the front from far away.
+    const strip=(x,y,w,H,d,t)=>m.panel(x,y,d,w,H,t,ENAMEL),top=h+1.75,glass=0x2f3a3d;
+    box(L/2,h/2,.15,L,h,.3,brick,STREET_BRICK);
+    m.quad([0,2.98,.98],[L,2.98,.98],[L,3.95,.3],[0,3.95,.3],slate,13,L/3,.5);
+    box(L/2,2.86,.5,L,.26,.96,timber);
+    strip(1.65,1.62,2.6,1.35,.34,glass);strip(11.3,1.62,3.9,1.35,.34,glass);strip(door,1.13,1,2.2,.34,0x7d2024);
+    strip(L/2,5.45,L-1.2,1.6,.34,glass);strip(L/2,h-.75,L,.9,.36,cream);strip(c,3.68,r-l,.95,1,cream);
+    m.tri([l-.25,h-.2,.62],[r+.25,h-.2,.62],[c,top,.62],cream,ENAMEL);
+    for(const k of [-1,1]){
+      const x=k>0?r+.45:l-.45,p=[[x,h-.35,.95],[c,top+.12,.95],[c,top+.12,-3.4],[x,h-.35,-3.4]];
+      m.quad(...(k>0?p:[p[1],p[0],p[3],p[2]]),slate,13,1.2,1.2)
+    }
+    box(r-.75,6.2,1.12,.24,4.1,.75,0xb3261f,ENAMEL);
+    return
+  }
   const near=m.buildingLod===0;
   // Ground floor: windows, the blind brick block, and the door.
   for(const [a,z] of [[.35,2.95],[9.35,13.3]]){
@@ -171,7 +186,7 @@ function stateStreetBrats(m,b,plan){
   }
 }
 function raisingCanes(m,b){
-  // 579 State: the door is in the third recess from the west end.
+  // 579 State: the door is in the second bay east of the corner cafe.
   m.at(364.2,b[3],245.3,Math.PI);
   const w=1.6,u=w/2;
   entrance(m,"RAISING CANE'S",u,.02,.05);
@@ -403,7 +418,9 @@ export const streetSpecs=new Map(Object.entries({
   415152478:{zones:[{h:4.3,type:'shop',wall:[ENAMEL,0x23473c],shops:[{sign:0x1d3a31},{sign:0xb32834}]},{wall:[B,0xa65e4a],bays:[bay(3.6,2.4,1.6,.7,{c:3,frame:0x2a4a3f})]}],crown:{type:'cornice',tint:0xd7cbb4,d:.4}},
   415152481:{zones:[{h:4.2,type:'shop',wall:[B,0x6a4b3d],unit:5.5,shops:[{sign:0x33221d},{sign:0x2b2b2c},{sign:0x5d1f24}]},{wall:[S,0xcdbb9b]}],crown:{type:'cornice',tint:0x43332c,d:.45}},
   886357869:{ // State Street Brats
-    zones:[{h:3.1,wall:[B,0x6d352b]},{wall:[B,0x6d352b],bays:[bay(3.4,2,1.7,1.2,{c:2}),blank(1)]}],crown:{type:'eave',tint:0x3a2620,d:.45},extra:stateStreetBrats},
+    // The front is drawn by hand; the other sides use a plain rhythm.
+    pick:e=>!e.ring&&e.mz<245?1:0,
+    zones:[[{h:3.1,wall:[B,0x6d352b]},{wall:[B,0x6d352b],bays:[bay(3.4,2,1.7,1.2,{c:2}),blank(1)]}],[{wall:[B,0x6d352b],bays:[blank(3)]}]],crown:{type:'eave',tint:0x3a2620,d:.45},extra:stateStreetBrats},
   886357871:{zones:[{h:4.2,type:'shop',wall:[B,0x4c3a33],unit:5,shops:[{sign:0x24332c,awning:[0x24523f]},{sign:0x7a3327}]},{wall:[B,0xb8956b],sash:W,sill:0xcdbb98,bays:[bay(4,2.6,1.6,.85,{c:3})]}],crown:{type:'coping',tint:0xa48863}},
   102378263:{zones:[{h:4.2,type:'shop',wall:[B,0x4c3a33],unit:5,shops:[{name:'FASHION SALON',sign:0x231f1f,ink:0xd9453a},{name:'STUDS',sign:0x1d1d1f}]},{wall:[B,0xb18f6a],pier:.12,sash:W,sill:0xcdbb98,bays:[bay(4.2,2.7,1.8,.75,{c:3})]}],crown:{type:'coping',tint:0xa48863}},
   1304263832:{ // Whiskey Jacks
