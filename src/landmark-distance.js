@@ -147,16 +147,16 @@ void main(){
     vec3 clay=tex(7.,p*.92).rgb;
     base*=.264+1.21*clay.r+.182*(clay.g-clay.r);
   }
-  else if(id==-33.)base*=.958;
-  else if(id==-34.)base*=.98;
-  else if(id==-35.)base*=cutPickets(vUv);
-  else if(id==-39.)base=streetBrick(base);
-  else if(id<=-36.&&id>=-38.){
-    if(id==-36.)base=streetBrick(base);
+  else if(id==-48.)base*=.958;
+  else if(id==-49.)base*=.98;
+  else if(id==-50.)base*=cutPickets(vUv);
+  else if(id==-54.)base=streetBrick(base);
+  else if(id<=-51.&&id>=-53.){
+    if(id==-51.)base=streetBrick(base);
     // Box-filter the opening so the rows fade out instead of shimmering.
     vec2 w=max(fwidth(vUv),vec2(.0001)),c=abs(fract(vUv)-vec2(.5,.52));
-    vec2 k=clamp((vec2(id==-38.?.6:.245,.26)-c)/w+.5,0.,1.);
-    k=mix(k,vec2(id==-38.?1.:.49,.52),smoothstep(.4,1.,w));
+    vec2 k=clamp((vec2(id==-53.?.6:.245,.26)-c)/w+.5,0.,1.);
+    k=mix(k,vec2(id==-53.?1.:.49,.52),smoothstep(.4,1.,w));
     vec3 ray=reflect(normalize(vP-cameraPosition),n);
     vec3 pane=mix(vec3(.181,.174,.145),vec3(.216,.303,.349),smoothstep(.018,.242,ray.y));
     pane=lateReflection(pane,ray,n)*(.74+.16*hash12(floor(vUv)));

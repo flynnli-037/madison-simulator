@@ -15,12 +15,12 @@ export const PAINTED_SASH=-13,IRON_SASH=-14,GLASS_BLOCK=-15,CREST=-16,
 export const VOLUTE=-22,CARTOUCHE=-23,FRET=-24,ROSETTE=-25,LEADED=-26;
 export const STRAP=-27,CORBEL=-28,DATE=-29;
 export const GRANITE=-30,BUFF_BRICK=-31,LOUVRES=-32;
-export const SIDING=-33,PANELS=-34,PICKETS=-35;
+export const SIDING=-48,PANELS=-49,PICKETS=-50;
 // Distant elevations: a whole wall, or one column of bays, in a single quad.
 // U counts bays, V counts floors, and the tint is the wall.
-export const FAR_BRICK=-36,FAR_WALL=-37,FAR_STRIP=-38;
+export const FAR_BRICK=-51,FAR_WALL=-52,FAR_STRIP=-53;
 // Modular brick of any color, for the ordinary buildings on the streets.
-export const STREET_BRICK=-39;
+export const STREET_BRICK=-54;
 
 // Roman capitals for metal lettering, packed into a single mipmapped mask.
 // The geometry only has to carry a quad per glyph, independent of font size.
@@ -329,7 +329,7 @@ void main(){
     gl_FragColor=vec4(fogged(color,vP),1.);
     return;
   }
-  float rail=id==-35.?cutPickets(vUv):1.;
+  float rail=id==-50.?cutPickets(vUv):1.;
   vec2 p=facadePoint(vP,n);
   vec3 speckle=tex(31.,p*vec2(.532,.177)).rgb;
   vec3 base=vColor*rail,lightAdd=vec3(0.);
@@ -377,13 +377,13 @@ void main(){
     float sharp=1.-smoothstep(.09,.611,fwidth(pitch.y));
     float slat=.663+.65*fract(pitch.y);
     base*=mix(.828,slat,sharp)*(1.-.37*smoothstep(.479,.494,abs(fract(pitch.x)-.5)));
-  }else if(id==-33.){
+  }else if(id==-48.){
     // Lapped boards. The lower edge of each course throws a thin shadow.
     float lap=p.y*7.3,f=fract(lap);
-    float sharp=1.-smoothstep(.13,.62,fwidth(lap));
+    float sharp=1.-smoothstep(.1,.34,fwidth(lap));
     base*=mix(.958,.93+.085*f-.31*(1.-smoothstep(.02,.15,f)),sharp);
     base*=.945+.07*speckle.g+.045*mix(.5,hash12(vec2(floor(lap),7.)),sharp);
-  }else if(id==-34.){
+  }else if(id==-49.){
     // Cassette and fibre-cement panels, with dark open joints. Follow the
     // wall itself so the joint spacing is the same on a diagonal street.
     vec2 q=vec2(dot(vP.xz,vec2(n.z,-n.x)),vP.y)/vec2(1.22,.784);
@@ -393,7 +393,7 @@ void main(){
     float joint=1.-smoothstep(.008,.013+px*.7,min(e.x,e.y));
     base*=mix(1.,.93+.14*hash12(cell+floor(n.xz*9.)),sharp);
     base*=(1.-.24*joint*sharp)*(.96+.07*speckle.g);
-  }else if(id==-39.){
+  }else if(id==-54.){
     // Running bond at true size: 203 mm bricks in 68 mm courses.
     vec2 q=p/vec2(.2032,.0677);
     q.x+=.5*mod(floor(q.y),2.);
