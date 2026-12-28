@@ -1,0 +1,407 @@
+/** Street elevations described from open street-level photographs.
+ *
+ * Observations come from Panoramax contributors' 2025-26 panoramas of State
+ * Street, University Avenue, Johnson, Gilman, Langdon, Bassett and Dayton
+ * (CC BY-SA 4.0, https://panoramax.xyz). They guided colors, rhythm, floor
+ * treatment and signs. No photograph is included in the game, and
+ * dimensions are estimates. Outlines and roof heights remain those of the
+ * surveyed database, so the baked daylight still matches. */
+import {random} from './geo.js';
+import {shade} from './mesh.js';
+import {ENAMEL,CUT_STONE,PAINTED_SASH,IRON_SASH,STREET_BRICK,PANELS,SIDING,GRANITE,OAK,LOUVRES} from './landmark-surfaces.js';
+import {offset,course,lettering} from './street-kit.js';
+import {face} from './landmark-corridor-kit.js';
+
+const B=STREET_BRICK,P=PANELS,S=CUT_STONE,W=PAINTED_SASH,I=IRON_SASH;
+// A bay: pitch, window width, height and sill, in metres.
+const bay=(p,w,h=1.55,y=.86,o)=>({p,w,h,y,...o});
+const blank=p=>({p});
+const door=(p,w,balcony,o)=>({p,w,h:2.25,y:.1,c:2,balcony,...o});
+const red=0x9c4f38,tan=0xb79a75,cream=0xd9c8a6,brown=0x775745,charcoal=0x43474b,
+  black=0x232527,white=0xe9e6dd,stone=0xc9b99b,stucco=0xc5a884;
+
+const shops={
+  sichuan:{name:'TASTE OF SICHUAN',sign:0x1f1f21,awning:[0x222224]},
+  noodles:{name:"CHEN'S NOODLES",sign:0x7a2027},
+  puffin:{name:'PUFFIN',sign:0x1e3353},
+  plain:{sign:0x2b2c2e},
+  green:{sign:0x1f4a3b,awning:[0x24523f]},
+  blue:{sign:0x223a63,awning:[0x2a4a86]},
+  rust:{sign:0x6e2f25,awning:[0x9d3a2c]},
+  teal:{sign:0x1e5c5c,awning:[0x1f9a9b]},
+  black:{sign:0x202123,awning:[0x252628]},
+};
+const row=(...s)=>({type:'shop',h:4.3,wall:[B,0x6d5a4d],shops:s});
+
+/* Shared recipes, refined per building below. */
+const seventies=(brick,strip,o={})=>({
+  zones:[{h:2.9,wall:[S,shade(strip,1.1)],bays:[bay(3.4,1.7,1.25,.9)],belt:strip},
+    {wall:[B,brick],strip:[S,strip],pier:.34,floor:2.85,bays:[bay(3.5,1.55,1.3,.95,{ac:true})],margin:1.1}],
+  crown:{type:'coping',tint:0x5b4c41},...o});
+const walkup=(brick,trim,o={})=>({
+  zones:[{wall:[B,brick],sill:trim,bays:[bay(3.5,1.75,1.35,.95),bay(2.7,1.1,1.35,.95,{c:1})],sash:W}],
+  crown:{type:'coping',tint:trim,tile:S},...o});
+
+function spanFrames(m,b,plan){
+  // Three open steel frames stand over the brick front of The James.
+  const e=plan.walls.find(e=>e.index===7&&!e.ring);
+  if(!e||m.buildingLod===2)return;
+  m.at(e.x,b[3]+b[4],e.z,e.angle);
+  for(const x of [6.2,16.1,28.6]){
+    for(const u of [-2.3,2.3])for(const d of [.75,-3.1])m.box(x+u,-.35,d,.17,4.6,.17,black,ENAMEL);
+    for(const y of [-2.55,1.92]){
+      for(const d of [.75,-3.1])m.box(x,y,d,4.77,.19,.19,black,ENAMEL);
+      for(const u of [-2.3,2.3])m.box(x+u,y,-1.17,.17,.17,3.7,black,ENAMEL)
+    }
+    m.box(x,-2.62,.3,4.6,.12,1.1,black,ENAMEL)
+  }
+}
+function vColumns(edges){
+  return (m,b,plan)=>{
+    if(m.buildingLod===2)return;
+    for(const e of plan.walls)if(!e.ring&&edges.includes(e.index)){
+      m.at(e.x,b[3],e.z,e.angle);
+      const n=Math.max(1,Math.round(e.len/8));
+      for(let i=0;i<n;i++){
+        const x=e.len*(i+.5)/n;
+        for(const s of [-1,1])m.tube([x,-.3,.42],[x+s*1.45,4.75,.42],.27,.27,0xe6e2d8,8,CUT_STONE,2)
+      }
+    }
+  }
+}
+function mosaic(m,b,plan){
+  // The tall arch over the State Street doors, with its two saints reduced
+  // to color fields in gold tile.
+  const e=plan.walls.filter(e=>!e.ring&&e.len>6).sort((a,c)=>(c.nz<-.6)-(a.nz<-.6)||c.len-a.len)[0];
+  if(!e||m.buildingLod===2)return;
+  m.at(e.x,b[3],e.z,e.angle);
+  const x=e.len/2,y=12.1,r=Math.min(3.9,e.len*.33),n=28;
+  const at=(a,k,d)=>[x+Math.cos(a)*r*k,y+Math.sin(a)*r*k,d];
+  for(let i=0;i<n;i++){
+    const a=i*Math.PI*2/n,c=(i+1)*Math.PI*2/n;
+    m.tri([x,y,.12],at(a,.86,.12),at(c,.86,.12),i<n/2?0x2f5674:0xd3a13c,ENAMEL);
+    m.quad(at(a,.86,.3),at(a,1.02,.3),at(c,1.02,.3),at(c,.86,.3),i%2?0xd8c8a8:0xc2ad89,CUT_STONE);
+  }
+  for(const s of [-1,1]){
+    const X=x+s*r*.32;
+    m.panel(X,y-.55,.15,r*.44,r*.95,s<0?0x3a6148:0xa8743a,ENAMEL);
+    m.panel(X,y-.8,.16,r*.18,r*.72,s<0?0xb98848:0xe2d3ae,ENAMEL);
+    m.oval(X,y+r*.23,.17,r*.19,r*.19,.02,0xe6bd57,14,4,ENAMEL);
+    m.oval(X,y+r*.21,.2,r*.11,r*.13,.02,0xb78a68,10,4)
+  }
+  // Five small arches beneath the gable cross.
+  for(let i=0;i<5;i++)m.panel(x+(i-2)*1.25,b[4]-1.75,.08,1.02,1.9,0xded2ba,19);
+  m.box(x,b[4]+.95,-.3,.16,1.75,.16,0x66665e,ENAMEL);m.box(x,b[4]+1.2,-.3,.95,.16,.16,0x66665e,ENAMEL)
+}
+function halfTimber(m,b,plan){
+  // Exposed timbers across the upper storey of State Street Brats.
+  if(m.buildingLod===2)return;
+  for(const e of plan.walls){
+    if(e.ring||e.len<3||e.party>3)continue;
+    m.at(e.x,b[3],e.z,e.angle);
+    const y=4.1,h=b[4]-.5,n=Math.max(1,Math.round(e.len/2.6)),u=e.len/n;
+    for(let i=0;i<=n;i++)m.box(Math.min(e.len-.1,Math.max(.1,i*u)),(y+h)/2,.05,.2,h-y,.12,0x3a1d18,OAK);
+    for(const v of [y,h])m.box(e.len/2,v,.055,e.len,.24,.13,0x3a1d18,OAK);
+    for(let i=0;i<n;i++)m.tube([i*u+.1,y+.1,.06],[i*u+u*.48,h-.1,.06],.07,.07,0x3a1d18,4,OAK)
+  }
+}
+function turret(m,b,plan){
+  // The green, two-storey oriel at the corner of State and Gorham.
+  const e=plan.walls.filter(e=>!e.ring&&e.party<2&&e.len>3).sort((a,c)=>a.street-c.street)[0];
+  if(!e)return;
+  const x=e.x,z=e.z,n=m.buildingLod===2?8:14,r=2.15,h=b[4];
+  m.at(x,b[3],z);
+  const tier=(y,H,R,tint,tile,u=1)=>m.tube([0,y,0],[0,y+H,0],R,R,tint,n,tile,u);
+  tier(4.1,.8,r,0x2c5142,ENAMEL);tier(4.9,1.9,r-.05,0x8ea2a6,W,1);tier(6.8,1.15,r,0x2c5142,ENAMEL);
+  tier(7.95,1.9,r-.05,0x8ea2a6,W,1);tier(9.85,h-9.7,r,0x2c5142,ENAMEL);
+  m.cyl(0,h+.2,0,r+.32,.34,0x2a4a3e,n,r+.32,ENAMEL);
+  if(m.buildingLod)return;
+  for(const y of [4.86,6.82,7.93,9.86])m.cyl(0,y,0,r+.07,.14,white,n,r+.07,ENAMEL);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;for(const y of [5.85,8.9])m.box(Math.cos(a)*r,y,Math.sin(a)*r,.2,1.9,.2,white,ENAMEL)}
+}
+function gables(list){
+  // Tudor gable fronts and a carved stone door surround.
+  return (m,b,plan)=>{
+    if(m.buildingLod===2)return;
+    const e=plan.walls.filter(e=>!e.ring).sort((a,c)=>(c.nz<-.5?c.len:0)-(a.nz<-.5?a.len:0))[0];
+    m.at(e.x,b[3],e.z,e.angle);
+    for(const [f,w,rise,tint] of list){
+      const x=e.len*f;
+      m.tri([x-w/2,b[4],.06],[x+w/2,b[4],.06],[x,b[4]+rise,.06],tint,STREET_BRICK);
+      m.tri([x+w/2,b[4],-.4],[x-w/2,b[4],-.4],[x,b[4]+rise,-.4],shade(tint,.8),STREET_BRICK);
+      for(const s of [-1,1])m.tube([x+s*(w/2+.1),b[4]-.05,-.1],[x,b[4]+rise+.12,-.1],.2,.2,0xd8c9a9,5,CUT_STONE)
+    }
+  }
+}
+function visor(depth,tint,soffit){
+  return (m,b)=>course(m,b[6][0],b[3]+b[4]+.1,b[3]+b[4]+.62,depth,tint,ENAMEL,soffit)
+}
+
+export const streetSpecs=new Map(Object.entries({
+  // The James: black podium, red brick piers above, grey panels to the north.
+  422842901:{
+    pick:e=>e.nz>.55||e.nz>.2&&Math.abs(e.nx)>.5?0:1,
+    zones:[[
+      {h:5.2,type:'shop',wall:[P,black],unit:7.4,band:1.1,shops:[{sign:black},{sign:black},{sign:black}],belt:black,beltDepth:.5},
+      {h:6.4,wall:[P,0x3a3e42],strip:[P,black],bays:[bay(4.2,2.7),bay(2.6,1.1,1.7,.7,{c:1})],belt:black,beltDepth:.3},
+      {wall:[B,0xa65a3e],strip:[P,0x33373b],pier:.16,margin:.4,bays:[bay(3.5,2.6,2,.55,{c:3}),bay(2.05,.95,1.6,.7,{c:1})],belt:black,beltDepth:.24},
+      {h:6.2,wall:[P,0x55595d],strip:[P,black],bays:[bay(3.5,2.6,2,.55,{c:3}),bay(2.05,.95,1.6,.7,{c:1})]}],[
+      {h:5.2,type:'shop',wall:[P,black],unit:7.4,band:1.1,shops:[{sign:black},{sign:black}]},
+      {h:6.4,wall:[P,0x3a3e42],strip:[P,black],bays:[bay(4.2,2.7),bay(2.6,1.1,1.7,.7,{c:1})]},
+      {wall:[P,0xa9adae],strip:[P,0x5a5f64],bays:[bay(3.6,2.1),bay(2.3,.95,1.55,.86,{c:1}),door(4,2.6,{d:1.5,w:3.4,tint:0x9da2a4,rail:'glass'})]}]],
+    crown:{type:'eave',tint:black,d:.7},plant:0x46494c,extra:spanFrames},
+  // The Rive: warm panels to the corner, slate elsewhere, on V columns.
+  1117495011:{
+    pick:e=>e.nz>.25&&e.nx>.2||e.nx>.6||e.index===2?0:1,
+    zones:[[{h:5,type:'shop',always:true,wall:[P,black],unit:6.8,shops:[{sign:black},{sign:black}]},
+      {wall:[P,0xc0b49e],n:11,bays:[bay(1.75,1.05,1.75,.62,{c:1}),bay(1.55,.62,1.75,.62,{c:1})],sash:I}],
+      [{h:5,type:'shop',wall:[P,black],unit:6.8,shops:[{sign:black}]},
+      {wall:[P,0x4a4e52],n:11,bays:[bay(1.75,1.05,1.75,.62,{c:1}),bay(1.55,.62,1.75,.62,{c:1})],sash:I}]],
+    corner:{2:[2.4,0],3:[0,2.4]},cornerGlass:0x5b7078,crown:{type:'coping',tint:0x8c857a},extra:vColumns([2,3,6])},
+  // The Embassy: red brick, cream base course and stacked balcony slots.
+  102730964:{
+    zones:[{h:3.5,wall:[S,cream],bays:[bay(3.6,1.6),bay(3.1,1.5)],sash:W,belt:0xd9ccb1,beltDepth:.2},
+      {wall:[B,red],sash:W,sill:0xcdbd9f,bays:[bay(3.1,1.5,1.6),bay(3.1,1.5,1.6),door(3.7,2.9,null,{depth:.9,strip:[S,0xb4ab9b],juliet:0x5d6163,c:3})],belt:0xd0bfa0,beltDepth:.12},
+      {h:3.1,wall:[B,red],sash:W,sill:0xcdbd9f,bays:[bay(3.1,1.5,1.6),bay(3.1,1.5,1.6),door(3.7,2.9,null,{depth:.9,strip:[S,0xb4ab9b],juliet:0x5d6163,c:3})]}],
+    crown:{type:'coping',tint:0xcfbf9f,h:.6,d:.18,tile:S}},
+  // The Palisades: buff brick with projecting white balconies.
+  102737836:{
+    zones:[{h:3,wall:[S,0xb9a27c],bays:[bay(3.7,1.8)]},
+      {wall:[B,0xe2c48e],sash:W,bays:[bay(2.6,1.15,1.6),door(4,2.4,{d:1.6,w:3.2,rail:'picket',tint:0xe6e2d6,slab:0xd9cdb4}),bay(2.6,1.15,1.6),bay(3.6,2.3,1.75,.7,{c:3,frame:0xefe6d1})]}],
+    crown:{type:'cornice',tint:0xdcc9a2,d:.45},plant:0xc9b48b},
+  // Aberdeen: brown brick shaft on an arched stone base, slate mansard.
+  102753416:{
+    zones:[{h:5.1,wall:[S,0xbfb094],bays:[bay(4.2,2,2.9,.9,{c:2,r:2,glass:0xb7bfc0})],n:1,sash:I,belt:0xcfc0a4,beltDepth:.3},
+      {wall:[B,0xa38a6d],sash:I,sill:0xb9a88a,bays:[bay(2.7,1.25,1.6),bay(2.7,1.25,1.6),bay(3.4,2.1,1.9,.5,{depth:.7,juliet:0x3c3d3e})]}],
+    mansard:{tint:0x7a7670,trim:0xb3a589,pitch:3.6}},
+  // Hampton Inn: terracotta end walls, long strips of glass, cream piers.
+  245020875:{
+    pick:(e,b)=>e.len>24||Math.abs(e.nx+.7)<.2&&e.len>15?0:1,
+    zones:[[{h:7.2,wall:[S,0x9d8263],bays:[bay(3.7,2)],belt:0xb49b78},
+      {wall:[S,0xd2bd99],strip:[P,0xa9bdc0],bays:[bay(2,1.25,2.3,.5,{c:1}),bay(2.2,.5,.6,1.5,{c:1,strip:[S,0xd2bd99]})]}],
+      [{h:7.2,wall:[S,0x9d8263],bays:[bay(3.7,2)],belt:0xb49b78},{wall:[P,0xb5745a],bays:[bay(6,.62,.62,1.6,{c:1})]}]],
+    crown:{type:'eave',tint:0xaab0ae,d:.95}},
+  // The Statesider: plain red brick over the old green and oxblood shopfronts.
+  102352930:{
+    zones:[{h:7.1,type:'shop',wall:[ENAMEL,0x5e2429],unit:5.4,band:3.6,shops:[{sign:0x20372f,awning:[0x24473a]},{sign:0x20372f,awning:[0x24473a]}],belt:0x2a4a3f,beltTile:ENAMEL,beltDepth:.36},
+      {wall:[B,0xaa5c3d],floor:2.8,bays:[bay(3.6,1.35,1.3,.95,{c:1}),bay(3.3,1.35,1.3,.95,{c:1})],sill:0xa99a83}],
+    signs:[{edge:2,x:.72,y:9.4,w:5.4,h:2.5,bg:0xc93043,text:'THE STATESIDER',size:.24},{edge:1,x:.8,y:9.4,w:5.4,h:2.5,bg:0xc93043,text:'THE STATESIDER',size:.24}]},
+  // The Towers: dark brown brick, narrow fins and grouped openings.
+  102316970:{
+    zones:[{h:5.4,type:'shop',wall:[B,0x5a4a43],unit:5.8,shops:[{sign:0x2f3032},{sign:0x2f3032},{sign:0x2f3032}],belt:0x3f3733},
+      {wall:[B,0x7d6355],pier:.3,strip:[B,0x6d564b],floor:2.75,bays:[bay(2.7,1.35,1.3,.9),bay(1.7,.8,1.3,.9,{c:1})]}],
+    signs:[{edge:3,x:.8,y:8.4,w:4.9,h:2.4,bg:0xc92f40,text:'THE TOWERS',size:.27}],crown:{type:'coping',tint:0x51443d}},
+  // oLiv: terracotta-colored brick to the street, charcoal set above.
+  1059739111:{
+    zones:[{h:4.9,type:'shop',wall:[B,0xa8633f],unit:7.6,post:.95,shops:[{name:'STUFFED OLIVE',sign:0x26282a},{sign:0x26282a},{sign:0x7b2d29},{sign:0x26282a}],belt:0xb9714c,beltTile:B},
+      {h:9.6,n:3,wall:[B,0xad6641],strip:[P,0x2a2c2f],margin:.8,bays:[bay(4.3,2.9,2.1,.5,{c:3}),bay(2.3,1,2.1,.5,{c:1}),bay(2.3,1,2.1,.5,{c:1})],belt:0xb87450,beltTile:B,beltDepth:.2},
+      {wall:[B,0x4d5155],bays:[bay(2.2,1,1.9,.6,{c:1}),bay(3.6,2.3,1.9,.6,{c:3}),bay(2.2,1,1.9,.6,{c:1}),door(3.8,2.4,{d:1.4,w:3.3,tint:0x2a2c2e,up:true})]}],
+    crown:{type:'coping',tint:0x33363a},deckRail:'glass',plant:0x5a5f63},
+  // Hub: limestone and bronze portal on State Street, tan tower behind.
+  245018515:{
+    zones:[{h:4.7,type:'shop',wall:[S,0x9a8a76],unit:7.5,shops:[{sign:0x30302f},{sign:0x363433},{sign:0x2c2c2c}],belt:0x3a3430,beltTile:ENAMEL,beltDepth:.4},
+      {h:4.2,wall:[S,0xa29280],strip:[ENAMEL,0x3a3532],bays:[bay(7.5,6.2,2.7,.6,{c:5,r:2})],belt:0x6b5f54,beltTile:ENAMEL,beltDepth:.22},
+      {wall:[P,0xcab692],strip:[P,0x5f8197],bays:[bay(2.9,1.1,2.3,.4,{c:1}),bay(2.9,1.1,2.3,.4,{c:1}),bay(4.2,3,2.5,.3,{c:3})]}],
+    crown:{type:'eave',tint:0x4c4744,d:1.25}},
+  // Domain: tan stucco, oxide-red infill and white hung balconies.
+  670996463:{
+    zones:[{h:4.2,type:'shop',wall:[B,0x6b5648],unit:6.4,shops:[{sign:black},{sign:black}],belt:0x54483f},
+      {wall:[P,0xcda77d],bays:[bay(3.7,2,1.75,.7,{c:2}),door(4.4,2.5,{d:1.45,w:3.9,tint:0xd8d9d5,slab:0xb9b9b3},{strip:[P,0xa8452f]}),bay(2.9,1.35,1.75,.7,{c:2})]},
+      {h:3.4,wall:[P,0x8f6f55],strip:[P,0x7a5e4a],bays:[bay(3.4,2.5,2.1,.4,{c:3})]}],
+    crown:{type:'eave',tint:0x5b4b40,d:.8}},
+  // Extension Building: tan brick, white infill panels, paired windows.
+  101606150:{
+    zones:[{h:4.2,wall:[S,0xd3ccbc],bays:[bay(4.2,3.4,2.6,.6,{c:4,r:2})],n:1,sash:W,belt:0xdcd6c8,beltDepth:.5,beltHeight:.5},
+      {wall:[B,0xc3a57e],strip:[P,0xe3dfd3],pier:.2,floor:3.3,bays:[bay(2.7,2.05,1.55,.95),bay(2.7,2.05,1.55,.95,{strip:[B,0xc3a57e]})]}],
+    crown:{type:'coping',tint:0xb6bcbc}},
+  // Pres House Apartments: buff brick, tall balcony bays, limestone arcade.
+  338130757:{
+    zones:[{h:5.2,wall:[S,0xd4c19a],n:1,bays:[bay(4,2.3,3.4,.35,{c:2,r:3})],sash:I,belt:0xdccba6,beltDepth:.28},
+      {wall:[B,0xd9bf8d],sill:0xcfbb95,bays:[bay(2.8,1.4,1.6),door(4,2.5,{d:1.5,w:3.4,tint:0x35383a,slab:0xcab893}),bay(2.8,1.4,1.6)]}],
+    crown:{type:'coping',tint:0xd9c9a8,h:.5,d:.2,tile:S},extra:gables([[.5,9,3.7,0xd4c39f]])},
+  // Saint Paul: banded brick, limestone arches, and the mosaic.
+  360719081:{
+    zones:[{h:5.6,wall:[S,0xc6b79a],n:1,bays:[bay(4.4,1.7,3.6,.9,{c:2,r:4})],belt:0xd4c6a9,beltDepth:.3},
+      {wall:[B,0x8d5a4b],n:4,lintel:0xcbbb9c,sill:0xcbbb9c,bays:[bay(4.6,1.25,1.9,.7)]}],
+    crown:{type:'coping',tint:0xcdbd9e,h:.7,d:.24,tile:S},extra:mosaic},
+  // Witte: exposed-aggregate parapets and continuous dark ribbons.
+  153630414:{
+    zones:[{h:3.8,wall:[B,0x8d6b51],n:1,bays:[bay(5.2,1.5,2.5,.4,{c:1}),blank(1.4)],belt:0x6f5a49,beltTile:LOUVRES,beltDepth:.7,beltHeight:.6},
+      {wall:[S,0x7b6553],strip:[GRANITE,0xd6ccba],floor:2.72,margin:.12,bays:[bay(3.7,3.42,1.2,1.32,{c:3,tight:true})]}],
+    crown:{type:'coping',tint:0xc9bfac,h:.8,tile:S},plant:0xa79a86},
+  // Hamel Music Center: folded buff concrete and a long black glass wall.
+  484383229:{
+    pick:e=>e.nz>.7&&e.len>20?1:0,
+    zones:[[{wall:[S,0xb79f82],n:3,bays:[bay(6.5,.75,1.2,1.4,{c:1}),bay(9.5,.75,1.2,2.2,{c:1})]}],
+      [{h:1,wall:[S,0xc6baa3]},{n:3,wall:[ENAMEL,0x2b2e30],strip:[ENAMEL,0x24282b],glass:0x6c7b80,bays:[bay(1.55,1.45,4.2,.2,{c:1,r:2,tight:true})],margin:.1}]],
+    crown:{type:'coping',tint:0x9da3a5,h:.7}},
+  // Gordon Dining: long red brick wall on rubble, wood soffit over glass.
+  193492268:{
+    pick:e=>e.nx<-.6||e.nz>.7&&e.len<30&&e.mx<120?1:0,
+    zones:[[{h:1.7,wall:[S,0xb89d74],belt:0xcab48e},{wall:[B,0xa0674b],n:2,strip:[ENAMEL,0x2d2b2a],bays:[bay(13,6.5,1.25,1.4,{c:5}),bay(7,.95,3.2,.4,{c:1,frame:0xd9cdb3})]}],
+      [{h:1.5,wall:[S,0xb89d74]},{wall:[ENAMEL,0x34322f],n:2,glass:0x9cae93,bays:[bay(2,1.75,4,.2,{c:1,r:2,tight:true})]}]],
+    crown:{type:'coping',tint:0x5e5750},extra:visor(2.7,0x6d675f,0x9a5f34)},
+  // Nicholas Recreation Center: blue curtain wall between zinc bands.
+  1000383053:{
+    zones:[{h:3.9,wall:[S,0xaa9c87],n:1,bays:[bay(7,4.2,2.5,.7,{c:4}),blank(3)],belt:0x9a9c9c,beltTile:ENAMEL,beltDepth:.5,beltHeight:.9},
+      {n:2,wall:[ENAMEL,0x565b5f],strip:[ENAMEL,0x6f7b82],glass:0x9cc0d8,margin:.1,bays:[bay(1.8,1.72,5.2,.15,{c:1,r:3,tight:true}),bay(1.8,1.72,5.2,.15,{c:1,r:3,tight:true}),bay(1.8,1.72,5.2,.15,{c:1,r:3,tight:true}),blank(.55)]}],
+    crown:{type:'eave',tint:0x5c6064,d:1.7,soffit:0x7d7f80}},
+  // The university's concrete parking ramp on Lake and Johnson streets.
+  103242253:{zones:[{type:'deck',wall:[S,0xc1ab82]}],crown:{type:'coping',tint:0xb8a37d,tile:S}},
+  // Fluno Center: brick base with a precast frieze.
+  103242254:{
+    zones:[{h:4.4,wall:[B,0xa9735c],n:1,bays:[bay(6.6,4.6,2.2,1.2,{c:5,r:2,glass:0xa9b6bf})],belt:0xd5c5a4,beltHeight:1.1,beltDepth:.2},
+      {wall:[B,0xc79673],bays:[bay(6.6,4.9,2,.8,{c:5,r:2,glass:0x86a0b8}),bay(3,1.4,1.7,.9)]}],
+    crown:{type:'cornice',tint:0xd9caab,d:.5}},
+  // Hub Bassett, topped out behind hoardings in the photographs.
+  1531128913:{
+    zones:[{h:5,type:'shop',wall:[B,0x8a5640],unit:7,shops:[{sign:black}],belt:0x9a6a52,beltTile:B},
+      {wall:[P,0x50555a],strip:[P,0x32363a],bays:[bay(3.2,2.3,2.1,.5,{c:3}),bay(2,.9,2.1,.5,{c:1})]}],crown:{type:'coping',tint:0x2f3336}},
+  // Langdon Street: brown brick with cream Tudor upper storeys.
+  102316965:{
+    zones:[{h:3.4,wall:[S,0xb5a387],sash:W,bays:[bay(3.7,2.2,1.7),bay(3,1.1,1.7)],belt:0xcdbc9a},
+      {wall:[B,0x9a8067],sash:W,sill:0xd2c3a4,bays:[bay(3.2,1.7,1.6),bay(2.4,.95,1.6,.86,{c:1}),bay(3.2,1.7,1.6)],belt:0xd6c7a7},
+      {h:3.1,wall:[S,0xdac79c],sash:W,sill:0xcab78f,bays:[bay(3.2,1.7,1.45),bay(2.4,.95,1.45,.86,{c:1}),bay(3.2,1.7,1.45)]}],
+    crown:{type:'coping',tint:0xcfbf9d,h:.4,d:.2,tile:S},extra:gables([[.22,8,3,0x9a8067],[.72,9,3.3,0x9a8067]])},
+  // Ambassador West: tan and chocolate brick in a checkerboard.
+  102757593:{
+    zones:[{wall:[B,0xc8ab80],bays:[bay(2.9,1.8,1.3,.95,{ac:true}),bay(1.7,.02),bay(2.9,1.8,1.3,.95,{ac:true,strip:[B,0x5b463a]})]}],crown:{type:'coping',tint:0xb8a27e,d:.3}},
+  // Park Place: red-brown brick frames, charcoal bays and roof canopies.
+  102732301:{
+    zones:[{h:3.7,wall:[B,0x7c4a3b],n:1,bays:[bay(4.6,3,2.3,.6,{c:3})],belt:0xb9a88e},
+      {wall:[B,0x8a5341],bays:[bay(3.4,2,1.7,.75),door(4.2,2.6,{d:1.4,w:3.6,tint:0x2d2f31},{strip:[P,0x474c54]}),bay(3.4,2,1.7,.75,{strip:[P,0x474c54]})]}],crown:{type:'eave',tint:0x3e4146,d:.85}},
+  762664947:{ // Mifflander
+    zones:[{h:3.3,wall:[B,0xa85a41],n:1,bays:[bay(3.4,1.9,1.9,.7)],sash:W,belt:0xd3c3a3},
+      {wall:[B,0xb05f45],sash:W,sill:0xd3c3a3,bays:[bay(3.3,1.8,1.7),door(4.1,2.3,{d:1.4,w:3.5,tint:0x2b2c2d}),bay(3.3,1.8,1.7)]}],crown:{type:'cornice',tint:0xbfb39c,d:.42}},
+  102754391:{ // Lexington
+    zones:[{wall:[B,0x9b533d],sash:W,sill:0xd8d1c0,bays:[bay(3.4,1.75,1.35,.95),bay(2.6,1,1.35,.95,{c:1})]}],crown:{type:'cornice',tint:white,d:.35}},
+  577786443:{ // Inez
+    zones:[{wall:[B,0xcba872],bays:[bay(3,1.7,1.35,.95,{strip:[B,0x6b4a3a]}),bay(2.8,1.7,1.35,.95,{strip:[B,0x6b4a3a]}),bay(3.8,.9,.7,1.5,{ac:true,c:1})]}],crown:{type:'coping',tint:0x6b4e3e}},
+  // The University Book Store: ribbed buff concrete and red awnings.
+  101606148:{
+    zones:[{h:4.5,type:'shop',wall:[S,0xb9a78d],unit:8,post:2.2,band:.9,shops:[{name:'UNIVERSITY BOOK STORE',sign:0x8f8371,awning:[0xc2332f]},{sign:0xa2937d}]},
+      {wall:[S,0xbfae94],n:2,bays:[bay(8,6.3,.95,1.5,{c:7,glass:0x6c757a})],belt:0xa99a82}],crown:{type:'coping',tint:0xa99a84,h:.7,tile:S}},
+  // Graduate: red brick with thin buff bands and slots of glass.
+  102316973:{
+    zones:[{h:3.9,type:'shop',wall:[S,0xcbbda4],unit:5,shops:[{sign:0x23272a},{sign:0x23272a,awning:[0x2b2d30]}],belt:0xd8cbb1},
+      {wall:[B,0xa95d47],lintel:0xc79a80,bays:[bay(3.7,1.5,1.7,.7),bay(3.7,1.5,1.7,.7),bay(2.4,1.7,2.4,.3,{c:2,r:2,strip:[P,0x9eb0b0]})]}],crown:{type:'coping',tint:0xb9b6aa,h:.5}},
+  102316962:{ // UW Hillel
+    zones:[{h:4.2,wall:[P,0xc9b79b],n:1,bays:[bay(4.4,3.4,3.1,.3,{c:3,r:2})],belt:0x6e2f2a,beltTile:ENAMEL},
+      {wall:[P,0xd2c3aa],n:3,bays:[bay(9,7.8,3.5,.3,{c:6,r:2,glass:0xa8bccb}),bay(3.4,1,2.6,.5,{c:1})]}],crown:{type:'coping',tint:0xb0a692}},
+  102730959:{ // Doyle Administration Building
+    zones:[{wall:[B,0xb0835c],n:2,sash:W,sill:0xd6cbb4,bays:[bay(4.6,2.8,2.1,.95,{c:3,r:3}),bay(4.6,2.8,2.1,.95,{c:3,r:3})]}],crown:{type:'coping',tint:0xd0c3aa,tile:S}},
+  435129812:{ // Lark at Kohl
+    zones:[{h:4.6,wall:[P,0x8d8a82],n:1,bays:[bay(6,4.9,3.3,.4,{c:4,r:2,glass:0x8ea6ac})],belt:0x5a5e60,beltTile:ENAMEL},
+      {wall:[P,0xbdb3a2],strip:[P,0x7fa3a6],bays:[bay(3.2,1.1,1.75,.7,{c:1}),bay(2.5,1.1,1.75,.7,{c:1})],belt:0x33373a,beltTile:ENAMEL,beltDepth:.5,beltHeight:.6},
+      {h:9.3,wall:[P,0xdadddb],strip:[P,0x7fa3a6],bays:[bay(3.2,1.1,1.75,.7,{c:1}),bay(2.5,1.1,1.75,.7,{c:1})]}],crown:{type:'coping',tint:0xc9cecd}},
+  880849780:{ // Stepped brick apartments on Gorham
+    zones:[{wall:[B,0xc08a5e],floor:3,bays:[bay(4.1,1.4,1.4,.95),bay(3.4,1.4,1.4,.95),bay(2.4,.02)]}],crown:{type:'coping',tint:0x8a634a}},
+  102371707:seventies(0x94533c,0x776657),
+  102734833:seventies(0x99583c,0x78654f),
+  102744376:seventies(0x8f4e39,0x6f5c4b),
+  102376944:{ // Varsity Campus Apartments
+    zones:[{h:4.2,type:'shop',wall:[B,0x77614e],shops:[shops.teal,shops.green],belt:0xc2af8d},{wall:[B,0xa48b6c],sash:W,sill:0xc9b896,bays:[bay(3.2,1.35,1.55),bay(3.2,1.35,1.55),bay(3.8,2.1,1.55)]}],crown:{type:'cornice',tint:0xb8a684,d:.45}},
+  102376949:{ // Rally House
+    zones:[{h:4.2,type:'shop',wall:[B,0x5f3d33],unit:9,shops:[{name:'RALLY HOUSE',sign:0xb32432,awning:[0xb8293a]},{sign:0x2a2523}],belt:0xb39b7e},{wall:[B,0x86493a],sash:W,sill:0xc3b190,lintel:0xa8634c,bays:[bay(3.6,1.9,1.6),bay(3,1.1,1.6)]}],crown:{type:'cornice',tint:0x5c4334,d:.7}},
+  102377604:{ // Pinkus Market
+    zones:[{h:4.2,type:'shop',wall:[S,0x5b6663],shops:[{name:'PINKUS MARKET',sign:0x20302c},{sign:0x23332f}]},{wall:[S,0xc9b79a],bays:[bay(4.6,3,1.35,1,{c:2})]}],crown:{type:'coping',tint:0xa88f6c}},
+  415152479:{ // Hawthorne Apartments
+    zones:[{h:3.9,type:'shop',wall:[S,0xb7a485],shops:[{name:'POPEYES',ink:0xf08a24,sign:0x2a2a2c,awning:[0x23a6b4]},{sign:0x7c2429,name:'STOP AND SHOP'},{sign:0x2b2b2d,awning:[0x2b2b2d]}],belt:0xcbb992},{wall:[B,0xb99a6c],sash:W,sill:0xd5c6a5,bays:[bay(3.4,2,1.45,.9)]}],crown:{type:'coping',tint:0x8d734f,h:.6}},
+  415152476:{ // Brick apartments with cream quoins on Lake Street
+    zones:[{h:3.5,wall:[S,0xc7b79c],n:1,sash:W,bays:[bay(3,1.3,2,.8)],belt:0xd9ccb2},{wall:[B,0x96513f],sash:W,bays:[bay(2.7,1.25,1.9,.7,{frame:0xe2d8c2}),bay(2.7,1.25,1.9,.7,{frame:0xe2d8c2})]}],mansard:{tint:0x7fae99,trim:0xe0d5be,pitch:4.4}},
+  415152478:{zones:[{h:4.3,type:'shop',wall:[ENAMEL,0x23473c],shops:[{sign:0x1d3a31},{sign:0xb32834}]},{wall:[B,0xa65e4a],bays:[bay(3.6,2.4,1.6,.7,{c:3,frame:0x2a4a3f})]}],crown:{type:'cornice',tint:0xd7cbb4,d:.4}},
+  415152481:{zones:[{h:4.2,type:'shop',wall:[B,0x6a4b3d],unit:5.5,shops:[{sign:0x33221d},{sign:0x2b2b2c},{sign:0x5d1f24}]},{wall:[S,0xcdbb9b]}],crown:{type:'cornice',tint:0x43332c,d:.45}},
+  886357869:{ // State Street Brats
+    zones:[{h:3.9,type:'shop',wall:[B,0x54211f],shops:[{sign:0x3a1d18,base:0x3d1b19},{sign:0x3a1d18}]},{wall:[S,0xd9cfba],glass:0x9b9384,bays:[bay(5.2,2.1,1.6,.9,{c:4,r:2}),blank(1)]}],crown:{type:'eave',tint:0x3b2a26,d:.7},extra:halfTimber},
+  886357871:{zones:[{h:4.2,type:'shop',wall:[B,0x4c3a33],unit:5,shops:[{sign:0x24332c,awning:[0x24523f]},{sign:0x7a3327}]},{wall:[B,0xb8956b],sash:W,sill:0xcdbb98,bays:[bay(4,2.6,1.6,.85,{c:3})]}],crown:{type:'coping',tint:0xa48863}},
+  102378263:{zones:[{h:4.2,type:'shop',wall:[B,0x4c3a33],unit:5,shops:[{name:'FASHION SALON',sign:0x231f1f,ink:0xd9453a},{name:'STUDS',sign:0x1d1d1f}]},{wall:[B,0xb18f6a],pier:.12,sash:W,sill:0xcdbb98,bays:[bay(4.2,2.7,1.8,.75,{c:3})]}],crown:{type:'coping',tint:0xa48863}},
+  1304263832:{ // Whiskey Jacks
+    zones:[{h:4,type:'shop',wall:[ENAMEL,0x28282a],unit:9,shops:[{name:'WHISKEY JACKS SALOON',sign:0x161617},{sign:0x1d1d1f}]},{wall:[B,0xa9563a],sash:W,bays:[bay(3.5,1.95,1.7,.65,{frame:0xe0d1ae}),bay(3.5,1.95,1.7,.65,{frame:0xe0d1ae})]}],crown:{type:'cornice',tint:0x6b5a45,d:.55}},
+  265142745:{zones:[{h:4.2,type:'shop',wall:[B,0x4d3a31],unit:5,shops:[shops.noodles,shops.plain,shops.puffin]},{wall:[B,0x8c6a50],sash:W,sill:0xcabb9b,bays:[bay(3.9,2.3,1.75,.7,{c:3})]}],crown:{type:'coping',tint:0xc7b595,h:.5,d:.16,tile:S}},
+  265142744:{zones:[{h:4.2,type:'shop',wall:[S,0xcfcac0],unit:8,shops:[shops.sichuan]},{wall:[S,0xdedad0],bays:[door(6.4,4.6,{d:1.3,w:5.8,tint:0xd5d1c6,rail:'panel'},{strip:[B,0xa4543a],c:4,depth:.8})]}],crown:{type:'coping',tint:0xcfcac0}},
+  265142749:{zones:[{h:4,type:'shop',wall:[B,0xb79b77],shops:[{sign:0x8f3b22},{sign:0xe0d9c9,name:'GROCERY',ink:0x8f2a22}]},{wall:[B,0xb99a72],sash:W,sill:0xcdbb98,bays:[bay(3.4,1.9,1.6)]}],crown:{type:'cornice',tint:0x6d5a45,d:.4}},
+  1395332551:{zones:[{h:4.1,type:'shop',wall:[B,0x55382f],shops:[{sign:0x263b33},{sign:0x263b33,awning:[0x1e6a55]},{sign:0x2a2523,name:"JIMMY JOHN'S"}]},{wall:[B,0x7d5a45],sash:W,sill:0xc3b190,bays:[bay(4,2.3,1.75,.7,{c:3}),bay(2.7,1.1,1.6)]}],crown:{type:'cornice',tint:0x4c3a30,d:.75}},
+  868538168:{ // Limestone corner bank
+    zones:[{h:4.3,type:'shop',wall:[S,0xd3c6ab],unit:4.4,post:1.1,shops:[{sign:0xcbbda0,awning:[0x2c57a4]},{sign:0xcbbda0,awning:[0x2c57a4]},{sign:0x2a2b2d}],belt:0xe0d5bd,beltDepth:.22},{wall:[S,0xd8ccb2],sash:I,bays:[bay(2.6,1.15,2,.7,{frame:0xe6dcc5})]}],crown:{type:'cornice',tint:0xdacdb2,d:.5}},
+  102291497:{ // Cream-brick Italianate block
+    zones:[{h:4.1,type:'shop',wall:[B,0xa99a80],unit:6.6,shops:[{name:'CHOCOLATE SHOPPE',sign:0x2a2a2b,awning:[0x2a2b2d,0xd6487f]},{sign:0x2a2a2b,awning:[0x2a2b2d,0xd6487f]},{name:'INSOMNIA COOKIES',sign:0x5b4a9c,awning:[0x6a55b4]}]},{wall:[B,0xe6dab9],sash:W,sill:0xd8ccab,lintel:0xcfbf98,bays:[bay(3.1,1.05,1.9,.65)]}],crown:{type:'cornice',tint:0xd5c9a9,d:.7}},
+  420979669:{zones:[{h:4,type:'shop',wall:[S,0xe7e6e2],unit:7,post:2.2,shops:[{name:'SEE',sign:0xe7e6e2,ink:0x1f1f20}]},{wall:[S,0xe9e8e4],sash:W,sill:0x2a2a2b,bays:[bay(3.2,1.05,1.9,.6,{frame:0x2b2c2e})]}],crown:{type:'cornice',tint:0x33302e,d:.6}},
+  420979672:{zones:[{h:4,type:'shop',wall:[S,0xe7e6e2],unit:7,post:2.2,shops:[{sign:0xe7e6e2}]},{wall:[S,0xe9e8e4],sash:W,sill:0x2a2a2b,bays:[bay(3.2,1.05,1.9,.6,{frame:0x2b2c2e})]}],crown:{type:'cornice',tint:0x33302e,d:.6}},
+  102352927:{zones:[{h:4,wall:[S,0xe3e0d8],n:1,bays:[bay(4.4,2.4,2.5,.4,{c:3})],belt:0xd4cfc4},{wall:[S,0xe6e3da],sash:I,bays:[bay(3.2,1.3,1.6)]}],crown:{type:'coping',tint:0xd9d5ca}},
+  875584142:{zones:[{h:4.3,type:'shop',wall:[B,0x4a332b],shops:[{sign:0x191919}]},{wall:[B,0x6f4436],pier:.18,sill:0xb9a585,bays:[bay(4.2,2.9,2,.6,{c:3,r:2})]}],crown:{type:'cornice',tint:0x8a7660,d:.75}},
+  875584144:{ // Flatiron corner with a green oriel
+    zones:[{h:4,type:'shop',wall:[S,0xe4e0d5],unit:4.8,shops:[{sign:0xe9e5da,sash:I}],belt:0xe9e5da,beltDepth:.3},{wall:[B,0x7e4335],n:2,sash:W,sill:0xd2bd95,lintel:0xd2bd95,bays:[bay(3.4,1.35,1.8,.7),bay(2.8,1,1.3,1.2)]}],crown:{type:'cornice',tint:0x2d4f42,d:.6},extra:turret},
+  875584138:{zones:[{h:4,type:'shop',wall:[B,0x40312b],shops:[{sign:0x2b2420,name:'HAIR FORUM'},{sign:0x1f1f20}]},{wall:[B,0x74503f],sash:W,sill:0xb7a283,bays:[bay(3.7,2,1.7,.75)]}],crown:{type:'coping',tint:0xb08a5d,h:.6}},
+  875584140:{zones:[{h:4,type:'shop',wall:[S,0xd7cdb9],shops:[{sign:0x3b2a26},{sign:0xe36f98,base:0xe06d96}]},{wall:[B,0x8a4a3b],sash:W,sill:0xcfc0a2,bays:[bay(3.5,1.5,1.75,.75)]}],crown:{type:'coping',tint:0xcdbf9f,h:.5,tile:S}},
+  875584153:{zones:[{h:3.6,type:'shop',wall:[S,0xb9b0a0],unit:7,shops:[{name:'CULTURE COLLECTIVES',sign:0x1c1c1e,awning:[0x1f1f21]}]},{wall:[B,0xcda56c],bays:[bay(4.6,2.7,1.8,.5,{c:3,r:2})]}],crown:{type:'coping',tint:0xb18f60}},
+  1421401863:{zones:[{h:4.2,type:'shop',wall:[B,0x7b4032],shops:[{sign:0x1f2c3c},{sign:0x23211f}]},{wall:[B,0x8b4d3b],sash:W,sill:0xc9b896,bays:[bay(3,1.25,1.75,.7)]}],crown:{type:'cornice',tint:0xc9b896,d:.4}},
+  425416186:{ // Yellow-brick corner at Johnson and Henry
+    zones:[{h:4.1,type:'shop',wall:[B,0xd4b26d],unit:7,post:1.4,shops:[{sign:0x25272a},{sign:0x25272a,awning:[0x222326]}],belt:0xe2c78c,beltTile:B},{wall:[B,0xe0c07b],sash:W,sill:0xd9c08c,lintel:0xecd59c,bays:[bay(3,1.1,1.8,.75)]}],crown:{type:'cornice',tint:0x6b3f2d,d:.75}},
+  425409550:{ // Skylight Apartments
+    zones:[{h:4.1,type:'shop',wall:[S,0x9d917d],unit:8,shops:[{sign:0x4b463e},{sign:0x3e3a35}]},{wall:[S,0xb3a68f],bays:[bay(2,1.05,1.9,.65)]}],crown:{type:'coping',tint:0xa89b85,h:.8,d:.14,tile:S}},
+  102291502:{ // The Eleanor
+    zones:[{h:4.1,type:'shop',wall:[B,0x54372e],shops:[shops.black,shops.plain,shops.blue],belt:0xd8cab0},{wall:[B,0x86483a],sash:W,sill:0xd2c3a5,bays:[bay(3.8,2.2,1.7,.75,{c:3}),bay(3,1.2,1.7,.75)]}],crown:{type:'cornice',tint:0xddd1ba,d:.55}},
+  733711345:{zones:[{h:3.1,wall:[B,0x8e4a3a],bays:[bay(4,1.8,.9,1.3)],belt:0xd8c49b},{wall:[S,0xdbc79c],sash:W,bays:[bay(3.7,2.2,1.4,.9,{c:3})]}],crown:{type:'coping',tint:0xcdb88d}},
+}).map(([id,spec])=>[Number(id),spec]));
+
+/* ---- Everything without a clear photograph ------------------------------
+ * These recipes summarise what the surveyed streets have in common. They
+ * are chosen by use, height and a stable per-building seed. */
+const bricks=[red,0xa9634a,0x8a5a45,brown,0xb18d66,0xc2a071,0x7c4a3b];
+const awnings=[shops.plain,shops.green,shops.black,shops.blue,shops.rust,shops.plain,shops.teal];
+const pickOne=(r,list)=>list[Math.floor(r()*list.length)];
+
+function tower(r){
+  const brick=pickOne(r,bricks),kind=Math.floor(r()*4);
+  if(kind===0)return seventies(brick,pickOne(r,[0x776657,0x8b7a66,0x6a5a50]));
+  if(kind===1)return {
+    zones:[{h:4.3,type:'shop',wall:[P,black],unit:6.6,shops:[{sign:black},shops.plain],belt:0x4b4e50},
+      {h:6.2,wall:[B,brick],strip:[P,0x3a3e42],bays:[bay(3.6,2.4,1.9,.6,{c:3}),bay(2.3,1,1.9,.6,{c:1})],belt:shade(brick,1.1)},
+      {wall:[P,pickOne(r,[0x9ea2a2,0xc4b9a5,0x595e63,0xb9b3a6])],strip:[P,0x3f4449],bays:[bay(3.4,2.1,1.8,.65,{c:2}),door(4,2.4,{d:1.4,w:3.4,tint:0x3b3e40,rail:r()<.5?'glass':'picket'}),bay(2.2,1,1.8,.65,{c:1})]}],
+    crown:{type:'eave',tint:0x3c3f42,d:.7}};
+  if(kind===2)return {
+    zones:[{h:3.8,wall:[S,stone],n:1,bays:[bay(3.8,2.3,2.4,.6)],belt:0xd3c5a9},
+      {wall:[B,brick],sash:W,sill:stone,bays:[bay(3.1,1.45,1.6),door(3.7,2.4,{d:1.3,w:3.1,tint:0x4a4d4f}),bay(3.1,1.45,1.6)]}],
+    crown:{type:'coping',tint:stone,h:.55,d:.16,tile:S}};
+  return {
+    zones:[{h:4,wall:[S,0xa99a84],n:1,bays:[bay(4,2.8,2.6,.5,{c:3})],belt:0xb9ab94},
+      {wall:[S,shade(stucco,.95+.16*r())],bays:[bay(3.3,1.8,1.45,.9,{ac:true}),bay(3.3,1.8,1.45,.9),door(3.9,2.3,{d:1.4,w:3.3,tint:0xd2cec2,slab:0xbdb3a0})]}],
+    crown:{type:'coping',tint:0x9b8c77}}
+}
+function apartments(r,street){
+  const brick=pickOne(r,bricks),kind=Math.floor(r()*5);
+  if(kind===0)return seventies(brick,pickOne(r,[0x776657,0x8b7a66]));
+  if(kind===1)return walkup(brick,stone);
+  if(kind===2)return {zones:[{wall:[B,pickOne(r,[tan,0xc8ab80,0xb99a72])],bays:[bay(3,1.8,1.35,.95,{ac:true,strip:[B,0x68503f]}),bay(3.3,1.2,1.35,.95)]}],crown:{type:'coping',tint:0x806a55}};
+  if(kind===3)return {
+    zones:[{h:3.4,wall:[S,0xa9987e],n:1,bays:[bay(3.7,2,1.7,.8)],belt:stone},
+      {wall:[B,brick],sash:W,sill:stone,bays:[bay(3.2,1.7,1.6),door(3.9,2.2,{d:1.35,w:3.3,tint:0x303234}),bay(3.2,1.7,1.6)]}],crown:{type:'cornice',tint:stone,d:.4}};
+  return {
+    zones:[{h:3.6,wall:[B,shade(brick,.86)],n:1,bays:[bay(4.2,2.8,2.2,.6,{c:3})],belt:0x4a4d50,beltTile:ENAMEL},
+      {wall:[B,brick],bays:[bay(3.4,2,1.75,.7),door(4,2.4,{d:1.4,w:3.5,tint:0x2e3032},{strip:[P,0x50555a]}),bay(3.4,2,1.75,.7,{strip:[P,0x50555a]})]}],crown:{type:'eave',tint:0x43464a,d:.7}}
+}
+function shopRow(r,n){
+  const brick=pickOne(r,[...bricks,0xd9c596,0xe2ddd0]),trim=pickOne(r,[stone,0xd9ccb2,0x4a3b32,0x33302e]);
+  const list=[0,1,2,3].map(()=>pickOne(r,awnings));
+  const front={type:'shop',h:4.2,wall:[B,shade(brick,.62)],shops:list,unit:5+r()*2,belt:trim};
+  if(n<2)return {zones:[front,{wall:[B,brick]}],crown:{type:'coping',tint:trim}};
+  return {zones:[front,{wall:[B,brick],sash:W,sill:stone,lintel:r()<.4?trim:0,bays:r()<.5?[bay(3,1.15,1.75,.75)]:[bay(3.9,2.3,1.7,.75,{c:3}),bay(2.8,1.1,1.7,.75)]}],
+    crown:r()<.6?{type:'cornice',tint:trim,d:.4+.3*r()}:{type:'coping',tint:trim,h:.5,d:.14}}
+}
+const chosen=new Map();
+/** Description of a street building, or null for the original generator. */
+export function streetSpec(b){
+  const id=b[0];
+  if(chosen.has(id))return chosen.get(id);
+  let spec=streetSpecs.get(id)||null;
+  if(!spec){
+    const [,name,kind,,h,n]=b,r=random(id^0x1f35);
+    for(let i=0;i<3;i++)r();
+    if(kind==='parking'&&h>5)spec={zones:[{type:'deck',wall:[S,pickOne(r,[0xc1b395,0xb9b2a4,0xaba392])]}],crown:{type:'coping',tint:0xa9a08e,tile:S}};
+    else if(kind==='retail'||kind==='mixed_use')spec=shopRow(r,n);
+    else if(kind==='hotel'||kind==='apartments'&&h>19)spec=h>9?tower(r):null;
+    else if(kind==='apartments'&&h>6.4&&b.r>8)spec=apartments(r)
+  }
+  chosen.set(id,spec);
+  return spec
+}

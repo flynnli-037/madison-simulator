@@ -1,0 +1,415 @@
+/** Composes the ordinary buildings that line the streets: apartment towers,
+ * walk-ups and storefronts. A building is a stack of horizontal zones. Each
+ * zone repeats a rhythm of bays along every wall of the surveyed outline.
+ * The same zones, colors and window positions are used at all three levels
+ * of detail. Only the relief (reveals, blinds, railings) is dropped. */
+import {inPolygon,closest,random} from './geo.js';
+import {shade} from './mesh.js';
+import {capitals,ENAMEL,CUT_STONE,PAINTED_SASH,IRON_SASH,DENTIL,PICKETS,PANELS,STREET_BRICK,FAR_BRICK,FAR_WALL,FAR_STRIP} from './landmark-surfaces.js';
+import {face,shelf,doors} from './landmark-corridor-kit.js';
+
+const plans=new WeakMap();
+/** Walls with their outward direction, abutting neighbours and street. */
+export function survey(b,w){
+  let plan=plans.get(b);
+  if(plan)return plan;
+  const walls=[];
+  let front=null,best=-Infinity;
+  b[6].forEach((p,ring)=>{
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+      const x=p[i],z=p[i+1],len=Math.hypot(p[j]-x,p[j+1]-z);
+      if(len<.012)continue;
+      const dx=(p[j]-x)/len,dz=(p[j+1]-z)/len,nx=-dz,nz=dx;
+      const mx=x+dx*len/2,mz=z+dz*len/2;
+      // A party wall is hidden up to the roof of the building next door.
+      let party=-Infinity;
+      const u=mx+nx*.75,v=mz+nz*.75;
+      for(const o of w.solid.get(u,v))
+        if(o.type==='building'&&o.b!==b&&inPolygon(o.rings,u,v))party=Math.max(party,o.b[3]+o.b[4]-b[3]);
+      let street=Infinity,path=Infinity;
+      if(ring===0)for(const road of w.street.near(mx,mz,30)){
+        const s=closest(road[4],mx,mz),d=s.dist-road[1]/2;
+        if((s.x-mx)*nx+(s.z-mz)*nz<.55*s.dist)continue;
+        path=Math.min(path,d);
+        if(road[0]!==5||road[3])street=Math.min(street,d)
+      }
+      const wall={x,z,dx,dz,nx,nz,mx,mz,len,ring,index:i/2,party,street,path,angle:Math.atan2(dz,dx)};
+      walls.push(wall);
+      const score=Math.min(len,24)*.5-street*.7;
+      if(ring===0&&party<2&&len>3&&score>best){best=score;front=wall}
+    }
+  });
+  plan={walls,front};
+  plans.set(b,plan);
+  return plan
+}
+
+/** Offset a ring outward (or inward, when d is negative) with mitred corners. */
+export function offset(p,d){
+  const n=p.length/2,out=[];
+  for(let i=0;i<n;i++){
+    const X=p[2*i],Z=p[2*i+1];
+    let k=1,l=1;
+    while(k<n&&Math.hypot(p[2*((i-k+n)%n)]-X,p[2*((i-k+n)%n)+1]-Z)<.02)k++;
+    while(l<n&&Math.hypot(p[2*((i+l)%n)]-X,p[2*((i+l)%n)+1]-Z)<.02)l++;
+    const a=2*((i-k+n)%n),c=2*((i+l)%n);
+    const A=Math.hypot(p[a]-X,p[a+1]-Z)||1,C=Math.hypot(p[c]-X,p[c+1]-Z)||1;
+    // Outward normals of the two walls that meet here.
+    const ax=-(p[a+1]-Z)/A,az=(p[a]-X)/A,cx=(p[c+1]-Z)/C,cz=-(p[c]-X)/C;
+    let f=1/Math.max(.34,1+ax*cx+az*cz);
+    out.push(X+(ax+cx)*f*d,Z+(az+cz)*f*d)
+  }
+  return out
+}
+/** A continuous projecting band around the whole outline, in world space. */
+export function course(m,p,y0,y1,d,tint,tile=CUT_STONE,soffit=0){
+  const q=offset(p,d);
+  m.at();
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+    const len=Math.hypot(p[j]-p[i],p[j+1]-p[i+1]);
+    if(len<.05)continue;
+    const a=[q[i],y0,q[i+1]],b=[q[j],y0,q[j+1]],A=[q[i],y1,q[i+1]],B=[q[j],y1,q[j+1]];
+    m.quad(a,b,B,A,tint,tile,len/3,(y1-y0)/3);
+    if(m.buildingLod===2)continue;
+    const r=[p[i],0,p[i+1]],s=[p[j],0,p[j+1]];
+    m.quad(A,B,[s[0],y1,s[2]],[r[0],y1,r[2]],shade(tint,1.03),tile,len/3,d/3);
+    m.quad([r[0],y0,r[2]],[s[0],y0,s[2]],b,a,soffit||shade(tint,.66),tile,len/3,d/3)
+  }
+}
+
+/** A box fixed to a wall, without the face nobody can see. */
+function block(m,x,y,z,w,h,d,tint,tile=ENAMEL,ends=true){
+  const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,n=z-d/2,f=z+d/2;
+  m.quad([l,b,f],[r,b,f],[r,t,f],[l,t,f],tint,tile,w/3,h/3);
+  m.quad([l,t,f],[r,t,f],[r,t,n],[l,t,n],tint,tile,w/3,d/3);
+  if(!ends)return;
+  m.quad([l,b,n],[r,b,n],[r,b,f],[l,b,f],shade(tint,.7),tile,w/3,d/3);
+  m.quad([l,b,n],[l,b,f],[l,t,f],[l,t,n],tint,tile,d/3,h/3);
+  m.quad([r,b,f],[r,b,n],[r,t,n],[r,t,f],tint,tile,d/3,h/3)
+}
+export function railing(m,l,r,y,d,back,style,tint){
+  const h=1.07,tile=style==='picket'?PICKETS:style==='glass'?IRON_SASH:PANELS;
+  const co=style==='glass'?0xb9cdd2:tint;
+  const run=(a,b,len)=>{
+    const u=style==='picket'?Math.max(2,Math.round(len/.125)):Math.max(1,Math.round(len/1.4));
+    m.quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]],co,tile,u,1)
+  };
+  run([l,d],[r,d],r-l);
+  if(m.buildingLod===2)return;
+  if(d-back>.3){run([l,back],[l,d],d-back);run([r,d],[r,back],d-back)}
+  if(m.buildingLod===0)block(m,(l+r)/2,y+h,d,r-l+.05,.055,.06,tint,ENAMEL,false)
+}
+function balcony(m,cx,y,a,width){
+  const w=Math.min(a.w||3,width),d=a.d||1.45,tint=a.tint??0x4a4d4f,slab=a.slab??tint;
+  if(m.buildingLod===2){m.panel(cx,y+.42,d*.8,w,1.15,shade(tint,.62),ENAMEL);return}
+  block(m,cx,y-.08,d/2,w,.2,d,slab,ENAMEL,m.buildingLod===0);
+  railing(m,cx-w/2+.04,cx+w/2-.04,y+.03,d-.05,0,a.rail||'picket',tint)
+}
+
+/** Repeat the bay rhythm to fill a wall, stretching it slightly to fit. */
+function rhythm(len,bays,margin){
+  const free=len-2*margin,list=[];
+  if(free<Math.min(bays[0].p,2.2)*.74)return list;
+  let sum=0,i=0;
+  while(i<240){
+    const next=bays[i%bays.length].p;
+    if(sum&&sum+next*.5>free)break;
+    list.push(bays[i%bays.length]);sum+=next;i++
+  }
+  const s=free/sum;
+  let x=margin;
+  return list.map(bay=>{const l=x;x+=bay.p*s;return {bay,l,r:x}})
+}
+
+/** The same bays without relief: one wall behind, and the openings on it. */
+function farWindows(m,wall,zone,y0,y1,blind,rand,from,to){
+  const [tile,tint]=zone.wall,far=m.buildingLod===2;
+  const floors=zone.n||Math.max(1,Math.round((y1-y0)/(zone.floor||3.1))),H=(y1-y0)/floors;
+  const bays=rhythm(to-from,zone.bays,zone.margin??.55);
+  const open=Math.max(0,Math.ceil((blind-y0)/H-.3)),ya=y0+open*H;
+  const strips=zone.strip||bays.some(b=>b.bay.strip||b.bay.tight);
+  if(far&&!strips&&bays.length&&open<floors){
+    if(open)face(m,from,to,y0,ya,tint,tile);
+    m.quad([from,ya,0],[to,ya,0],[to,y1,0],[from,y1,0],tint,tile===STREET_BRICK?FAR_BRICK:FAR_WALL,bays.length,floors-open)
+  }else face(m,from,to,y0,y1,tint,tile);
+  for(const {bay,l,r} of bays){
+    if(!bay.w)continue;
+    const cx=(l+r)/2+from,ww=Math.min(bay.w,r-l-(bay.tight?0:.24))/2;
+    if(ww<.2)continue;
+    const strip=bay.strip||zone.strip;
+    if(far){
+      if(strips&&open<floors){
+        const [,co]=strip||zone.wall;
+        m.quad([cx-ww,ya,.05],[cx+ww,ya,.05],[cx+ww,y1,.05],[cx-ww,y1,.05],co,FAR_STRIP,1,floors-open)
+      }
+    }else if(strip)face(m,cx-ww,cx+ww,y0,y1,strip[1],strip[0],.03);
+    for(let k=0;k<floors;k++){
+      const a=y0+k*H+Math.min(bay.y,H*.4),b=Math.min(a+bay.h,y0+(k+1)*H-.13);
+      if(k===0&&zone.solid||a<blind)continue;
+      if(!far){
+        const g=bay.glass??zone.glass??0xd6dde3;
+        m.panel(cx,(a+b)/2,.06,2*ww,b-a,shade(g,.8+.32*rand()),bay.sash||zone.sash||IRON_SASH,bay.c||2,bay.r||1)
+      }
+      if(bay.balcony&&(k>0||!bay.balcony.up))balcony(m,cx,y0+k*H+.05,bay.balcony,r-l-.1);
+      else if(!far&&bay.juliet&&k>0)railing(m,cx-ww,cx+ww,y0+k*H+.12,.1,0,'picket',bay.juliet)
+    }
+  }
+}
+function windows(m,wall,zone,y0,y1,blind,rand,from,to){
+  // Reveals and blinds are only worth building where somebody can walk by.
+  const near=m.buildingLod===0&&wall.path<30,[tile,tint]=zone.wall;
+  if(m.buildingLod)return farWindows(m,wall,zone,y0,y1,blind,rand,from,to);
+  const floors=zone.n||Math.max(1,Math.round((y1-y0)/(zone.floor||3.1))),H=(y1-y0)/floors;
+  let last=from;
+  const bays=rhythm(to-from,zone.bays,zone.margin??.55);
+  for(const {bay,l,r} of bays){
+    if(!bay.w)continue;
+    const cx=(l+r)/2+from,ww=Math.min(bay.w,r-l-(bay.tight?0:.24))/2;
+    const L=cx-ww,R=cx+ww;
+    if(ww<.2)continue;
+    if(zone.pier){
+      face(m,last,L,y0,y1,tint,tile,zone.pier);
+      if(near){
+        for(const [x,s] of [[last,1],[L,-1]]){
+          if(x<=from+.01||x>=to-.01)continue;
+          const a=[x,y0,s>0?0:zone.pier],b=[x,y0,s>0?zone.pier:0];
+          m.quad(a,b,[x,y1,b[2]],[x,y1,a[2]],shade(tint,.84),tile,zone.pier/3,(y1-y0)/3)
+        }
+      }
+    }else face(m,last,L,y0,y1,tint,tile);
+    last=R;
+    const [stile,scol]=bay.strip||zone.strip||zone.wall;
+    const depth=near?bay.depth||.17:0,skin=near&&(bay.strip||zone.strip)?-.055:0;
+    let done=y0,open=false;
+    for(let k=0;k<floors;k++){
+      let a=y0+k*H+Math.min(bay.y,H*.4),b=Math.min(a+bay.h,y0+(k+1)*H-.13);
+      if(bay.full){a=y0+k*H+.12;b=y0+(k+1)*H-.12}
+      if(k===0&&zone.solid||a<blind)continue;
+      open=true;
+      face(m,L,R,done,a,scol,stile,skin);
+      done=b;
+      // Lamps, curtains and sky reflections vary from one flat to the next.
+      const f=.8+.32*rand(),g=bay.glass??zone.glass??0xd6dde3;
+      m.panel(cx,(a+b)/2,-depth,2*ww,b-a,shade(g,f),bay.sash||zone.sash||IRON_SASH,bay.c||2,bay.r||1);
+      if(near){
+        const trim=bay.trim??zone.trim??shade(scol,.92);
+        shelf(m,L,R,a,-depth,skin+.001,shade(trim,.94));
+        shelf(m,L,R,b,-depth,skin+.001,shade(trim,.55),false);
+        if(rand()<.38){
+          const drop=(b-a)*(.18+.5*rand());
+          m.panel(cx,b-drop/2,-depth+.012,2*ww-.09,drop,rand()<.5?0xcfc8b8:0xb9b7ae)
+        }
+        if(bay.sill||zone.sill)block(m,cx,a-.06,.045,2*ww+.26,.13,.15,bay.sill||zone.sill,CUT_STONE,false);
+        if(bay.lintel||zone.lintel)m.panel(cx,b+.12,.035,2*ww+.3,.25,bay.lintel||zone.lintel,CUT_STONE);
+        if(bay.frame){
+          for(const s of [-1,1])m.panel(cx+s*(ww+.075),(a+b)/2,.03,.15,b-a+.2,bay.frame,ENAMEL);
+          m.panel(cx,b+.09,.034,2*ww+.36,.18,bay.frame,ENAMEL)
+        }
+        if(bay.ac&&rand()<.72)block(m,cx+ww*.36,a-.27,.1,.68,.42,.3,0x8d877c)
+      }
+      if(bay.balcony&&(k>0||!bay.balcony.up))balcony(m,cx,y0+k*H+.05,bay.balcony,r-l-.1);
+      else if(bay.juliet&&k>0)railing(m,L,R,y0+k*H+.12,.07,0,'picket',bay.juliet)
+    }
+    face(m,L,R,done,y1,scol,stile,skin);
+    if(near&&open)for(const s of [-1,1]){
+      const x=s<0?L:R,A=s<0?0:-depth,B=s<0?-depth:0;
+      m.quad([x,y0,A],[x,y0,B],[x,y1,B],[x,y1,A],shade(scol,.7),stile,depth/3,(y1-y0)/3)
+    }
+  }
+  face(m,last,to,y0,y1,tint,tile,zone.pier&&bays.length?zone.pier:0)
+}
+
+const plain=t=>t.toUpperCase().replace(/[^A-Z' ]/g,'').trim();
+export function lettering(m,text,x,y,d,width,height,tint){
+  if(m.buildingLod<2)capitals(m,plain(text),x,y,d,width,height,tint)
+}
+function awning(m,l,r,y,colors,back=0){
+  const [a,b=a]=colors,d=1.28,drop=.78;
+  const at=(x,k)=>[x,y-drop*k,back+.04+(d-back)*k];
+  m.quad(at(l,1),at(r,1),at(r,0),at(l,0),a,ENAMEL);
+  m.panel((l+r)/2,y-drop-.15,d+.04,r-l,.31,b,ENAMEL);
+  if(m.buildingLod)return;
+  for(const [x,s] of [[l,1],[r,-1]]){
+    const p=at(x,0),q=at(x,1),c=[x,y-drop,back+.04];
+    if(s>0)m.tri(c,q,p,shade(a,.8),ENAMEL);else m.tri(q,c,p,shade(a,.8),ENAMEL)
+  }
+}
+/** Glazed ground floor split into tenancies, with a sign band and awnings. */
+function shopfront(m,wall,zone,y0,y1,level,foot,main){
+  const near=m.buildingLod===0&&wall.path<30,len=wall.len,[tile,tint]=zone.wall;
+  const n=Math.max(1,Math.round(len/(zone.unit||6.2))),U=len/n,back=near?-.42:0;
+  const units=zone.shops||[{}],band=zone.band??.78,post=Math.min(zone.post??.42,U*.2);
+  const metal=zone.metal??0x2c2d2d;
+  for(let j=0;j<n;j++){
+    const l=j*U+post/2,r=(j+1)*U-post/2,x=(l+r)/2,shop=units[(j+(zone.first||0))%units.length];
+    const g=Math.min(1.4,level(x)),top=Math.max(g+2.35,y1-band),sill=g+(shop.sill??.46);
+    face(m,l,r,foot,sill,shop.base??shade(tint,.7),tile);
+    const wide=r-l>3.3,entry=wide?1.924:0,side=j%2?1:-1;
+    const dl=side<0?l+.12:r-.12-entry,dr=dl+entry;
+    const glaze=(a,b)=>b-a>.25&&m.panel((a+b)/2,(sill+top)/2,back,b-a,top-sill,0xcfd8d6,shop.sash||IRON_SASH,Math.max(1,Math.round((b-a)/1.35)),1);
+    if(wide&&near){
+      glaze(l,dl);glaze(dr,r);
+      m.panel((dl+dr)/2,(sill+top)/2,back-.02,entry,top-sill,0xa9b3b2,IRON_SASH,2,1);
+      face(m,dl,dr,foot,g-.02,0x8c877e,CUT_STONE,back+.03);
+      doors(m,(dl+dr)/2,g-.03,back+.02,1,shop.door??metal);
+      shelf(m,l,r,sill,back,0,shade(tint,.8))
+    }else glaze(l,r);
+    if(near){
+      shelf(m,l,r,top,back,.02,0x2e2c2a,false);
+      for(const s of [l,r]){
+        const a=s===l?0:back,b=s===l?back:0;
+        m.quad([s,foot,a],[s,foot,b],[s,top,b],[s,top,a],shade(tint,.62),tile,.15,1)
+      }
+    }
+    const sign=shop.sign??metal;
+    face(m,l,r,top,y1,sign,ENAMEL,.05);
+    // Each tenant has one sign, on the main front.
+    if(shop.name&&m.buildingLod<2&&main&&j<units.length)
+      lettering(m,shop.name,x,(top+y1)/2,.085,(r-l)*.84,Math.min(.46,(y1-top)*.52),shop.ink??0xf6f0e2);
+    if(shop.awning&&r-l>1.4)awning(m,l+.03,r-.03,top+.06,shop.awning)
+  }
+  for(let j=0;j<=n;j++){
+    const a=j?j*U-post/2:0,b=j===n?len:j*U+post/2;
+    face(m,a,b,foot,y1,zone.post0??tint,zone.postTile??tile,.09);
+    if(!near)continue;
+    for(const [x,s] of [[a,-1],[b,1]]){
+      if(x<.01||x>len-.01)continue;
+      const p=s>0?.09:0,q=s>0?0:.09;
+      m.quad([x,foot,p],[x,foot,q],[x,y1,q],[x,y1,p],shade(tint,.78),tile,.1,1.2)
+    }
+  }
+}
+/** A garage deck: long open slots between precast parapets. */
+function deck(m,wall,zone,y0,y1){
+  const n=zone.n||Math.max(1,Math.round((y1-y0)/3.2)),H=(y1-y0)/n,len=wall.len,near=m.buildingLod===0;
+  const [tile,tint]=zone.wall,back=near?-.9:0;
+  for(let k=0;k<n;k++){
+    const y=y0+k*H,a=y+H*.42,b=y+H*.9;
+    face(m,0,len,y,a,tint,tile);face(m,0,len,b,y+H,tint,tile);
+    face(m,0,len,a,b,0x24221f,0,back);
+    if(near){shelf(m,0,len,a,back,0,shade(tint,.7),true,tile);shelf(m,0,len,b,back,0,shade(tint,.42),false,tile)}
+  }
+  const bays=Math.max(1,Math.round(len/9));
+  for(let i=0;i<=bays;i++){
+    const x=Math.min(len-.35,Math.max(.35,i*len/bays));
+    m.panel(x,(y0+y1)/2,near?-.03:.02,.7,y1-y0,shade(tint,.93),tile)
+  }
+}
+
+/** Slate mansard with round-headed dormers in place of the top storey. */
+function mansard(m,b,plan,y,top,style){
+  const base=b[3];
+  b[6].forEach(p=>{
+    const q=offset(p,-1.5);m.at();
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+      const len=Math.hypot(p[j]-p[i],p[j+1]-p[i+1]);
+      if(len>.05)m.quad([p[i],base+y,p[i+1]],[p[j],base+y,p[j+1]],[q[j],top,q[j+1]],[q[i],top,q[i+1]],style.tint,13,len/3,1.2)
+    }
+  });
+  if(m.buildingLod===2)return;
+  for(const e of plan.walls){
+    if(e.len<4.2||e.ring)continue;
+    m.at(e.x,base,e.z,e.angle);
+    const n=Math.max(1,Math.round((e.len-1.4)/(style.pitch||3.5))),H=Math.min(2.7,top-base-y-.4);
+    for(let i=0;i<n;i++){
+      const x=e.len*(i+.5)/n;
+      m.box(x,y+.25+H/2,-.62,1.72,H,1.1,style.trim??0xa99a80,CUT_STONE);
+      m.panel(x,y+.25+H/2,-.055,1.45,H*.94,0xe2dccd,19)
+    }
+  }
+}
+/** Elevator overrun, set on the widest part of the roof. */
+function penthouse(m,b,plan,top,tint){
+  const p=b[6][0];
+  let x=0,z=0,n=0,long=plan.walls[0];
+  for(const e of plan.walls)if(e.ring===0){x+=e.mx*e.len;z+=e.mz*e.len;n+=e.len;if(e.len>long.len)long=e}
+  x/=n;z/=n;
+  const c=long.dx,s=long.dz;
+  for(let r=1;r>.34;r*=.78){
+    const u=long.len*.17*r,v=4.1*r;
+    if([[u,v],[-u,v],[u,-v],[-u,-v],[0,0]].every(([i,j])=>inPolygon(b[6],x+1.2*(i*c-j*s),z+1.2*(i*s+j*c)))){
+      m.at(x,top,z,long.angle);
+      m.box(0,1.45,0,2*u,2.9,2*v,tint,PANELS,0,true);
+      if(m.buildingLod===0)m.box(u*.3,3.25,0,u*.5,.7,v*.8,0x8e9294,ENAMEL);
+      return
+    }
+  }
+}
+
+/** Build one ordinary street building from its description. */
+export function streetBuilding(m,b,w,lod,spec){
+  const plan=survey(b,w),base=b[3],h=b[4],top=base+h,rand=random(b[0]^0x5bd1);
+  m.buildingLod=lod;
+  const roof=spec.mansard?Math.min(3.6,h*.3):0;
+  if(spec.mansard)m.at().flat(b[6].map(p=>offset(p,-1.5)),top,0x7f7a74,10,4);
+  else m.at().flat(b[6],top,spec.roof??0xa9a49b,10,4.25);
+  for(const e of plan.walls){
+    const {len}=e,blind=e.party>1.5?e.party+.4:-9;
+    const mode=spec.pick?spec.pick(e,b):0;
+    let zones=Array.isArray(spec.zones[0])?spec.zones[mode]:spec.zones;
+    m.at(e.x,base,e.z,e.angle);
+    const level=u=>{const [X,,Z]=m.point(u,0,.3);return w.floor(X,Z)-base};
+    const foot=Math.min(0,level(0),level(len/2),level(len))-.9;
+    const fixed=zones.reduce((s,z)=>s+(z.h||0),0),avail=h-roof;
+    const squeeze=Math.min(1,avail*(zones.some(z=>!z.h)?.72:1)/Math.max(.1,fixed));
+    const rest=(avail-fixed*squeeze)/Math.max(1,zones.filter(z=>!z.h).length);
+    let y=0;
+    for(let i=0;i<zones.length;i++){
+      const zone=zones[i],y1=i===zones.length-1?avail:y+(zone.h?zone.h*squeeze:rest);
+      const [tile,tint]=zone.wall,y0=i?y:foot;
+      const shops=zone.type==='shop'&&(e.street<24||e.path<7||zone.always)&&e.party<1.5&&len>2.1;
+      if(len<1.35||blind>=y1||zone.type==='shop'&&!shops&&(len<4||blind>0)){
+        face(m,0,len,y0,y1,tint,tile)
+      }else if(shops)shopfront(m,e,zone,y,y1,level,foot,e===plan.front);
+      else if(zone.type==='deck')deck(m,e,zone,Math.max(y0,y-.6),y1);
+      else{
+        if(i===0)face(m,0,len,foot,0,shade(zone.plinth??tint,zone.plinth?1:.82),zone.plinth?CUT_STONE:tile);
+        const glass=spec.corner?.[e.index]||[0,0];
+        for(const [a,c] of [[0,glass[0]],[len-glass[1],len]])if(c>a&&i>0){
+          m.panel((a+c)/2,(y+y1)/2,0,c-a,y1-y,spec.cornerGlass??0x7f98a3,IRON_SASH,Math.max(1,Math.round((c-a)/1.4)),Math.max(1,Math.round((y1-y)/1.6)))
+        }
+        if(zone.bays)windows(m,e,zone,y,y1,blind,rand,i?glass[0]:0,i?len-glass[1]:len);
+        else face(m,0,len,y,y1,tint,tile)
+      }
+      y=y1
+    }
+    if(lod<2)for(const s of spec.signs||[])if(s.edge===e.index&&!e.ring){
+      const x=len*(s.x??.5);
+      m.box(x,s.y,.16,s.w,s.h,.2,s.bg,ENAMEL);
+      lettering(m,s.text,x,s.y,.275,s.w*.86,s.h*(s.size??.46),s.ink??0xfbf6ea)
+    }
+  }
+  // Continuous belts at the zone boundaries follow the default elevation.
+  const zones=Array.isArray(spec.zones[0])?spec.zones[0]:spec.zones;
+  const fixed=zones.reduce((s,z)=>s+(z.h||0),0),avail=h-roof;
+  const squeeze=Math.min(1,avail*(zones.some(z=>!z.h)?.72:1)/Math.max(.1,fixed));
+  const rest=(avail-fixed*squeeze)/Math.max(1,zones.filter(z=>!z.h).length);
+  let y=0;
+  zones.forEach((z,i)=>{
+    y=i===zones.length-1?avail:y+(z.h?z.h*squeeze:rest);
+    if(z.belt&&lod<2)course(m,b[6][0],base+y-(z.beltHeight||.32),base+y+.04,z.beltDepth||.13,z.belt,z.beltTile??CUT_STONE)
+  });
+  const c=spec.crown||{type:'coping',tint:0x8a857c};
+  if(c.type==='cornice'){
+    course(m,b[6][0],top-.62,top-.34,.2,shade(c.tint,.86),ENAMEL);
+    course(m,b[6][0],top-.34,top+.2,c.d||.58,c.tint,ENAMEL);
+    if(lod===0)for(const e of plan.walls)if(!e.ring&&e.len>2&&e.party<h-1){
+      m.at(e.x,base,e.z,e.angle);
+      m.panel(e.len/2,h-.52,.23,e.len,.34,shade(c.tint,.95),DENTIL,Math.round(e.len/.62))
+    }
+  }else if(c.type==='eave'){
+    course(m,b[6][0],top-.02,top+.24,c.d||1,c.tint,ENAMEL,c.soffit||0)
+  }else if(roof){
+    mansard(m,b,plan,avail,top,spec.mansard);
+    course(m,b[6][0],base+avail-.3,base+avail+.1,.36,spec.mansard.trim??0xa99a80,CUT_STONE)
+  }else for(const p of b[6])course(m,p,top-(c.h||.34),top+.14,c.d||.09,c.tint,c.tile??ENAMEL);
+  if(spec.deckRail&&lod<2){
+    for(const e of plan.walls)if(!e.ring&&e.len>2&&e.party<h-1){
+      m.at(e.x,base,e.z,e.angle);
+      railing(m,.3,e.len-.3,h+.12,-.35,-.35,spec.deckRail,0x5a5f62)
+    }
+  }
+  if(h>15&&!spec.mansard)penthouse(m,b,plan,top,spec.plant??0x85827c);
+  spec.extra?.(m,b,plan,lod);
+  m.at()
+}
