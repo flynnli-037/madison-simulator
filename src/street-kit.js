@@ -31,7 +31,8 @@ export function survey(b,w){
         const s=closest(road[4],mx,mz),d=s.dist-road[1]/2;
         if((s.x-mx)*nx+(s.z-mz)*nz<.55*s.dist)continue;
         path=Math.min(path,d);
-        if(road[0]!==5||road[3])street=Math.min(street,d)
+        // State Street is the address, even for a lot that runs through.
+        if(road[0]!==5||road[3])street=Math.min(street,road[3]==='State Street'?d-12:d)
       }
       const wall={x,z,dx,dz,nx,nz,mx,mz,len,ring,index:i/2,party,street,path,angle:Math.atan2(dz,dx)};
       walls.push(wall);
@@ -121,6 +122,15 @@ function rhythm(len,bays,margin){
   return list.map(bay=>{const l=x;x+=bay.p*s;return {bay,l,r:x}})
 }
 
+/** Round head over an opening, with a stone surround. */
+function lunette(m,x,y,r,z,trim){
+  const n=m.buildingLod?6:10;
+  for(let i=0;i<n;i++){
+    const a=i*Math.PI/n,b=(i+1)*Math.PI/n,P=(t,k,d)=>[x+Math.cos(t)*r*k,y+Math.sin(t)*r*k,z+d];
+    m.tri([x,y,z],P(a,1,0),P(b,1,0),0x35434a,ENAMEL);
+    m.quad(P(a,1,.03),P(a,1.22,.03),P(b,1.22,.03),P(b,1,.03),i%2?trim:shade(trim,.93),CUT_STONE)
+  }
+}
 /** The same bays without relief: one wall behind, and the openings on it. */
 function farWindows(m,wall,zone,y0,y1,blind,rand,from,to){
   const [tile,tint]=zone.wall,far=m.buildingLod===2;
@@ -148,7 +158,8 @@ function farWindows(m,wall,zone,y0,y1,blind,rand,from,to){
       if(k===0&&zone.solid||a<blind)continue;
       if(!far){
         const g=bay.glass??zone.glass??0xd6dde3;
-        m.panel(cx,(a+b)/2,.06,2*ww,b-a,shade(g,.8+.32*rand()),bay.sash||zone.sash||IRON_SASH,bay.c||2,bay.r||1)
+        m.panel(cx,(a+b)/2,.06,2*ww,b-a,shade(g,.8+.32*rand()),bay.sash||zone.sash||IRON_SASH,bay.c||2,bay.r||1);
+        if(bay.arch)lunette(m,cx,b,ww,.07,bay.arch)
       }
       if(bay.balcony&&(k>0||!bay.balcony.up))balcony(m,cx,y0+k*H+.05,bay.balcony,r-l-.1);
       else if(!far&&bay.juliet&&k>0)railing(m,cx-ww,cx+ww,y0+k*H+.12,.1,0,'picket',bay.juliet)
@@ -191,6 +202,7 @@ function windows(m,wall,zone,y0,y1,blind,rand,from,to){
       // Lamps, curtains and sky reflections vary from one flat to the next.
       const f=.8+.32*rand(),g=bay.glass??zone.glass??0xd6dde3;
       m.panel(cx,(a+b)/2,-depth,2*ww,b-a,shade(g,f),bay.sash||zone.sash||IRON_SASH,bay.c||2,bay.r||1);
+      if(bay.arch)lunette(m,cx,b,ww,.02,bay.arch);
       if(near){
         const trim=bay.trim??zone.trim??shade(scol,.92);
         shelf(m,L,R,a,-depth,skin+.001,shade(trim,.94));
@@ -223,11 +235,12 @@ const plain=t=>t.toUpperCase().replace(/[^A-Z' ]/g,'').trim();
 export function lettering(m,text,x,y,d,width,height,tint){
   if(m.buildingLod<2)capitals(m,plain(text),x,y,d,width,height,tint)
 }
-function awning(m,l,r,y,colors,back=0){
-  const [a,b=a]=colors,d=1.28,drop=.78;
+function awning(m,l,r,y,colors,name,ink){
+  const [a,b=a]=colors,d=1.28,drop=.78,back=0,hem=name?.52:.31;
   const at=(x,k)=>[x,y-drop*k,back+.04+(d-back)*k];
   m.quad(at(l,1),at(r,1),at(r,0),at(l,0),a,ENAMEL);
-  m.panel((l+r)/2,y-drop-.15,d+.04,r-l,.31,b,ENAMEL);
+  m.panel((l+r)/2,y-drop-hem/2+.005,d+.04,r-l,hem,b,ENAMEL);
+  if(name)lettering(m,name,(l+r)/2,y-drop-hem/2,d+.075,(r-l)*.8,.32,ink??0xf6f0e2);
   if(m.buildingLod)return;
   for(const [x,s] of [[l,1],[r,-1]]){
     const p=at(x,0),q=at(x,1),c=[x,y-drop,back+.04];
@@ -264,9 +277,10 @@ function shopfront(m,wall,zone,y0,y1,level,foot,main){
     const sign=shop.sign??metal;
     face(m,l,r,top,y1,sign,ENAMEL,.05);
     // Each tenant has one sign, on the main front.
-    if(shop.name&&m.buildingLod<2&&main&&j<units.length)
+    const name=shop.name&&main&&j<units.length?shop.name:'';
+    if(name&&!shop.awning)
       lettering(m,shop.name,x,(top+y1)/2,.085,(r-l)*.84,Math.min(.46,(y1-top)*.52),shop.ink??0xf6f0e2);
-    if(shop.awning&&r-l>1.4)awning(m,l+.03,r-.03,top+.06,shop.awning)
+    if(shop.awning&&r-l>1.4)awning(m,l+.03,r-.03,top+.06,shop.awning,name,shop.ink)
   }
   for(let j=0;j<=n;j++){
     const a=j?j*U-post/2:0,b=j===n?len:j*U+post/2;
