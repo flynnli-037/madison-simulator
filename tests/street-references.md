@@ -89,4 +89,4 @@ The number is the OpenStreetMap way or relation used in the game.
 
 - **The Lux (670996462)** and **Equinox (102386702)**: the available photographs show construction sites in front of or on the lot. **City View (102737840)** is hidden from the street. All three use a general apartment tower.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
-- Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person.
+- Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says.
