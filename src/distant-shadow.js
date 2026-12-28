@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {roofVolumes} from './library-roof.js';
+import {followSun} from './light-grid.js';
 import {Batch} from './mesh.js';
 
 // Far cascade. Use the footprints, measured heights and canopy silhouettes
@@ -33,15 +35,15 @@ export class DistantShadow{
     const radius=297;
     for(const b of w.buildingsGrid.near(x,z,radius)){
       if(Math.hypot(b.x-x,b.z-z)>radius+b.r)continue;
-      const [, , , y,h,,rings]=b;
-      const end=y+h;
-      blocks.flat(rings,end,0xffffff);
-      for(const p of rings){
-        for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
-          const a=p[i],c=p[i+1],d=p[j],e=p[j+1];
-          blocks.quad([a,y-5,c],[d,y-5,e],[d,end,e],[a,end,c])
+      roofVolumes(b,(rings,floor,end)=>{
+        blocks.flat(rings,end,0xffffff);
+        for(const p of rings){
+          for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+            const a=p[i],c=p[i+1],d=p[j],e=p[j+1];
+            blocks.quad([a,floor,c],[d,floor,e],[d,end,e],[a,end,c])
+          }
         }
-      }
+      })
     }
     const az=Math.atan2(-sun.x,sun.z);
     for(const [u,v,h,pine] of w.treesGrid.near(x,z,radius)){
@@ -64,8 +66,7 @@ export class DistantShadow{
     this.cell=key;
     const camera=this.camera;
     const y=Math.round(pos.y);
-    camera.position.set(x,y,z).addScaledVector(sun,350);
-    camera.lookAt(x,y,z);camera.updateMatrixWorld();
+    followSun(camera,this.target,sun,x,y,z,350);
     this.u.outsideVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     r.setRenderTarget(this.target);
     r.render(this.scene,camera)

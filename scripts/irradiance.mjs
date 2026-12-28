@@ -7,6 +7,7 @@
  */
 import {readFileSync,writeFileSync} from 'node:fs';
 import {gunzipSync,gzipSync} from 'node:zlib';
+import {roofVolumes} from '../src/library-roof.js';
 import {Campus,bbox,inPolygon,clamp} from '../src/geo.js';
 const raw=name=>gunzipSync(readFileSync('public/world/'+name+'.gz'));
 const height=raw('height');
@@ -27,12 +28,18 @@ function area(x,z,X,Z,cb){
     }
   }
 }
-for(const [id,name,kind,y,h,levels,rings,material] of world.buildings){
-  const type=brick.has(id)||/brick|red/.test(material)?2:/glass|concrete/.test(material)?3:1;
-  area(...bbox(rings[0]),(x,z,n)=>{
-    if(y+h>roof[n]&&inPolygon(rings,x,z)){
-      roof[n]=y+h;wall[n]=type
-    }
+// Keep a sky path along the covered walk. The entrance recess and
+// the roof above the arcade have different ground-level outlines.
+const undercroft=new Float32Array(W*H);
+for(const b of world.buildings){
+  const type=brick.has(b[0])||/brick|red/.test(b[7])?2:/glass|concrete/.test(b[7])?3:1;
+  roofVolumes(b,(rings,base,end)=>{
+    area(...bbox(rings[0]),(x,z,n)=>{
+      if(!inPolygon(rings,x,z))return;
+      if(base>land[n]+1&&!wall[n])undercroft[n]=base;
+      if(base<=land[n]+1)undercroft[n]=0;
+      if(end>roof[n]){roof[n]=end;wall[n]=type}
+    })
   })
 }
 for(const tree of world.trees){
@@ -80,7 +87,7 @@ function sunlight(index,ix,iz,y){
     const {a,b,dy,k:off}=sun[k];
     if(ix+a<0||iz+b<0||ix+a>=W||iz+b>=H)break;
     const n=index+off,h=y+dy;
-    if(roof[n]>h)return 0;
+    if(roof[n]>h&&(h>=undercroft[n]||land[n]>h))return 0;
     if(crown[n]>h&&lower[n]<h)tr*=.689
   }
   return tr
@@ -105,7 +112,7 @@ function gather(x,z,y,offset){
       const X=x+a,Z=z+v,h=y+dy;
       if(X<0||X>=W||Z<0||Z>=H)break;
       const n=origin+off;
-      if(roof[n]>h){
+      if(roof[n]>h&&(h>=undercroft[n]||land[n]>h)){
         const al=mat[wall[n]],sunward=wall[n]?direct:(afternoon?.229:.49);
         const fraction=run<54&&sunward>.01?sunward*sunlight(n,X,Z,h+.69):0;
         // Ratio of reflected directional sun and sky to open sky.
@@ -136,7 +143,7 @@ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   let offset=-1,avg=0;
   for(let p=0;p<4;p++){
     const k=index+near[p];
-    if(!wall[k]&&offset<0)offset=near[p];
+    if((!wall[k]||undercroft[k]>0)&&offset<0)offset=near[p];
     avg+=land[k]*.25
   }
   const px=n*4;

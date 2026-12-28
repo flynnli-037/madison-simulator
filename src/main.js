@@ -4,11 +4,13 @@ import './panels.css';
 import {decorate,icon,$,all,showPage} from './interface.js';
 import {PLACES} from './places.js';
 import {dist,closest} from './geo.js';
+import {Friends} from './room-ui.js';
 import {Runtime} from './runtime.js';
 import {Outdoors} from './audio.js';
 import {travelSpeed} from './travel-speeds.js';
 import {Guide} from './guide.js';
 import {Atlas} from './atlas.js';
+import {resolveDestination} from './destinations.js';
 import {enableLook,enablePad,motionKeys} from './player.js';
 
 import {PhotoSession} from './photo-session.js';
@@ -26,14 +28,17 @@ const requestedLight=link.get('light');
 // Let a visitor sample High from a direct link on one device without
 // overwriting the quality they chose for subsequent ordinary visits.
 let savedQuality=['0','1','2'].includes(stored.quality)?stored.quality:'auto';
+const rayChoice=s=>['on','off','auto'].includes(s)?s:null;
+let savedRays=rayChoice(stored.rays)||'auto';
 const requestQuality=new Map([['auto','auto'],['performance','0'],['balanced','1'],['high','2']]);
 const settings={
   afternoon:requestedLight==='afternoon'||(requestedLight!=='morning'&&stored.afternoon===true),
   summerPiers:stored.summerPiers===true,
   reduce:stored.reduce??matchMedia('(prefers-reduced-motion:reduce)').matches,
+  rays:rayChoice(link.get('rt'))??savedRays,
   quality:requestQuality.get(link.get('quality'))??savedQuality
 };
-let origin=place(link.get('start'))||place(stored.origin)||PLACES[0];
+let origin=resolveDestination(link.get('start'))||resolveDestination(stored.origin)||PLACES[0];
 const MODES=['walk','bike','recumbent','kayak'];
 const isWheeled=m=>m==='bike'||m==='recumbent';
 const initialMode=MODES.includes(link.get('mode'))?link.get('mode'):stored.mode;
@@ -44,12 +49,12 @@ const state={
 const audio=new Outdoors(null,stored.sound!==false);
 function persist(){
   try{
-    localStorage.setItem(prefs,JSON.stringify({...settings,quality:savedQuality,origin:origin.id,mode:state.mode,
+    localStorage.setItem(prefs,JSON.stringify({...settings,rays:savedRays,quality:savedQuality,origin:origin.id,mode:state.mode,
       sound:audio.enabled,visited:[...state.visited]}))
   }catch{/* exploration works even with site storage disabled */}
 }
 let view='title',panelName='',previous='',area=origin.name;
-let game,player,atlas,guide,booting,problem,zoom=1,showed=false,zoomDirty=false;
+let game,player,atlas,guide,friends,booting,problem,zoom=1,showed=false,zoomDirty=false;
 let lastDraw=0,lastTick=0,lastInfo=0,queued=0,toastTimer,hintTimer,touch=isTouch;
 const active=()=>view==='game'||view==='photo';
 const flash=$('#toast'),hint=$('#hint');
@@ -84,7 +89,7 @@ function mode(to){
     state.mode=to;
     if(player&&active()){
       if(to==='kayak'||prev==='kayak'){
-        game.optics.temporal.reset()
+        game.optics.temporal.reset();game.optics.rays.reset()
       }
       if(to==='kayak'){
         cancelGuide();
@@ -124,9 +129,10 @@ function screen(to){
   photoSession.reset();
   view=to;title.hidden=to!=='title';hud.hidden=to!=='game';
   $('#photo').hidden=to!=='photo';$('#tools').hidden=to==='photo';
+  action('friends').hidden=to!=='game';
   action('options').hidden=to!=='title';action('pause').hidden=to!=='game';
   document.body.classList.toggle('playing',to!=='title');
-  if(to==='title'){audio.mode('title');return}
+  if(to==='title'){friends?.leave();audio.mode('title');return}
   lastTick=lastDraw=performance.now();lastInfo=0;
   audio.mode('game');
   canvas.focus({preventScroll:true});
@@ -142,7 +148,13 @@ async function prepare(){
       atlas=new Atlas(game.world,{
         onTravel:travel,
         onClose:()=>{if(view==='map')screen('game')},
-        onTarget:p=>target(p)
+        onTarget:p=>target(p),
+        onPeer:peer=>{atlas.close();popup('friends');friends.meet(peer.id).catch(()=>friends.note('Could not reach this spot.'))}
+      });
+      friends=game.friends=new Friends({
+        game,atlas,read:()=>({player,state,paused:view!=='game',interior:game.interior?.id,
+          fishing:game.fishing?.pose?.()}),toast,dismiss,popup,view:()=>view,
+        travel:destination=>{mode(destination.mode);return travel(destination)}
       });
       guide=new Guide(player,atlas);
       $('#map-thumb').prepend(atlas.mini);
@@ -154,7 +166,8 @@ async function prepare(){
         }
       });
       enablePad($('#stick'),player,activity);
-      if(import.meta.env.DEV)window.tour={game,state,player,atlas,guide,travel,settings,audio,view:()=>view};
+      rayOptions();
+      if(import.meta.env.DEV)window.tour={game,state,player,atlas,guide,friends,travel,settings,audio,view:()=>view};
     }catch(err){problem=err;console.error(err)}
   })();
   return booting
@@ -199,7 +212,7 @@ async function travel(destination=origin){
     });
     loading.style.setProperty('--progress',1);
     await frame();
-    screen('game');firstWalk()
+    screen('game');firstWalk();friends.welcome()
   }catch(err){
     if(err!==problem)console.error(err);
     screen('title');popup('error',err.message||String(err))
@@ -279,6 +292,10 @@ function telemetry(start=false){
   if(nav?.landfall&&!guide.active){
     target(null);nav=null;
     toast('Reached the shore · Switch to Walk or Bike to continue',3700,'Waves')
+  }else if(nav?.arrived&&!guide.active){
+    const p=state.target;
+    target(null);nav=null;
+    toast('Arrived · '+p.name,3500,'Check')
   }
   $('#nav').hidden=!nav;
   if(nav){
@@ -313,26 +330,45 @@ function update(){
   // Environment and reflection changes must be visible on the first frame
   // on resume, even if the idle renderer is currently throttled.
   if(view==='photo'){
-    const mode=photoSession.next(now,state,player.eye,game.force||zoomDirty,game.software);
+    const rayChanged=photoSession.field!==game.rays.generation;
+    const mode=photoSession.next(now,state,player.eye,game.force||zoomDirty||rayChanged,game.software);
+    photoSession.field=game.rays.generation;
     if(mode){
       lastDraw=now;zoomDirty=false;
       game.render(0,{...mode,zoom})
     }
   }else if(game.force||zoomDirty||ms>=((game.software&&game.handling<=0&&!player.keys.size&&!player.goal&&player.speed<.02)?136:9)){
     lastDraw=now;zoomDirty=false;
-    game.render(Math.min(ms*.001,.48))
+    game.render(Math.min(ms*.001,.48));
+    atlas.projectLabels(game.camera,state,true)
   }
   queued=requestAnimationFrame(update)
+}
+// Show the effective automatic mode once the context has identified
+// the device. A broken worker must never be presented as active.
+function rayOptions(){
+  const select=panel.querySelector('#rays');
+  if(!select||!game?.rays)return;
+  const {automatic,failed}=game.rays;
+  select.querySelector('[value=auto]').textContent='Auto · '+(automatic&&!failed?'On':'Off');
+  if(failed){
+    select.value='off';
+    select.disabled=true;
+    select.querySelector('[value=off]').textContent='Unavailable'
+  }
 }
 function popup(name,error){
   previous=panelName==='pause'&&name!=='pause'?'pause':'';
   if(view==='game'){view='pause';stop()}
   panelName=name;
-  showPage(name,{origin,settings,audio,touch,area,error},!!previous)
+  showPage(name,{origin,settings,audio,touch,area,error},!!previous);
+  if(name==='friends')friends?.mount();
+  if(name==='options')rayOptions()
 }
 function dismiss(silent=false,back=false){
   if(!panelName)return;
   if(previous&&back){popup(previous);return}
+  if(panelName==='friends')friends?.clearInvite();
   panelName=previous='';panel.close();
   if(view==='pause'&&!silent)screen('game')
 }
@@ -369,6 +405,8 @@ async function save(){
   if(view!=='photo'||save.busy)return;
   save.busy=true;
   try{
+    if(game.rays.enabled)await game.rays.ready();
+    if(view!=='photo')return;
     game.render(0,{photo:true,save:true,zoom});
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if(!blob)throw new Error('Capture unavailable');
@@ -400,6 +438,8 @@ function dispatch(what){
   if(what!=='sound'&&audio.enabled&&!audio.ctx)audio.init();
   switch(what){
     case 'play':travel();break;
+    case 'friends':if(friends&&(view==='game'||view==='pause'))popup('friends');break;
+    case 'wave':friends?.wave();break;
     case 'home':dismiss(true);stop();screen('title');break;
     case 'help':case 'locations':case 'about':case 'options':case 'pause':popup(what);break;
     case 'touch':case 'keyboard':
@@ -450,8 +490,11 @@ panel.addEventListener('click',e=>{
 panel.addEventListener('cancel',e=>{e.preventDefault();dismiss(false,true)});
 panel.addEventListener('change',e=>{
   if(e.target.id==='sunlight')sunlightUpdate=changeSunlight(e.target);
+  if(e.target.id==='rays'){
+    settings.rays=savedRays=e.target.value;persist();game?.apply()
+  }
   if(e.target.id==='quality'){
-    settings.quality=savedQuality=e.target.value;persist();game?.apply()
+    settings.quality=savedQuality=e.target.value;persist();game?.apply();rayOptions()
   }
 });
 $('#zoom').addEventListener('input',e=>setZoom(e.target.value));
@@ -463,6 +506,7 @@ window.addEventListener('keydown',e=>{
   const key=e.code;
   if(e.ctrlKey||e.metaKey||e.altKey||view==='loading'||e.defaultPrevented)return;
   if(panelName){
+    if(key==='KeyV'&&panelName==='friends'&&!e.repeat&&!(e.target instanceof HTMLInputElement))dismiss(false,true);
     if((key==='KeyH'||e.key==='?')&&panelName==='help'&&!e.repeat)dismiss(false,true);
     return
   }
@@ -499,6 +543,8 @@ window.addEventListener('keydown',e=>{
   if(view==='title'){
     if(['Enter','KeyW','Space','ArrowUp'].includes(key)){e.preventDefault();travel()}
   }else if(view==='game'){
+    if(key==='KeyV')dispatch('friends');
+    if(key==='KeyY')dispatch('wave');
     if(key==='KeyG')assist();
     if(key==='KeyM')openMap();
     if(key==='KeyR'&&isWheeled(state.mode))audio.ring()

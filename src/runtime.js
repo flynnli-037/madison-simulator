@@ -5,6 +5,8 @@ import {initPlants,Drift} from './foliage.js';
 import {exposureAt} from './irradiance.js';
 import {Weather} from './weather.js';
 import {WorldStream} from './stream.js';
+import {DistrictQueue} from './district-client.js';
+import districtURL from './district-worker.js?worker&url';
 import {Terrace} from './terrace.js';
 import {Lake} from './lake.js';
 import {Wildlife} from './wildlife.js';
@@ -14,7 +16,9 @@ import {Landscape} from './landscape.js';
 import {Roadside} from './roadside.js';
 import {ParkBridge} from './park-bridge.js';
 import {Wayfinding} from './wayfinding.js';
+import {loadVisitors} from './visitor-library.js';
 import {CampusLife} from './life.js';
+import {RayWorld} from './ray-world.js';
 import {Optics} from './optics.js';
 import {Bicycle} from './bicycle.js';
 import {Recumbent} from './recumbent.js';
@@ -56,24 +60,27 @@ export class Runtime{
     const ram=navigator.deviceMemory||4;
     const compact=this.compact=phone&&(ram<=4||this.software)||(ram<=2&&this.q===0);
     const afternoon=!!this.settings.afternoon;
-    const [world,palette,florets,bounce]=await Promise.all([
+    const [world,palette,florets,bounce,visitors]=await Promise.all([
       readCampus(),loadPalette(compact,afternoon),woodlandAssets(compact),
-      unpack(afternoon?'afternoon':'light')
+      unpack(afternoon?'afternoon':'light'),loadVisitors(compact)
     ]);
     this.world=world;this.audio.world=world;world.texturedShore=true;
     if(this.settings.summerPiers)world.setPiers(true);
     const light=this.light=new Light(this.renderer,palette,this.q,world,bounce);
+    light.visitors=visitors;
     light.software=this.software;
     if(this.software){
       palette.anisotropy=2;palette.userData.reliefMap.anisotropy=1;
       palette.userData.closeTex.anisotropy=2;florets.texture.anisotropy=1
     }
     await initPlants(light);
+    this.rays=new RayWorld(this);
     this.optics=new Optics(this.renderer,light.sun,this.software,compact,light);
     this.weather=new Weather(this.scene,world,light);
     this.terrace=new Terrace(this.scene,world,light);
     drive(this.scene,world,light);
-    this.stream=new WorldStream(this.scene,world,light,this.q);
+    const threaded=typeof Worker!=='undefined'&&ram>=3&&new URLSearchParams(location.search).get('stream')!=='sync';
+    this.stream=new WorldStream(this.scene,world,light,this.q,threaded?new DistrictQueue(world,districtURL):null);
     this.lake=new Lake(this.scene,world,light);
     this.world.moorings=this.lake.moored;
     this.wildlife=new Wildlife(this.scene,world,light);
@@ -88,22 +95,24 @@ export class Runtime{
     this.bike=new Bicycle(light);
     this.recumbent=new Recumbent(light);
     this.kayak=new Kayak(light);
+    this.optics.reflections.boat=this.kayak;
     this.ready=true;
     return this
   }
   async setAfternoon(enabled){
     await this.light.setAfternoon(!!enabled);
-    this.optics.temporal.reset();
+    this.optics.temporal.reset();this.optics.rays.reset();
     this.force=true
   }
   setPiers(show){
     if(!!show===this.world.summerPiers)return;
     const {x,z}=this.state;
+    this.rays.invalidate();
     this.lake.dispose?.();
     this.world.setPiers(show);
     this.lake=new Lake(this.scene,this.world,this.light);
     this.world.moorings=this.lake.moored;
-    this.optics.temporal.reset();
+    this.optics.temporal.reset();this.optics.rays.reset();
     if(this.ready&&this.state.mode==='kayak'){
       this.player.launchWater()
     }else if(this.ready&&this.world.floor(x,z)<.14){
@@ -118,12 +127,12 @@ export class Runtime{
     this.scale=1;this.average=0;this.frame=0;
     const q=this.quality();
     if(q!==this.q){
-      this.stream.clear();this.stream.quality=q;
+      this.stream.clear();this.stream.quality=q;this.rays.invalidate();
       this.light.setQuality(q);this.q=q;this.force=true
     }
   }
   relocate(p){
-    this.apply();this.player.relocate(p);this.optics.temporal.reset();
+    this.apply();this.player.relocate(p);this.optics.temporal.reset();this.optics.rays.reset();
     this.bike.raising=this.state.mode==='bike'?1:0;
     this.recumbent.raising=this.state.mode==='recumbent'?1:0;
     this.kayak.raising=this.state.mode==='kayak'?1:0;
@@ -195,13 +204,19 @@ export class Runtime{
     const curbs=this.roads.update(x,z,q);
     const bridge=this.bridge.update(x,z,q);
     const changed=this.stream.step(x,z,settle||(force&&!primed),camera);
+    const showBoat=this.kayak.preparePose(camera,player,dt,photo,this.settings.reduce);
+    this.weather.wake.update(this.kayak,this.time,this.settings.reduce);
+    if(this.friends?.room)this.friends.frame(camera,dt,this.time,q,photo);
+    this.rays.update();
+    this.optics.rayBudget.update(camera,dt,this.rays.active,this.settings.quality==='auto',this.software);
     light.updateShadow(scene,camera.position,force||changed||tables||street||planted||signs||curbs||bridge);
     const reflections=save&&!this.software?Math.max(1,q):q;
+    this.landscape.view.render(this.landscape.cells,camera,reflections>0&&camera.position.y<15&&camera.position.z<135);
     this.weather.reflect(renderer,scene,camera,this.time,reflections,force||moveLens||settle);
     if(save&&q>0&&!this.software)this.optics.photograph(scene,camera,this.time);
     else this.optics.render(scene,camera,this.time,save&&!this.compact?2:q);
     this.bike.render(renderer,camera,player,dt,photo,this.settings.reduce);
     this.recumbent.render(renderer,camera,player,dt,photo,this.settings.reduce);
-    this.kayak.render(renderer,camera,player,dt,photo,this.settings.reduce)
+    if(showBoat)this.kayak.draw(renderer)
   }
 }

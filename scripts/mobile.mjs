@@ -8,7 +8,7 @@ mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
 try{
   const page=await browser.newPage();
-  for(const file of readdirSync(source).filter(f=>f.endsWith('.webp'))){
+  for(const file of readdirSync(source).filter(f=>f.endsWith('.webp')&&(!process.argv[2]||process.argv.slice(2).includes(f)))){
     const src=readFileSync(source+file);
     const url=await page.evaluate(async src=>{
       const im=new Image();im.src=src;await im.decode();

@@ -10,7 +10,7 @@ import {PI,random} from './geo.js';
 import {shade} from './mesh.js';
 import {hipRoof,limestone} from './landmark-kit.js';
 import {quoins,shelf} from './landmark-masonry.js';
-import {CUT_STONE,DENTIL,ENAMEL,GLASS,PAINTED_SASH,MILK_GLASS,LOUVRES} from './landmark-surfaces.js';
+import {CUT_STONE,DENTIL,ENAMEL,GLASS,PAINTED_SASH,MILK_GLASS,LOUVRES,IRON_SASH} from './landmark-surfaces.js';
 
 const frame=0xe0e1d8,trim=0xd1c2aa,stone=0xc2b299,shadow=0x746553;
 const drip=0x564f46,facing=48.456;
@@ -169,14 +169,19 @@ export function monitor(m,lod){
 // The wide metal eaves turn the corner with a miter. Only the two short
 // ends have exposed caps. Continuous bevels keep the seams out of the sky.
 export function galleryEave(m,x,z,w,n,left,right,lod){
-  const edge=0xb6bcb8,rail=0x47564f;
+  const edge=0xe3e5e3,rail=0x42534d;
   const L=x-w*.5,R=x+w*.5;
-  const line=lod?[[2.332,-.4],[2.332,1.47,rail],[3.14,1.47,edge],[3.14,-.416,edge]]:
-    [[2.337,-.44],[2.337,1.472,0x454943],[2.439,1.496,0xc5c7c1],[2.454,1.463,0x40483e],
-      [2.592,1.463,edge],[2.628,1.502,0xd0d2ca],[2.686,1.502,edge],[2.721,1.453,0x666961],
-      [2.874,1.453,0xb2b5b4],[2.913,1.502,0xe3e6db],[3.044,1.502,edge],
-      [3.068,1.444,rail],[3.173,1.444,0xaaaead],[3.196,-.48,0x7c8279]];
-  const a=(d,y)=>[L-(left?d:0),y,z+d],b=(d,y)=>[R+(right?d:0),y,z+d];
+  // Three silver folded ribs stand clear of a dark continuous reveal.
+  // Pitch the back leg up to the balcony deck behind the drip edge.
+  const line=lod?[[2.332,-.4],[2.332,1.47,rail],[2.778,1.47,edge],
+      [3.192,.212,0x737970],[3.192,-.417,rail]]:
+    [[2.337,-.44],[2.337,1.455,0x414840],[2.36,1.483,0xdfdfd3],
+      [2.398,1.483,edge],[2.414,1.434,0xbac3c2],[2.466,1.434,0x626965],
+      [2.497,1.489,0xe0e3db],[2.551,1.489,edge],[2.563,1.434,0x9fa4a3],
+      [2.616,1.434,0x646b69],[2.645,1.492,0xefefe5],[2.711,1.492,edge],
+      [2.736,1.467,0xc9cfc9],[2.783,1.467,0x9ea4a2],[3.192,.215,0x6b7472],
+      [3.192,-.42,0x767c74]];
+  const a=(d,y)=>[L-left*(z+d),y,z+d],b=(d,y)=>[R+right*(z+d),y,z+d];
   for(let i=1;i<line.length;i++){
     const [y,d]=line[i-1],[h,f,c]=line[i];
     m.quad(a(d,y),b(d,y),b(f,h),a(f,h),c,ENAMEL);
@@ -192,16 +197,18 @@ export function galleryEave(m,x,z,w,n,left,right,lod){
     for(let i=1;i<=4;i++)m.panel(x,y+.21*i,d+.009,w+.671,.061,rail,ENAMEL);
     return
   }
-  m.box(x,2.258,z+.141,w,.161,.449,0x394540,ENAMEL);
+  m.box(x,2.296,z+.122,w,.091,.391,0x38433f,ENAMEL);
   m.box(x,3.247,d,w+.624,.148,.096,rail,ENAMEL);
-  const light=(u,v,r,h,c,material)=>m.quad([u-r,h,v-.106],[u+r,h,v-.106],
-    [u+r,h,v+.106],[u-r,h,v+.106],c,material);
+  const light=(u,v,r,h,c,material)=>m.quad([u-r,h,v-r*.743],[u+r,h,v-r*.743],
+    [u+r,h,v+r*.743],[u-r,h,v+r*.743],c,material);
   for(let i=0;i<n;i++){
     const u=L+(i+.5)*w/n;
-    light(u,z+.929,.161,2.328,0x171d19,ENAMEL);
-    light(u,z+.929,.123,2.319,0xffcf8b,MILK_GLASS);
-    m.quad([u,2.328,z+.215],[u+.013,2.328,z+.215],
-      [u+.013,2.328,z+1.405],[u,2.328,z+1.405],0x343e37,ENAMEL)
+    light(u,z+.929,.141,2.322,0x202421,ENAMEL);
+    light(u,z+.929,.111,2.314,0xffdc94,MILK_GLASS);
+    const t=u-w/(n*2);
+    m.quad([t,2.328,z+.215],[t+.011,2.328,z+.215],
+      [t+.011,2.328,z+1.405],[t,2.328,z+1.405],0x2d322e,ENAMEL);
+    if(i)m.panel(t,2.547,z+1.496,.013,.397,0x717671,ENAMEL)
   }
   for(let i=0;i<=2*n;i++){
     const u=L+(R-L)*i/(2*n);
@@ -213,4 +220,70 @@ export function galleryEave(m,x,z,w,n,left,right,lod){
     }
   }
   for(let i=1;i<7;i++)m.panel(x,y+.154*i,d+.022,w+.671,.031,0x62746c,ENAMEL)
+}
+
+// Lakefront dining room curtain wall. The pressure caps are shared
+// across adjoining bays. At the three corners carry one cap around
+// the mitre so a grazing view cannot see the masonry backing through it.
+export function galleryGlazing(m,x,z,w,n,doors,lod){
+  const L=x-w*.5,bay=w/n,sill=-1.24,kick=-.794,mid=1.449,top=2.264;
+  if(lod){
+    for(let i=0;i<n;i++){
+      m.panel(L+(i+.5)*bay,(top+sill)*.5,z+.118,bay,top-sill,0xeff1ee,IRON_SASH,
+        doors.includes(i)?4:3,3)
+    }
+    return
+  }
+  const alloy=0xebece4,gasket=0x434b48,anodized=0xb9c0bd;
+  const glass=z+.052,cap=z+.112;
+  const post=(u,width,d=cap)=>{
+    m.panel(u,(top+sill)*.5,d,width,top-sill,alloy,ENAMEL);
+    for(const s of [-1,1]){
+      const t=u+s*width*.5,a=s<0?z-.015:d,b=s<0?d:z-.015;
+      m.quad([t,sill,a],[t,sill,b],[t,top,b],[t,top,a],anodized,ENAMEL)
+    }
+  };
+  // Transom and sill profiles wrap behind the glass line at each end.
+  const rail=(u,W,y,h,c,d=cap+.005)=>{
+    const l=u-W*.5,r=u+W*.5;
+    m.panel(u,y,d,W,h,c,ENAMEL);
+    const H=y+(y>0?-.5:.5)*h,a=y>0?r:l,b=y>0?l:r;
+    m.quad([a,H,d],[b,H,d],[b,H,z+.029],[a,H,z+.029],y>0?gasket:anodized,ENAMEL)
+  };
+  for(let i=0;i<n;i++){
+    const door=doors.includes(i),u=L+(i+.5)*bay;
+    post(u-bay*.5,.064,cap+.006);
+    const count=door?4:3,step=bay/count;
+    const tint=door?[1.09,1.156,1.151]:[1.171,1.216,1.197];
+    for(let j=0;j<count;j++){
+      const t=u+(j-(count-1)*.5)*step,leaf=door&&(j===1||j===2);
+      if(j)post(t-step*.5,door?.068:.048);
+      m.panel(t,(mid+top)*.5,glass,step,top-mid,[1.12,1.173,1.169],GLASS);
+      const low=leaf?sill+.171:kick;
+      m.panel(t,(low+mid)*.5,leaf?glass+.019:glass,step,mid-low,tint,GLASS);
+      if(!leaf){
+        m.panel(t,(sill+kick)*.5,cap-.018,step,kick-sill,anodized,ENAMEL);
+        if(door)rail(t,step,kick,.066,alloy);
+        continue
+      }
+      // A pair of narrow metal door shoes, the dark seam at the meeting
+      // stile, short pull and panic bar on each operable light.
+      rail(t,step-.033,sill+.099,.178,anodized,cap+.031);
+      rail(t,step-.038,sill+1.016,.068,alloy,cap+.014);
+      const p=t+(j===1?1:-1)*(step*.5-.119);
+      m.tube([p,sill+.817,z+.186],[p,sill+1.366,z+.186],.018,.018,
+        0xe3e6de,6,ENAMEL);
+      for(const y of [sill+.832,sill+1.35]){
+        m.tube([p,y,glass+.018],[p,y,z+.184],.016,.016,0xbec6c2,4,ENAMEL)
+      }
+    }
+    if(door){
+      m.panel(u,(mid+sill)*.5,cap+.027,.013,mid-sill,gasket,ENAMEL);
+      rail(u,2*step+.072,mid-.072,.102,alloy,cap+.034)
+    }else rail(u,bay,kick,.062,alloy);
+  }
+  post(x+w*.5,.064,cap+.006);
+  rail(x,w,mid,.056,alloy,cap+.009);
+  rail(x,w,top-.034,.058,alloy);
+  rail(x,w,sill+.031,.069,gasket)
 }

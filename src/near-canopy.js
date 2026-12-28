@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {insertion} from './petiole.js';
+import {twigRadius} from './leaf-range.js';
 import {makeShoot} from './shoot.js';
 import {Batch,unit,cross,plus,vec} from './mesh.js';
 
@@ -6,42 +8,74 @@ import {Batch,unit,cross,plus,vec} from './mesh.js';
 // normals and an asymmetric curl. Trees instance shared GPU buffers for
 // three species, three orientations and two foliage densities.
 const templates=new Map();
+const short=v=>(v>=6&&v<9)||v>=12;
 function branchGeometry(species,variant){
-  const key=species*6+variant,paired=variant>=3;
+  const key=species*15+variant,paired=variant>=3;
   if(templates.has(key))return templates.get(key);
   const {leaves,wood,scale}=makeShoot(species,variant%3,paired);
-  const b=new Batch();
+  // The projection leaves a margin below the stem. Live geometry joins
+  // the supporting wood directly, with no gap at the first knuckle.
+  wood[0].p=[0,0,0];
+  const b=new Batch(),hinges=[];
   for(const {p,q,radius:r} of wood){
     const a=unit(cross(vec(p,q),[0,0,1]));
     const c=[.268,.178,.096],n=[.1,.53,.8];
+    hinges.push(...p,...p,...q,...q);
     b.quad(plus(p,a,-r),plus(p,a,r),plus(q,a,r*.68),plus(q,a,-r*.68),c,0,1,1,0,0,n);
-    if(r>.0024){
+    // At the scale of a terminal stem the second strip projects below
+    // a pixel. Only double the thicker forks behind the blade.
+    if(r>.00326){
       const z=[0,0,1];
+      hinges.push(...p,...p,...q,...q);
       b.quad(plus(p,z,-r),plus(p,z,r),plus(q,z,r*.68),plus(q,z,-r*.68),c,0,1,1,0,0,[.74,.58,-.31])
     }
   }
-  for(const {p,blade,half,normal,tile,curl,color} of leaves){
-    const side=unit(half),last=b.tile.length;
-    const left=unit(plus(normal,side,curl*18)),right=unit(plus(normal,side,-curl*18));
-    const corner=(o,m,k)=>plus(plus(o,half,m),normal,curl*k);
-    const tip=plus(blade,normal,-.34*curl);
-    b.v(corner(p,-1,.51),left,color,0,0,tile);
-    b.v(p,normal,color,.5,0,tile);
-    b.v(corner(p,1,.37),right,color,1,0,tile);
-    b.v(corner(blade,-1,1.34),left,color,0,1,tile);
-    b.v(tip,normal,color,.5,1,tile);
-    b.v(corner(blade,1,.88),right,color,1,1,tile);
-    b.idx.push(last,last+1,last+4,last,last+4,last+3,last+1,last+2,last+5,last+1,last+5,last+4)
+  // The dorsal ridge is a free vertex. Six radial faces per specimen
+  // let it bow down the midrib and cup across it at the same time. A
+  // simple centre fold would still make the tip and root collinear.
+  for(const {p,origin,blade,half,normal,tile,curl,color,kept} of leaves){
+    if(variant>=9&&!kept)continue;
+    const side=unit(half),axis=vec(origin,blade),length=Math.hypot(...axis);
+    const [u0,v0]=insertion(tile),arm=Math.hypot(...half),along=unit(axis);
+    const seed=p[0]*16.4+p[1]*31.1+blade[2]*45.2;
+    const cup=curl*.632-.008*length,turn=.097*length*Math.cos(seed*1.37);
+    const bow=length*(.083*Math.sin(seed)-.021),droop=length*.085*Math.sin(seed*.761);
+    const mid=.51+.085*Math.cos(seed*1.86),last=b.tile.length;
+    const dot=(u,t)=>{
+      const v=v0+(1-v0)*t;
+      const x=2*(u-(u0+(.5-u0)*t));
+      const edge=.551+.449*t;
+      const fold=.55*Math.abs(x)+.45*x*x;
+      const offset=cup*fold*edge+turn*x*t+4*bow*t*(1-t)+droop*t*t;
+      const slope=cup*(.55*Math.sign(x)+.9*x)*edge+turn*t;
+      const tip=.449*cup*fold+turn*x+4*bow*(1-2*t)+2*droop*t;
+      const n=unit(plus(plus(normal,side,-slope/arm),along,-tip/length));
+      const o=plus(plus(origin,axis,v),half,2*u-1);
+      const pos=plus(o,normal,offset);
+      hinges.push(...p);
+      b.v(pos,n,color,u,v,tile)
+    };
+    dot(u0,0);dot(1,0);dot(1,1);dot(.5,1);dot(0,1);dot(0,0);
+    dot(u0+(.5-u0)*mid,mid);
+    for(let k=0;k<6;k++)b.idx.push(last+k,last+(k+1)%6,last+6)
   }
   if(paired){
     // Project the very same shoot used by bake-shoots.mjs back into a
     // real volume. Give its outer blades their own unique depth again.
     for(let i=0;i<b.tile.length;i++){
-      b.tile[i]+=.25;b.pos[i*3]*=scale[0];b.pos[i*3+1]*=scale[1];
-      b.pos[i*3+2]*=1.49
+      b.tile[i]+=short(variant)?.375:.25;
+      for(const points of [b.pos,hinges]){
+        points[i*3]*=scale[0];points[i*3+1]*=scale[1];points[i*3+2]*=1.49
+      }
     }
   }
-  const geom=b.geometry();templates.set(key,geom);
+  const geom=b.geometry();
+  geom.userData.bladeIndices=18;
+  // Only the shared templates carry a hinge attribute. When
+  // transitioning to a projection, each blade closes toward its own
+  // petiole and the branch keeps its full length until the last frame.
+  geom.setAttribute('hinge',new T.Float32BufferAttribute(hinges,3));
+  templates.set(key,geom);
   return geom
 }
 
@@ -62,17 +96,33 @@ export function addTip(tips,p,axis,w,tilt,shade,variant){
 }
 const tint=new T.Color(),ball=new T.Sphere(),frustum=new T.Frustum(),pv=new T.Matrix4();
 const eye=new T.Vector3();
-function inside(t,limit2,mirror,view){
+function inside(t,limit2,mirror,view,folds){
   if(t.root)ball.center.fromArray(t.root);
   else ball.center.setFromMatrixPosition(t.m);
   if(eye.distanceToSquared(ball.center)>limit2)return false;
   if(!view)return true;
-  // Include the length of the shoot plus camera translation and rotation
-  // between updates. The shader still handles the precise distance fade.
-  ball.radius=5.65;
+  // All shoot templates fit inside r=.64 centred at y=.45, including
+  // the common root. Scaling toward the root during a fade stays inside
+  // this ball too. A tighter test saves invisible close leaves in the
+  // upper crown and beside the camera, especially on the Terrace.
+  if(t.root){
+    const i=t.offset;
+    along.fromBufferAttribute(folds,i+2).sub(ball.center);
+    right.fromBufferAttribute(folds,i+5).sub(aux.fromBufferAttribute(folds,i))
+  }else{
+    along.setFromMatrixColumn(t.m,1);
+    right.setFromMatrixColumn(t.m,0)
+  }
+  ball.center.addScaledVector(along,.45);
+  // Stream refresh permits 1.43 m of travel, .60 m of eye-height
+  // change, .072 rad of rotation and two degrees of FOV change. Include
+  // .1 m of wind displacement, even at the edge of a wide photograph.
+  const bound=1.68+.64*Math.sqrt(Math.max(along.lengthSq(),right.lengthSq()));
+  ball.radius=bound+.111*eye.distanceTo(ball.center);
   if(frustum.intersectsSphere(ball))return true;
   if(!mirror)return false;
   ball.center.y*=-1;
+  ball.radius=bound+.111*eye.distanceTo(ball.center);
   return frustum.intersectsSphere(ball)
 }
 // Reuse the tree's actual branch basis instead of storing a second
@@ -88,27 +138,44 @@ function basis(group,t){
   forward.crossVectors(right,along).setLength(right.length());
   return matrix.makeBasis(right,along,forward).setPosition(pivot)
 }
+// Shoots on low lateral branches can fill the frame when looking up.
+// They share the parent frame exactly, including the tip and span already
+// stored in the crown's fold. A 1/64 flag marks the shorter growth.
+export function enrollLaterals(crown,tips,first,ground){
+  const {pos,col,tile}=crown;
+  for(let i=first;i<tile.length;){
+    const code=tile[i],k=(i+1)*3;
+    if(code>47.5&&code<60.5&&code%1===.125){i+=4;continue}
+    if(code>60.5&&code<69.5&&code%1<.125&&pos[k+1]-ground<15.3){
+      const variant=6+(Math.floor(code)-61)%3;
+      for(let j=i;j<i+8;j++)tile[j]=code+.25-.015625;
+      tips.push({variant,offset:i,root:pos.slice(k,k+3),shade:col.slice(k,k+3)})
+    }
+    i+=8
+  }
+  for(const t of tips)if(t.root&&tile[t.offset]%.25>.0625)t.variant+=6;
+}
 export function registerTree(group,tree,species,tips,light){
   if(!tips.length)return;
   const {detail=[]}=group.userData;
-  const variants=Array.from({length:tips.some(t=>t.root)?6:3},()=>[]);
+  const variants=Array.from({length:tips.some(t=>t.variant>=6)?15:tips.some(t=>t.root)?6:3},()=>[]);
   for(const t of tips)variants[t.variant].push(t);
   const active=[];
-  function apply(range,mirror,view,pairedRange){
+  function apply(range,mirror,view,pairedRange,shortRange){
     if(range===0){
       for(const m of active)if(m){group.remove(m);m.dispose()}
       active.length=0;return
     }
     for(let v=0;v<variants.length;v++){
-      const sources=variants[v],limit=v<3?range:pairedRange;
+      const sources=variants[v],limit=v<3?range:short(v)?shortRange:pairedRange;
       let m=active[v],n=0,dirty=false;
       for(let i=0;i<sources.length;i++){
         const t=sources[i];
-        if(!inside(t,limit*limit,mirror,view))continue;
+        if(!inside(t,limit*limit,mirror,view,group.userData.folds))continue;
         if(!m){
           m=active[v]=new T.InstancedMesh(branchGeometry(species,v),light.plants,sources.length);
           m.userData.shared=true;m.userData.dispose=()=>m.dispose();
-          m.userData.ids=[];m.name=v<3?'Leaves':'Outer leaves';
+          m.userData.ids=[];m.name=v<3?'Leaves':short(v)?'Low leaves':'Outer leaves';
           m.instanceMatrix.setUsage(T.DynamicDrawUsage);
           group.add(m)
         }
@@ -140,7 +207,9 @@ export function registerTree(group,tree,species,tips,light){
   group.userData.detail=detail
 }
 export function updateCanopy(stands,x,z,q,cam){
-  const range=11+3.6*q+2+1.95;
+  const lens=cam?.isPerspectiveCamera?Math.max(1,Math.min(8,cam.projectionMatrix.elements[5]*.625)):1;
+  const range=11+3.6*q+2+1.59;
+  const paired=twigRadius(q,lens)+3.48,small=twigRadius(q,lens,true)+3.48;
   if(cam){
     eye.copy(cam.position);
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
@@ -149,8 +218,8 @@ export function updateCanopy(stands,x,z,q,cam){
   for(const {node,lod} of stands.values()){
     if(lod!==0||!node?.userData.detail)continue;
     for(const tree of node.userData.detail){
-      const nearby=Math.hypot(x-tree.x,z-tree.z)<range+tree.extent;
-      tree.apply(nearby?range:0,reflect,cam,2+2.66*q+4.13)
+      const nearby=Math.hypot(x-tree.x,z-tree.z)<Math.max(range,paired,small)+tree.extent;
+      tree.apply(nearby?range:0,reflect,cam,paired,small)
     }
   }
 }

@@ -1,5 +1,7 @@
 import {common,material,objVert} from './light.js';
 import {sashShadow} from './landmark-reflections.js';
+import {wallField} from './building-masonry.js';
+import {windowField,apertureVertex} from './building-glazing.js';
 import {picketShader} from './landmark-pickets.js';
 
 // Most distant city blocks have no cutouts at all. In that case remove
@@ -14,16 +16,29 @@ varying float vTile;
 uniform sampler2D letterMask;
 #endif
 
+${wallField}
+${windowField}
+
+vec3 distantStone(float id,vec2 point){
+  vec3 weather;
+  vec3 wall=dryWall(id,point,weather);
+  if(id==-35.||id==-36.||id==8.||id==9.){
+    // The larger exposed stones are still distinguishable across the hill.
+    float row=id==-35.?.386:id==-36.?.431:id==8.?.361:.512;
+    float j=floor((point.y+.071)/row);
+    float course=hash12(vec2(j,32.73));
+    float unit=id==-35.?.773:id==-36.?.933:id==8.?.884:1.134;
+    vec2 uv=vec2(point.x/(unit*(.773+.46*course))+fract(course*8.639),(point.y+.071)/row);
+    float block=hash12(floor(uv)+vec2(68.9,91.2))-.5;
+    float amount=1.-smoothstep(.17,.582,fwidth(point.y));
+    wall*=1.+amount*(block*.133+(course-.5)*.039);
+  }
+  return wall;
+}
 // The average of the bricks and mortar drawn by the near shader.
 vec3 streetBrick(vec3 c){
   c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,.8);
   return mix(c,mix(vec3(.62,.59,.54),c,.35),.1)*.98;
-}
-vec3 stoneColor(float tile,vec2 st){
-  vec3 c=tex(tile,st).rgb;
-  if(tile==7.)c=mix(c,tex(39.,st).rgb,.218)*vec3(.906,.862,.841)+.023;
-  if(tile==8.||tile==9.)c=mix(c,tex(46.,st*1.36).rgb,tile==8.?.59:.78);
-  return c;
 }
 // A low sun can reflect from several floors while the street below is
 // already shaded. Use the actual view vector, even through the telephoto
@@ -58,9 +73,9 @@ void main(){
   if(id>=100.){
     float wall=floor((id-100.)*.25);
     vec2 p=vec2(dot(vP.xz,vec2(n.z,-n.x)),vP.y);
-    base*=stoneColor(wall,p/(wall==7.?1.04:3.3));
+    base*=distantStone(wall,p);
     vec4 windowTile=tex(16.+mod(id-100.,4.),vUv);
-    float value=hash12(floor(vUv)+floor(n.xz*6.));
+    float value=openingSeed(floor(vUv),n,vP);
     float pane=1.-smoothstep(.38,.64,windowTile.g);
     vec3 sash=windowTile.rgb*(.82+.31*value);
     sash=mix(sash,vec3(.31,.365,.393),pane*.174);
@@ -74,15 +89,14 @@ void main(){
       vec3 eye=normalize(cameraPosition-vP);
       vec3 r=reflect(-eye,n);
       float row=hash12(vec2(floor(vUv.y)+19.,floor(n.z*124.)));
-      float unit=hash12(floor(vUv)+floor(n.xz*149.));
+      float unit=value;
       float grazing=pow(clamp(1.-abs(dot(eye,n)),0.,1.),3.);
       float horizon=smoothstep(-.06,.18,r.y+row*.026);
       vec3 reflected=mix(vec3(.133,.168,.154),vec3(.482,.575,.64),horizon);
       float shade=smoothstep(.54,.97,cell.y);
-      float blindHeight=clamp(.67+.18*row+(unit-.45)*.48,.31,.963);
-      float blind=smoothstep(blindHeight-pixelWidth.y,blindHeight+pixelWidth.y,cell.y);
-      vec3 room=mix(vec3(.137,.18,.196),vec3(.283,.308,.294),value);
-      room=mix(room,vec3(.473,.446,.381),blind*step(.42,unit)*.87);
+      float blind=blindMask(unit,(.864-cell.y)*1.52,pixelWidth.y);
+      vec3 room=mix(vec3(.112,.143,.156),vec3(.228,.242,.243),value);
+      room=mix(room,shadeCloth(unit),blind*.874);
       vec3 paneColor=mix(room,reflected,.19+.32*grazing+.15*row);
       paneColor=lateReflection(paneColor,r,n);
       paneColor*=1.-.218*shade;
@@ -95,17 +109,18 @@ void main(){
       base*=1.+resolved*(.101*ledge-.133*smoothstep(.823,.997,cell.y));
     }
     base=mix(base,sash,windowTile.a);
+  }else if(isMasonry(id,n)){
+    base*=distantStone(id,id==-34.||id==-41.?vUv:wallPlane(vP,n));
+  }else if(isRoof(id,n)){
+    base*=roofTone(id,slopePlane(vP,n));
   }else if(id>0.){
-    if(id==7.||id==8.||id==9.)base*=stoneColor(id,id==7.?vUv*1.31:vUv);
-    else{
-      vec4 tile=tex(id,vUv);
-      #ifdef LANDMARK
-      if(tile.a<.4)discard;
-      if(id>=48.)tile.rgb/=max(.4,tile.a);
-      #endif
-      base*=tile.rgb;
-      if(id==10.)base*=.68+tex(37.,vUv*1.12).rgb*.463;
-    }
+    vec4 tile=tex(id,vUv);
+    #ifdef LANDMARK
+    if(tile.a<.4)discard;
+    if(id>=48.)tile.rgb/=max(.4,tile.a);
+    #endif
+    base*=tile.rgb;
+    if(id==10.)base*=.68+tex(37.,vUv*1.12).rgb*.463;
   }
   #ifdef LANDMARK
   else if(id==-12.){
@@ -119,9 +134,19 @@ void main(){
     // Filter the narrow muntins to retain the architectural rhythm from
     // across Bascom Hill. The room geometry is only used at close range.
     vec3 ray=reflect(normalize(vP-cameraPosition),n);
-    vec3 pane=mix(vec3(.181,.174,.145),vec3(.216,.303,.349),smoothstep(.018,.242,ray.y));
+    float seed=vOpening.w>.002?vOpening.z:.45;
+    vec3 pane=mix(vec3(.159,.167,.157),vec3(.214,.266,.311),smoothstep(-.034,.186,ray.y));
+    pane*=.786+.381*seed;
+    if(id==-13.&&vOpening.w>.002){
+      float blind=blindMask(seed,1.-vOpening.y,max(.004,fwidth(vOpening.y)));
+      pane=mix(pane,shadeCloth(seed),blind*.864);
+    }
     pane=lateReflection(pane,ray,n);
-    pane*=base*(.901+.162*hash12(floor(vUv)));
+    pane*=base;
+    if(vOpening.w>.002){
+      vec2 d=min(vOpening.xy,1.-vOpening.xy);
+      pane*=.758+.242*smoothstep(.0,.116,min(d.x,d.y));
+    }
     if(id==-15.)pane=vec3(.486,.562,.521);
     if(id!=-1.){
       vec2 d=abs(fract(vUv+.5)-.5);
@@ -200,10 +225,10 @@ export function distantFacade(light,landmark,mask){
   if(!shaders[index]){
     const flags=landmark?'#define LANDMARK\n':'';
     const uniforms=landmark?{...light.u,letterMask:{value:mask}}:light.u;
-    const shader=material(uniforms,objVert,flags+common+fragment(landmark));
+    const shader=material(uniforms,apertureVertex(objVert),flags+common+fragment(landmark));
+    shader.defaultAttributeValues.opening=[0,0,0,0];
     shader.name=landmark?'Distant landmarks':'Distant masonry';
     shaders[index]=shader
   }
   return shaders[index]
 }
-

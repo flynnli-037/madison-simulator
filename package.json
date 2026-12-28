@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:rooms": "npm run build && node scripts/build-rooms.mjs",
+    "dev:rooms": "vite --config vite.rooms.config.js",
+    "preview:rooms": "vite build --config vite.rooms.config.js --outDir dist-rooms/local && vite preview --config vite.rooms.config.js --outDir dist-rooms/local",
+    "test:rooms": "node tests/rooms.mjs && node tests/friends.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "package": "node scripts/package.mjs",

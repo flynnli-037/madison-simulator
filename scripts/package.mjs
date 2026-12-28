@@ -8,7 +8,7 @@ import {root,publish,standalone} from './standalone.mjs';
 
 export const title='Autumn-in-Madison';
 export function sourceManifest(){
-  const files=['README.md','index.html','survey.html','package.json','package-lock.json','vite.config.js'];
+  const files=['README.md','index.html','survey.html','package.json','package-lock.json','vite.config.js','vite.rooms.config.js'];
   function collect(dir,allow){
     for(const item of readdirSync(join(root,dir),{withFileTypes:true})){
       if(/^(?:\.|__pycache__$|node_modules$|dist$|tmp[-_.])/i.test(item.name))continue;
@@ -22,6 +22,8 @@ export function sourceManifest(){
   collect('art-source',/\.(?:png|webp|svg)$/i);
   collect('src',/\.(?:m?js|css|glsl|json)$/i);
   collect('scripts',/\.(?:m?js|py)$/i);
+  collect('server',/\.m?js$/i);
+  collect('drizzle',/\.sql$/i);
   collect('tests',/\.(?:mjs|md)$/i);
   return files.sort()
 }

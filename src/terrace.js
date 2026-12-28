@@ -69,7 +69,7 @@ export class Terrace{
     terraceMenus(this.root,light);
     const settings=makeSeats(w);
     w.terraceSeats=settings;
-    garden(this.root,w,light,b);
+    this.gardenUpdate=garden(this.root,w,light,b);
     terraceWells(this.root,w,light,b);
     this.root.add(contacts(settings));
     for(let set of settings){
@@ -115,6 +115,7 @@ export class Terrace{
       return false
     }
     this.root.visible=true;
+    this.gardenUpdate(x,z);
     let redraw=false;
     for(const cell of this.groups.values()){
       // Keep the finer mesh slightly longer when leaving its range to

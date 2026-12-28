@@ -15,14 +15,21 @@ function climber(crown,wood,path,radius,seed,angle,shoot){
   const red=r()<.74;
   const runners=r()>.63?2:1;
   for(let j=0;j<runners;j++){
-    let last;
+    let last,hold;
     const phi=angle+(j===1?.484:0)+r()*.638-.291;
     for(let t=1;t<finish;t+=step){
       const a=phi+Math.sin(t*turns)*.281+t*(j===1?-.269:.168);
       const i=Math.floor(t),R=radius*mix(radii[i],radii[i+1],t-i);
-      const p=drift(through(path,t),a,R*1.054+.005,0);
+      const trunk=through(path,t),p=drift(trunk,a,R*1.054+.005,0);
       if(last)wood.tube(last,p,.006,.0048,0x542918,3);
       last=p;
+      // The vine runs across raised ridges and hollows. Short clinging
+      // tendrils reach the wood wherever the runner bridges a furrow.
+      if(!hold||Math.hypot(...vec(hold,p))>.164){
+        const foot=drift(trunk,a+.152*Math.sin(t*9+phi),R*.664,-.027);
+        wood.tri([p[0],p[1]-.003,p[2]],[p[0],p[1]+.003,p[2]],foot,0x512817);
+        hold=p
+      }
       if(r()<.193)continue;
       const s=r()<.5?-1:1;
       const color=red?0xffac89:0xa4b16d;
@@ -31,6 +38,10 @@ function climber(crown,wood,path,radius,seed,angle,shoot){
         const k=a+(m%2?s:-s)*(.614+r()*.905),l=.077+r()*.118;
         const axis=unit([Math.sin(k),-.247-r()*.881,Math.cos(k)]).map(v=>v*l);
         const start=drift(p,k,l*r()*.481,.05*r());
+        // The petiole runs from the runner on the trunk to the actual
+        // insertion point on the blade, including when viewed from below.
+        const half=.00173;
+        wood.tri(drift(p,k+1.57,half,0),drift(p,k-1.57,half,0),start,red?0x692e1b:0x474021);
         // One leaf blade from the herbarium per folded pair.
         const tile=red?(r()>.49?54:r()<.61?57:56):58;
         const n=unit([Math.sin(a),.287+r()*.452,Math.cos(a)]);
@@ -68,7 +79,7 @@ export function trailGrowth(t,path,world,s){
   trail.y=world.altitude(trail.x,trail.z);
   return trail
 }
-export function overhang(t,path,radius,skin,wood,crown,traits,trail,close,shoot){
+export function overhang(t,path,radius,skin,wood,crown,traits,trail,close,shoot,trunkShape){
   if(!trail)return;
   const [x,z,h]=t;
   const {s,species}=traits;
@@ -77,7 +88,7 @@ export function overhang(t,path,radius,skin,wood,crown,traits,trail,close,shoot)
   if(r()<.331&&close)climber(crown,wood,path,radius,s,angle,shoot);
   const chance=r();
   if(trail.dist>6.93||h<16.3&&chance>(t.shore?.827:.626)){
-    shorelineBoughs(wood,crown,path,null,radius,skin,angle,trail,h,traits,close,shoot);
+    shorelineBoughs(wood,crown,path,null,radius,skin,angle,trail,h,traits,close,shoot,trunkShape);
     return
   }
   const a=angle+(r()-.511)*.948;
@@ -95,15 +106,15 @@ export function overhang(t,path,radius,skin,wood,crown,traits,trail,close,shoot)
   const end=drift(p,a-twist*.061,reach*.811,ext*.801);
   const tip=drift(p,a,reach,ext);
   const limb=[p,first,bend,joint,elbow,end,tip];
-  shorelineBoughs(wood,crown,path,limb,radius,skin,a,trail,h,traits,close,shoot);
-  grow(wood,limb,[.623,.492,.39,.297,.198,.122,.051].map(c=>radius*c),s-71,close?9:5,close?2:1,false,skin);
+  shorelineBoughs(wood,crown,path,limb,radius,skin,a,trail,h,traits,close,shoot,trunkShape);
+  grow(wood,limb,[.623,.492,.39,.297,.198,.122,.051].map(c=>radius*c),s-71,close?9:5,close?2:1,false,skin,{trunk:trunkShape,at:u});
   const count=6;
   for(let j=0;j<count;j++){
     const base=through(limb,1.715+j*.81);
     const side=a+(j%2?1:-1)*(.698+r()*.818);
     const end=drift(base,side,1.074+.873*r(),.112+r()*.918);
     const knot=drift(lerp(base,end,.514),side+1.52,.157,.226);
-    if(close)grow(wood,[base,knot,end],[.039,.026,.009],s+j,5,1);
+    if(close)grow(wood,[base,knot,end],[.039,.026,.009],s+j,5,1,false,skin);
     else wood.tube(base,end,.037,.012,0xb69c7e,3,11,1);
     for(let k=0;k<5;k++){
       const o=lerp(knot,end,r()),b=side+k*2.399+r()*.592;

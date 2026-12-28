@@ -1,5 +1,9 @@
 import * as T from 'three';
+import {RayReflections} from './ray-reflections.js';
+import {RayBudget} from './ray-budget.js';
+import {RayLight,indirect} from './ray-light.js';
 import {aperture} from './aperture.js';
+import {gatherLocal,applyLocal} from './local-light.js';
 import {highlightSupport,keepHighlights,highlightCurve} from './highlights.js';
 import {Temporal,frameHistory,present} from './temporal.js';
 
@@ -39,6 +43,7 @@ uniform sampler2DShadow shaftDepth;
 uniform mat4 eyeToLight;
 uniform vec3 keyInEye;
 uniform float afternoon;
+${gatherLocal}
 vec3 throughAir(vec3 p,float seed){
   if(quality<.5)return vec3(0.);
   float z=length(p),march=min(42.,z);
@@ -67,6 +72,9 @@ vec3 tangentFor(vec3 p,vec2 direction){
   return dot(d,d)<dot(b,b)?d:b;
 }
 float contact(float seed,vec3 p){
+  #ifdef LOCAL_LIGHT
+    nearLighting=vec4(0.);
+  #endif
   float distance=-p.z;
   if(distance>185.)return 0.;
   vec3 N=normalize(cross(tangentFor(p,vec2(pixel.x,0.)),tangentFor(p,vec2(0.,pixel.y))));
@@ -75,6 +83,7 @@ float contact(float seed,vec3 p){
   float R=clamp(.36+.062*distance,.36,2.73);
   vec2 uvRadius=min(vec2(.096),R/(plane*2.*distance));
   float sum=0.;
+  vec3 bounced=vec3(0.);
   float angle=6.2831853*seed;
   vec2 dir=vec2(sin(angle),cos(angle));
   float samples=quality<.5?7.:quality<1.5?12.:18.;
@@ -87,8 +96,22 @@ float contact(float seed,vec3 p){
     float strength=max(0.,dot(v,N)*inversesqrt(r2)-.064);
     float att=1.-smoothstep(.13,1.,r2/(R*R));
     sum+=strength*att;
+    #ifdef LOCAL_LIGHT
+      if(distance<43.&&strength*att>.002&&all(greaterThan(st+d,pixel))&&all(lessThan(st+d,1.-pixel))){
+        // Diffuse colour from nearby visible surfaces. Screen-space
+        // samples at grazing angles receive less weight. Clamp outliers
+        // to prevent a sun reflection from lighting an entire wall.
+        vec3 c=min(texture2D(colorBuffer,st+d).rgb,vec3(.943));
+        float facing=.247+.753*max(.0,1.-v.z*v.z/r2);
+        bounced+=c*c*(strength*att*facing);
+      }
+    #endif
     dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
   }
+  #ifdef LOCAL_LIGHT
+    float scale=4.728*(1.-smoothstep(21.,43.,distance))/samples;
+    nearLighting=vec4(bounced*scale,contactWithSun(p,N,seed));
+  #endif
   return min(.57,sum*2.71/samples)*(1.-smoothstep(83.,168.,distance));
 }
 vec3 shine(vec2 uv){
@@ -103,8 +126,12 @@ void main(){
   vec3 glow=(shine(st+dp)+shine(st-dp)+shine(st+vec2(dp.x,-dp.y))+shine(st+vec2(-dp.x,dp.y)))*.25;
   gl_FragColor=vec4(glow+throughAir(p,seed),ao);
 }`;
-const finish=tools+frameHistory+highlightCurve+`
+const finish=tools+frameHistory+highlightCurve+indirect+`
 uniform sampler2D lightField;
+#ifdef LOCAL_LIGHT
+  uniform sampler2D nearField;
+  uniform float localStrength;
+#endif
 uniform vec2 pitch;
 uniform float frameTime,exposure,afternoon;
 vec3 tone(vec3 c){
@@ -143,6 +170,9 @@ void main(){
   float z=depth(st);
   vec4 field=texture2D(lightField,v);
   float total=1.;
+  #ifdef LOCAL_LIGHT
+    vec4 ambient=texture2D(nearField,v);
+  #endif
   vec3 glow=field.rgb;float ao=field.a;
   for(int i=0;i<8;i++){
     float angle=float(i)*.785398;
@@ -151,6 +181,9 @@ void main(){
     vec4 s=texture2D(lightField,off);
     float w=1./(1.+abs(z-depth(off))*28./max(1.,z));
     ao+=w*s.a;total+=w;
+    #ifdef LOCAL_LIGHT
+      ambient+=w*texture2D(nearField,off);
+    #endif
     glow+=texture2D(lightField,v+d*pitch*(i<4?3.26:4.26)).rgb;
   }
   // Opaque materials can attenuate screen-space contact shadowing.
@@ -158,6 +191,8 @@ void main(){
   ao=clamp(ao/total,0.,.54)*texture2D(colorBuffer,v).a;
   glow*=.111111;
   color*=1.-ao*vec3(1.03,.981,.92);
+  ${applyLocal}
+  color=applyRays(color,v,z,texture2D(colorBuffer,v).a);
   color+=glow*vec3(.18,.158,.132)*(1.-color*.61);
   // Soft forward scattering towards low sun. Objects in front of the
   // sun interrupt it through the sampled depth along the projected ray.
@@ -192,6 +227,7 @@ export class Optics{
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
     this.u={
       colorBuffer:{value:null},zBuffer:{value:null},lightField:{value:null},
+      nearField:{value:null},localStrength:{value:1},
       shaftDepth:light.u.shadows,eyeToLight:{value:new T.Matrix4()},
       keyInEye:{value:new T.Vector3()},afternoon:{value:0},
       quality:{value:1},pixel:{value:new T.Vector2()},pitch:{value:new T.Vector2()},
@@ -201,8 +237,13 @@ export class Optics{
     };
     this.temporal=new Temporal(this.u);
     const shader=s=>new T.ShaderMaterial({uniforms:this.u,vertexShader:triangle,fragmentShader:s,depthWrite:false,depthTest:false});
+    this.rayBudget=new RayBudget();
+    this.reflections=new RayReflections(this);
+    this.rays=new RayLight(this,shader,tools);
     this.filter=shader(gather);this.final=shader(finish);this.present=shader(present);
     this.focused=shader(aperture);
+    this.localFilter=shader('#define LOCAL_LIGHT 1\n'+gather);
+    this.localFinish=shader('#define LOCAL_LIGHT 1\n'+finish);
     this.layer=new T.Mesh(g,this.filter);this.layer.frustumCulled=false;this.pass.add(this.layer)
   }
   targets(w,h,q){
@@ -221,11 +262,13 @@ export class Optics{
       type:wide?T.HalfFloatType:T.UnsignedByteType,
       minFilter:T.LinearFilter,magFilter:T.LinearFilter
     });
+    this.local=!this.compact&&q>0;
     const factor=this.software?.42:q===0?.45:q===2?.75:.57;
-    this.low=new T.WebGLRenderTarget(Math.max(1,Math.floor(w*factor)),Math.max(1,Math.floor(h*factor)),{depthBuffer:false});
+    this.low=new T.WebGLRenderTarget(Math.max(1,Math.floor(w*factor)),Math.max(1,Math.floor(h*factor)),{depthBuffer:false,count:this.local?2:1});
     this.u.pixel.value.set(1/w,1/h);
     this.u.pitch.value.set(1/this.low.width,1/this.low.height);
     this.u.colorBuffer.value=this.image.texture;this.u.zBuffer.value=this.image.depthTexture;
+    this.u.nearField.value=this.low.textures[1]||null;
     this.u.lightField.value=this.low.texture
   }
   // Keep the entire world at a single instant for subpixel sampling.
@@ -250,9 +293,11 @@ export class Optics{
     const vis=-t.z;
     if(vis>0){t.applyMatrix4(cam.projectionMatrix).multiplyScalar(.5).addScalar(.5)}
     t.z=vis;
+    this.reflections.render(scene,cam,q,still);
     r.setRenderTarget(this.image);r.render(scene,cam);
-    this.layer.material=this.filter;r.setRenderTarget(this.low);r.render(this.pass,this.flat);
-    this.layer.material=this.final;
+    this.rays.render(cam,q,still);
+    this.layer.material=this.local?this.localFilter:this.filter;r.setRenderTarget(this.low);r.render(this.pass,this.flat);
+    this.layer.material=this.local?this.localFinish:this.final;
     r.setRenderTarget(this.temporal.buffers?.[0]||null);r.render(this.pass,this.flat);
     if(this.temporal.buffers){
       if(still<0||still===3){

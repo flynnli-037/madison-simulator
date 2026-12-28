@@ -1,7 +1,7 @@
 import {
   Armchair, Landmark, Trees, Sailboat, Castle, BookOpen, FlaskConical, Bell,
   Telescope, Flower2, Waves, TreePine, Coffee, Trophy, Camera, BusFront, ArrowRight, LocateFixed,
-  Check, Navigation, X, Plus, Minus, Route, Footprints, Bike, Kayak, Maximize, List,
+  Check, Navigation, X, Plus, Minus, Route, Footprints, Bike, Kayak, Maximize, Search,
   Map as MapIcon, Link2, createElement,
 } from 'lucide';
 import { RecumbentIcon } from './ride-icons.js';
@@ -11,9 +11,19 @@ import { bridgeBlocked, bridgeExit } from './park-bridge.js';
 import { nearOverpass } from './overpasses.js';
 import {WaterRoutes} from './water-route.js';
 import {swimWater} from './water-access.js';
+import {
+  AtlasDirectory, directoryIcons, directoryFooter, roomControls, searchControls,
+} from './atlas-directory.js';
+import { SiteLayer } from './atlas-sites.js';
+import { SceneLabels } from './atlas-scene.js';
+import { TEACHING } from './destinations.js';
 import './atlas.css';
 
+const footprints=new Set(TEACHING.map(p=>p.osm));
+// Offline rooms retain their register status but only the building can be a destination.
+const routeStop=place=>place?.room?.offline?place.building:place;
 const icons = {
+  ...directoryIcons,
   Armchair, Landmark, Trees, Sailboat, Castle, BookOpen, FlaskConical, Bell,
   Telescope, Flower2, Waves, TreePine, Coffee, Trophy, Camera, BusFront,
 };
@@ -114,6 +124,7 @@ class Paths {
     const nearWall=bridge && bridgeBlocked(a.x,a.z,.331);
     const radius=nearWall && bridgeBlocked(a.x,a.z,.302) ? .219 : .302;
     const length=distance(a,b),n=Math.ceil(length/(bridge?.047:.49));
+    const dx=(b.x-a.x)/n,dz=(b.z-a.z)/n;
     // Shortcuts to a nearby road must also respect the embankment and
     // railings. Mapped bridge edges already connect at the correct level.
     const cut=!a.edges&&(nearOverpass(a.x,a.z)||nearOverpass(b.x,b.z));
@@ -121,7 +132,16 @@ class Paths {
     for (let i=1;i<=n;i++) {
       const t=i/n;
       const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-      if (this.world.collide(x,z,.385)) return false;
+      // The widest cycle has a 33 cm radius. One midpoint test covers
+      // a 49 cm interval in open space. Near obstacles, sample every
+      // 9.8 cm to catch the square ends of walls and stair railings.
+      if (bridge||length<=.1) {
+        if (this.world.collide(x,z,.385)) return false;
+      } else if (this.world.collide(x-dx*.5,z-dz*.5,.58)) {
+        for (let j=0;j<5;j++) {
+          if (this.world.collide(x-dx*j*.2,z-dz*j*.2,.385)) return false;
+        }
+      } else if (i===n&&this.world.collide(x,z,.385)) return false;
       if(cut){
         const g=this.world.floor(x,z);
         if(Math.abs(g-last)>.233||bridgeBlocked(x,z,.331,last))return false;
@@ -451,10 +471,12 @@ function routeLine(ctx,path,pos,k,mini) {
 }
 const glyphs=new Map();
 function glyph(icon) {
+  if (!Object.hasOwn(icons,icon)) icon='MapPin';
   if (!glyphs.has(icon)) {
     const path=new Path2D();
     for (const [type,a] of icons[icon]) {
       if (type==='path') path.addPath(new Path2D(a.d));
+      else if (type==='rect') path.rect(+a.x,+a.y,+a.width,+a.height);
       else if (type==='circle') {
         path.moveTo(+a.cx + +a.r,+a.cy);
         path.arc(+a.cx,+a.cy,+a.r,0,TAU);
@@ -474,7 +496,7 @@ function miniMarker(ctx,place,x,y,r,active,visited) {
   ctx.strokeStyle='#fffdf4'; ctx.stroke(glyph(place.icon));
   ctx.restore();
 }
-function miniMap(canvas,base,state,s,dpr,route) {
+function miniMap(canvas,base,state,s,dpr,route,peers) {
   const path=route?.path;
   const ctx=setup(canvas,s,s,dpr), r=s/2, k=s/209;
   const {x,z,yaw,visited,target}=state;
@@ -483,7 +505,8 @@ function miniMap(canvas,base,state,s,dpr,route) {
   const shown=[];
   const small=s<135;
   const factor=small ? .84 : 1;
-  for (const place of PLACES) {
+  const places=target&&!PLACES.includes(target)?[target,...PLACES]:PLACES;
+  for (const place of places) {
     const active=place.id===target?.id;
     const mark=active&&path?.length&&route.water||place;
     let dx=(mark.x-x)*k, dy=(mark.z-z)*k;
@@ -503,6 +526,13 @@ function miniMap(canvas,base,state,s,dpr,route) {
     shown.push([a,b]);
     miniMarker(ctx,mark===place?place:{icon:'Waves'},a,b,(active?10:8.8)*factor,active,visited.has(place.id));
   }
+  for (const peer of peers.values()) {
+    const dx=(peer.x-x)*k,dy=(peer.z-z)*k;
+    if (Math.hypot(dx,dy)>r-6) continue;
+    disk(ctx,r+dx,r+dy,4.6*factor,'#fffcf3');
+    const tint=typeof peer.color==='string'&&/^#[0-9a-f]{6}$/i.test(peer.color)?peer.color:'#465c91';
+    disk(ctx,r+dx,r+dy,3.35*factor,tint);
+  }
   player(ctx,r,r,yaw,factor);
   disk(ctx,r,12*factor,9.85*factor,'#fffdf3ee');
   disk(ctx,r,12*factor,8.6*factor,'#2a3831');
@@ -519,13 +549,14 @@ function button(action,label,node,size=19) {
 }
 function layout() {
   return `
-    <aside class="atlas-side" aria-label="Campus landmarks">
+    <aside class="atlas-side" aria-label="Campus directory">
       <div class="atlas-heading">
         <div class="atlas-overline">${icon(MapIcon,16)} UW–Madison</div>
         <h2 id="atlas-title">Campus map</h2>
+        ${searchControls()}
         <div class="atlas-stat"><span>Landmarks</span><span data-key="visited"></span></div>
         <div class="atlas-track" aria-hidden="true">${PLACES.map(()=>'<i></i>').join('')}</div>
-        ${button('hide-list','Hide places',X)}
+        ${button('hide-list','Hide directory',X)}
       </div>
       <div class="atlas-list">
         ${PLACES.map(place=>`<button type="button" class="atlas-entry" data-place="${place.id}">
@@ -534,9 +565,10 @@ function layout() {
             <span class="atlas-check" title="Visited">${icon(Check,14)}</span>
           </button>`).join('')}
       </div>
+      ${directoryFooter()}
     </aside>
     <div class="atlas-stage">
-      <canvas class="atlas-map" tabindex="0" aria-label="Interactive campus map. Use the arrow keys to pan, plus and minus to zoom, and 0 to show all landmarks."></canvas>
+      <canvas class="atlas-map" tabindex="0" aria-label="Interactive campus map. Use the arrow keys to pan, plus and minus to zoom, and 0 to fit the current list."></canvas>
       <div class="atlas-pins">
         ${PLACES.map(place=>`<button type="button" class="atlas-pin" tabindex="-1" data-pin="${place.id}" aria-label="${place.name}">
           ${icon(icons[place.icon],18)}
@@ -544,7 +576,7 @@ function layout() {
           <span class="atlas-caption">${place.name}</span>
         </button>`).join('')}
       </div>
-      <button type="button" class="atlas-places" data-action="list" aria-expanded="false">${icon(List,18)} Places</button>
+      <button type="button" class="atlas-places" data-action="list" aria-expanded="false">${icon(Search,18)} Search</button>
       <button type="button" class="atlas-back" data-action="close" aria-label="Close map">${icon(X,19)} <span>Close map</span></button>
       <div class="atlas-tools">
         ${button('locate','Center on me',LocateFixed)}
@@ -565,6 +597,7 @@ function layout() {
         <input class="atlas-url" readonly aria-label="Starting location link" hidden>
         <h3 tabindex="-1"></h3>
         <p></p>
+        ${roomControls()}
         <div class="atlas-actions">
           <button type="button" data-action="route"></button>
           <button type="button" data-action="travel">Travel here ${icon(ArrowRight,17)}</button>
@@ -577,8 +610,8 @@ function layout() {
 
 
 export class Atlas {
-  constructor(world,{onTravel,onClose,onTarget}={}) {
-    Object.assign(this,{world,onTravel,onClose,onTarget});
+  constructor(world,{onTravel,onClose,onTarget,destinations=[],onPeer}={}) {
+    Object.assign(this,{world,onTravel,onClose,onTarget,onPeer});
     this.mini=document.createElement('canvas');
     this.mini.className='atlas-mini';
     this.mini.setAttribute('aria-hidden','true');
@@ -602,6 +635,9 @@ export class Atlas {
       const pin=find(`[data-pin="${place.id}"]`);
       return {place,pin,caption:pin.querySelector('.atlas-caption'),entry:find(`[data-place="${place.id}"]`)};
     });
+    this.directory=new AtlasDirectory(this,destinations,icons);
+    this.layer=new SiteLayer(this,icons);
+    this.layer.update();
     this.touch=new Map();
     this.events();
     this.observer=new ResizeObserver(()=>{
@@ -612,10 +648,33 @@ export class Atlas {
     this.observer.observe(this.mini);
     this.observer.observe(this.map);
     document.fonts?.ready.then(()=>{
+      this.layer.widths.clear();
       this.base.k=0;
       this.lastMini=null;
       this.request();
     });
+  }
+
+  setDestinations(items=[]) {
+    this.directory.setDestinations(items);
+    this.layer.update();
+    if (!this.el.hidden&&this.selected) this.choose(this.directory.resolve(this.selected.id));
+    this.request();
+  }
+
+  setPeers(items=[]) {
+    this.layer.setPeers(items);
+    this.lastMini=null;
+    this.request();
+  }
+
+  projectLabels(camera,state,enabled=true) {
+    if (!enabled||!this.directory.sceneLabels||!this.el.hidden) {
+      if (this.labels) this.labels.root.hidden=true;
+      return;
+    }
+    this.labels??=new SceneLabels(this.world);
+    this.labels.draw(camera,state,this.directory.sites);
   }
 
   open(state) {
@@ -625,6 +684,7 @@ export class Atlas {
     this.state=state;
     this.el.hidden=false;
     this.selected=state.target??null;
+    this.directory.open(this.selected);
     this.list(false);
     this.status();
     this.draw(state);
@@ -637,6 +697,7 @@ export class Atlas {
     if (this.el.hidden) return;
     this.el.hidden=true;
     this.preview=null;
+    this.layer.hoverOver(null);
     this.touch.clear();
     this.map.classList.remove('atlas-panning');
     // Free two large backing surfaces after a quick open/close sequence.
@@ -697,6 +758,9 @@ export class Atlas {
       route.water=nav.water;
       route.landfall=!!path.length&&total<.95;
       if(total<.02)route.bearing=nav.water.yaw
+    } else if (!PLACES.includes(goal)&&!nav.exit&&distance(state,goal)<=goal.radius) {
+      // Directory stops and shop pins never advance the 17-landmark tour.
+      route.arrived=true;
     }
     return route;
   }
@@ -780,7 +844,7 @@ export class Atlas {
     if (signature!==this.lastMini) {
       const s=this.miniSize||this.mini.clientWidth;
       if (s>0) {
-        miniMap(this.mini,this.miniBase,state,s,dpr,this.directions);
+        miniMap(this.mini,this.miniBase,state,s,dpr,this.directions,this.layer.peers);
         this.lastMini=signature;
       }
     }
@@ -791,6 +855,7 @@ export class Atlas {
     return this.directions;
   }
   status() {
+    this.directory.status();
     const visited=this.state.visited;
     this.el.querySelector('[data-key="visited"]').textContent=`${visited.size} of ${PLACES.length} visited`;
     this.el.querySelectorAll('.atlas-track i').forEach((bar,i)=>bar.classList.toggle('atlas-done',i<visited.size));
@@ -808,17 +873,22 @@ export class Atlas {
   }
   detail() {
     const place=this.selected;
+    const prior=this.preview;
     this.preview=null;
     this.previewRoute=null;
     this.card.hidden=!place;
     if (!place) return;
+    this.card.scrollTop=0;
     const state=this.state;
     this.clearLink();
-    const target=place.id===state.target?.id;
+    const target=routeStop(place).id===state.target?.id;
     const d=distance(place,state);
     const kayak=state.mode==='kayak';
     if ((kayak||d>=place.radius) && !target) {
-      this.preview=this.plan(place,state);
+      // Switching rooms in one building preserves the same outdoor path.
+      const same=prior&&prior.goal.mapId&&prior.goal.mapId===place.mapId&&
+        prior.mode===state.mode&&distance(prior.last,state)<.1;
+      this.preview=same?{...prior,goal:place}:this.plan(place,state);
       this.previewRoute=this.progress(state,this.preview);
     }
     const route=target ? this.directions : this.previewRoute;
@@ -828,10 +898,22 @@ export class Atlas {
     const status=here?(route?.landfall?'At the landing':'You’re here'):!route?.path.length ? meters(d)+' away' :
       kayak ? 'Kayak · '+meters(route.distance)+' to shore' :
       target ? 'On route · '+meters(route.distance)+' left' : mode+' · '+meters(route.distance);
-    this.card.querySelector('h3').textContent=place.name;
+    this.directory.detail(place);
+    this.card.classList.toggle('atlas-directory-card',!!place.category);
+    const title=this.card.querySelector('h3');
+    title.textContent=place.building?.name||place.name;
+    if (place.code) {
+      const code=document.createElement('small');
+      code.textContent=place.code;
+      code.title='Registrar building code';
+      title.append(' ',code);
+    }
     const inland=route?.water&&distance(route.water,place);
     const landing=inland>place.radius?' The marked landing is '+meters(inland)+' from this pin.':'';
-    this.card.querySelector('p').textContent=place.note+landing;
+    const note=place.category==='academic' ?
+      [place.address,place.approach,'Exterior stop'].join(' · ') :
+      [place.address,place.note].filter(Boolean).join(' · ');
+    this.card.querySelector('p').textContent=note+landing;
     this.card.querySelector('.atlas-distance').innerHTML=`${icon(modeIcon,15)} ${status}`;
     this.action('route').innerHTML=target ? `${icon(X,17)} End route` : `${icon(Route,17)} Set route`;
     if (!here && !target && !route?.path.length) {
@@ -839,6 +921,9 @@ export class Atlas {
     }
     this.action('route').disabled=!target && (here || !route?.path.length);
     const travel=kayak?'Launch here':'Travel here';
+    if (place.room?.offline&&!target&&!kayak&&route?.path.length) {
+      this.action('route').textContent='Route outside';
+    }
     this.action('travel').innerHTML=d<1||route?.landfall ?
       `${icon(Navigation,16)} Reset view` : `${travel} ${icon(ArrowRight,17)}`;
   }
@@ -847,18 +932,18 @@ export class Atlas {
     this.action('list').setAttribute('aria-expanded',String(show));
     this.map.parentElement.inert=show;
     if (show) {
-      this.el.querySelector('.atlas-entry.atlas-active')?.scrollIntoView({block:'nearest'});
+      this.el.querySelector('.atlas-list:not([hidden]) .atlas-entry.atlas-active')?.scrollIntoView({block:'nearest'});
       this.action('hide-list').focus();
     }
   }
   choose(place) {
+    this.layer.hoverOver(null);
     this.selected=place;
     this.list(false);
     this.status(); this.detail();
     if (place) {
-      this.frameRoute((this.previewRoute || (this.state.target===place && this.directions))?.path);
-      const entry=this.pins.find(p=>p.place===place).entry;
-      entry.scrollIntoView({block:'nearest'});
+      this.frameRoute((this.previewRoute || (this.state.target===routeStop(place) && this.directions))?.path);
+      this.el.querySelector('.atlas-list:not([hidden]) .atlas-entry.atlas-active')?.scrollIntoView({block:'nearest'});
       this.card.querySelector('h3').focus({preventScroll:true});
     } else {
       this.map.focus({preventScroll:true});
@@ -878,13 +963,23 @@ export class Atlas {
   }
   overview(all) {
     const {w,h,state}=this;
-    const goals=all?PLACES:PLACES.filter(p=>p.id!=='picnic');
-    const x=goals.map(p=>p.x).concat(state.x),z=goals.map(p=>p.z).concat(state.z);
+    const filtered=all&&this.directory.fitSites;
+    const goals=filtered||(all?PLACES:PLACES.filter(p=>p.id!=='picnic'));
+    const x=goals.map(p=>p.x),z=goals.map(p=>p.z);
+    if (filtered) {
+      for (const p of goals) {
+        x.push(p.labelX??p.x); z.push(p.labelZ??p.z);
+      }
+    } else {
+      x.push(state.x); z.push(state.z);
+    }
     const a=Math.min(...x), b=Math.min(...z), c=Math.max(...x), d=Math.max(...z);
     const padX=w<680?51:102;
     const top=all?82:Math.min(h*.28,214);
     const bottom=(this.selected?this.card.offsetHeight+44:68);
-    const k=Math.max(this.minimum,Math.min((w-2*padX)/(c-a), (h-top-bottom)/(d-b),1.24));
+    const fit=Math.min((w-2*padX)/(c-a),(h-top-bottom)/(d-b),1.24);
+    if (filtered&&fit>=.047) this.minimum=Math.min(this.minimum,fit);
+    const k=Math.max(this.minimum,fit);
     this.view={
       x:(a+c)/2, z:(b+d)/2+(bottom-top)/(2*k), k,
     };
@@ -899,19 +994,30 @@ export class Atlas {
     }
     this.request();
   }
+  // In landscape on a phone the details occupy the left side.
+  // Keep both ends of the route in the uncovered portion of the map.
+  sideCard() {
+    return this.selected?.category&&this.w>=512&&this.h<=455;
+  }
   frameRoute(path) {
     const {w,h}=this;
-    const top=75,bottom=this.card.offsetHeight+78;
-    const pad=w<620?55:96;
+    const side=this.sideCard();
+    const top=side?70:75,bottom=side?38:this.card.offsetHeight+78;
+    const left=side?this.card.offsetWidth+44:w<620?50:96;
+    const right=side?w<620?30:83:left;
     const max=clamp(Math.min(w,h)*.0026,.84,1.75);
     if (path?.length) {
       const x=path.map(p=>p[0]),z=path.map(p=>p[1]);
       if(this.state.mode==='kayak'&&this.selected){x.push(this.selected.x);z.push(this.selected.z)}
+      if(Number.isFinite(this.selected?.labelX)){
+        x.push(this.selected.labelX);z.push(this.selected.labelZ);
+      }
       const a=Math.min(...x),b=Math.min(...z),c=Math.max(...x),d=Math.max(...z);
-      const k=Math.min(max,(w-2*pad)/(c-a),(h-top-bottom)/(d-b));
-      if(this.state.mode==='kayak'&&k>=.072)this.minimum=Math.min(this.minimum,k);
+      const k=Math.min(max,(w-left-right)/(c-a),(h-top-bottom)/(d-b));
+      if((this.state.mode==='kayak'||this.selected?.category)&&k>=(this.selected?.category ? .047 : .065))this.minimum=Math.min(this.minimum,k);
       if (k>=this.minimum) {
-        this.view={x:(a+c)/2,z:(b+d)/2+(bottom-top)/(2*k),k};
+        const dx=(right-left)*.5;
+        this.view={x:(a+c)/2+dx/k,z:(b+d)/2+(bottom-top)/(2*k),k,dx};
         this.request();
         return;
       }
@@ -921,8 +1027,11 @@ export class Atlas {
     this.center(shore?{x:shore[0],z:shore[1]}:this.selected);
   }
   center(point) {
-    this.view.x=point.x;
-    this.view.z=point.z+(this.selected?this.card.offsetHeight*.48/this.view.k:0);
+    const side=this.sideCard();
+    const dx=side?((this.w<620?30:83)-this.card.offsetWidth-44)*.5:0;
+    this.view.dx=dx;
+    this.view.x=point.x+dx/this.view.k;
+    this.view.z=point.z+(!side&&this.selected?this.card.offsetHeight*.48/this.view.k:0);
     this.request();
   }
   zoom(factor,u=this.w/2,v=this.h/2) {
@@ -950,12 +1059,14 @@ export class Atlas {
     const dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2600000/(w*h)));
     const ctx=setup(this.map,w,h,dpr);
     const k=view.k=clamp(view.k,this.minimum,4.2);
-    view.x=clamp(view.x,world.minX,world.maxX);
+    const dx=this.sideCard()?view.dx||0:0;
+    view.x=clamp(view.x,world.minX+dx/k,world.maxX);
     view.z=clamp(view.z,world.minZ,world.maxZ);
     const pos={x:w/2-view.x*k,y:h/2-view.z*k};
     const sx=pos.x+state.x*k, sy=pos.y+state.z*k;
     this.base.paint(ctx,view.x,view.z,w,h,k,dpr,this.zooming);
     const route=this.previewRoute||this.directions;
+    this.layer.highlight(ctx,pos,k);
     routeLine(ctx,route?.path,pos,k,false);
     this.markers(ctx,pos,k,sx,sy,route?.path.length&&route.water);
     player(ctx,sx,sy,state.yaw,1.24);
@@ -991,11 +1102,14 @@ export class Atlas {
     }
     const available=(a,b,c,d)=>a>4&&b>4&&c<w-4&&d<h-4 &&
       !occupied.some(([x,y,X,Y])=>a<X && c>x && b<Y && d>y);
+    this.layer.begin(ctx,pos,k,points,available,occupied,mobile);
     const visible=[];
     for (const item of this.pins) {
       const {place,pin}=item;
       const px=pos.x+place.x*k, py=pos.y+place.z*k;
+      const filter=this.directory.matches;
       pin.hidden=px<0 || py<0 || px>w || py>h ||
+        (filter?.size&&!filter.has(place.id)&&this.selected!==place&&this.state.target!==place) ||
         (place!==this.selected && widgets.some(([a,b,c,d])=>px>a && px<c && py>b && py<d));
       if (pin.hidden) continue;
       const inset=pinR+5;
@@ -1051,6 +1165,7 @@ export class Atlas {
       caption.style.transform=`translate(${Math.round(u+width/2)}px,${Math.round(v+h/2)}px) translate(-50%,-50%)`;
       if (loc) occupied.push([x+u-3,y+v-2,x+u+width+3,y+v+h+2]);
     }
+    this.layer.render(ctx,pos,k,available,occupied,mobile);
     // At street scale, identify academic buildings and residence halls
     // beyond the selectable landmarks. Suppress repeated names and overlaps.
     if (k<1.8) return;
@@ -1063,7 +1178,7 @@ export class Atlas {
     ctx.strokeStyle='#fff7e4dc'; ctx.fillStyle='#704d37';
     for (const b of grid.near(this.view.x,this.view.z,Math.max(w,h)/(2*k))) {
       const name=b[1];
-      if (!name || names.has(name) || !/^(university|dormitory|boathouse|hospital|gymnasium)/.test(b[2])) continue;
+      if (!name || footprints.has(b[0]) || names.has(name) || !/^(university|dormitory|boathouse|hospital|gymnasium)/.test(b[2])) continue;
       const x=pos.x+b.x*k,y=pos.y+b.z*k;
       const width=ctx.measureText(name).width;
       if (width>b.r*k*1.83 || width>192 || !available(x-width/2-4,y-8,x+width/2+4,y+8)) continue;
@@ -1107,6 +1222,7 @@ export class Atlas {
       if(place!==this.selected||this.el.hidden)return;
       const box=this.card.querySelector('.atlas-url');
       box.hidden=false;box.value=dest.href;
+      this.frameRoute((this.previewRoute||this.directions)?.path);
       box.focus();box.select()
     }
   }
@@ -1117,13 +1233,15 @@ export class Atlas {
       case 'close': this.close(); break;
       case 'link': this.copyLink(); break;
       case 'travel':
-        this.onTravel?.(this.selected);
+        this.onTravel?.(routeStop(this.selected));
         this.close();
         break;
-      case 'route':
-        this.onTarget?.(this.state.target?.id===this.selected.id?null:this.selected);
+      case 'route': {
+        const destination=routeStop(this.selected);
+        this.onTarget?.(this.state.target?.id===destination.id?null:destination);
         this.close();
         break;
+      }
       case 'dismiss': this.choose(null); break;
       case 'in': this.zoom(1.52); break;
       case 'out': this.zoom(1/1.52); break;
@@ -1132,21 +1250,29 @@ export class Atlas {
         this.center(this.state);
         break;
       case 'fit': this.choose(null); this.overview(true); break;
+      default: this.directory.act(key);
     }
   }
   events() {
     this.el.addEventListener('click',event=>{
       const b=event.target.closest('button');
       if (b) {
-        const {action,place,pin}=b.dataset;
+        const {action,place,pin,destination,peer}=b.dataset;
         if (action) this.act(action);
-        else this.choose(PLACES.find(p=>p.id===(place||pin)));
+        else if (peer!==undefined) {
+          const player=this.layer.peers.get(peer);
+          if (player) this.onPeer?.(player);
+        } else {
+          const item=this.directory.resolve(destination||place||pin);
+          if (item) this.choose(item);
+        }
       } else if (this.el.classList.contains('atlas-list-open') &&
-        !event.target.closest('.atlas-side')) this.list(false);
+        !event.target.closest('.atlas-side')) this.act('hide-list');
     });
     this.el.addEventListener('keydown',event=>{
+      if (this.directory.keyboard(event)) return;
       if (event.key==='Tab') {
-        const els=[...this.el.querySelectorAll('button:not([disabled]),a,[tabindex="0"]')]
+        const els=[...this.el.querySelectorAll('button:not([disabled]),a,input,select,[tabindex="0"]')]
           .filter(b=>b.tabIndex!==-1 && b.getClientRects().length && !b.closest('[inert]'));
         if (event.shiftKey && event.target===els[0]) {
           event.preventDefault();els.at(-1).focus();
@@ -1169,7 +1295,7 @@ export class Atlas {
       event.preventDefault(); event.stopPropagation(); this.request();
     });
     const stage=this.map.parentElement;
-    const tool=e=>e.target.closest('button:not(.atlas-pin),a,.atlas-card');
+    const tool=e=>e.target.closest('button:not(.atlas-pin,.atlas-site),a,.atlas-card');
     const local=e=>{
       const rect=this.map.getBoundingClientRect();
       return {x:e.clientX-rect.left,z:e.clientY-rect.top};
@@ -1190,28 +1316,51 @@ export class Atlas {
       const [a,b]=pointers.values();
       return b?{x:(a.x+b.x)/2,z:(a.z+b.z)/2,d:distance(a,b)}:a;
     };
-    this.map.addEventListener('pointerdown',e=>{
-      if (e.button!==0) return;
-      this.map.setPointerCapture(e.pointerId);
+    let tap;
+    stage.addEventListener('pointerdown',e=>{
+      if (e.button!==0||tool(e)) return;
+      const button=e.target.closest('.atlas-pin,.atlas-site');
+      const point=local(e);
+      tap=pointers.size?null:{point,button};
+      (button||this.map).setPointerCapture(e.pointerId);
       this.map.classList.add('atlas-panning');
-      pointers.set(e.pointerId,local(e));
+      pointers.set(e.pointerId,point);
     });
-    this.map.addEventListener('pointermove',e=>{
-      if (!pointers.has(e.pointerId)) return;
+    stage.addEventListener('pointermove',e=>{
+      const p=local(e);
+      if (!pointers.has(e.pointerId)) {
+        if (e.pointerType!=='mouse'||pointers.size) return;
+        const hover=e.target===this.map?this.layer.hit(p.x,p.z):null;
+        if (hover!==this.layer.hover&&!e.target.closest('.atlas-site')) {
+          this.layer.hoverOver(hover);
+          this.request();
+        }
+        return;
+      }
+      if (tap&&distance(p,tap.point)<5) return;
+      if (!this.map.hasPointerCapture(e.pointerId)) this.map.setPointerCapture(e.pointerId);
+      tap=null;
+      this.layer.hoverOver(null);
       const a=gesture();
-      pointers.set(e.pointerId,local(e));
+      pointers.set(e.pointerId,p);
       const b=gesture();
       this.view.x-=(b.x-a.x)/this.view.k;
       this.view.z-=(b.z-a.z)/this.view.k;
-      if (b.d && a.d) this.zoom(b.d/a.d,b.x,b.z);
+      if (b.d&&a.d) this.zoom(b.d/a.d,b.x,b.z);
       this.request();
     });
     const release=e=>{
-      pointers.delete(e.pointerId);
+      if (e.type==='lostpointercapture'&&e.target!==this.map) return;
+      if (!pointers.delete(e.pointerId)) return;
       if (!pointers.size) this.map.classList.remove('atlas-panning');
+      if (e.type==='pointerup'&&tap&&!tap.button) {
+        const p=this.layer.hit(tap.point.x,tap.point.z);
+        if (p) this.choose(p);
+      }
+      tap=null;
     };
-    this.map.addEventListener('pointerup',release);
-    this.map.addEventListener('pointercancel',release);
+    stage.addEventListener('pointerup',release);
+    stage.addEventListener('pointercancel',release);
     this.map.addEventListener('lostpointercapture',release);
   }
 }

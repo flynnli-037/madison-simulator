@@ -1,7 +1,8 @@
 // Local datums shared by campus landmarks and their approach stairs.
 // Keep movement smooth across treads, especially in bicycle mode.
+import {unionBase,unionAxis,frontFloor,frontWall,pyleFloor,pyleWall} from './portico-floor.js';
+export {unionBase};
 import {libraryFloor,libraryWall} from './library-steps.js';
-export const unionBase={x:12.58,y:5.5,z:99.72,a:.016};
 const bc=Math.cos(-1.423),bs=Math.sin(-1.423);
 // Survey cells are larger than the curved retaining wall and average
 // the upper lawn into the brick forecourt. Recover the lower terrace
@@ -71,32 +72,23 @@ export function unionFloor(x,z,ground){
   if(x> -320&&x< -292&&z>171&&z<203)return summitFloor(x,z,ground);
   if(x>99&&x<106&&z>66&&z<76)return westStair(x,z,ground);
   if(z>141&&z<214&&x>26&&x<44)return societyFloor(x,z,ground);
+  if(x>146&&x<170&&z>108&&z<122)return pyleFloor(x,z,ground);
   if(x< -3||x>57||z<94||z>114)return ground;
   const X=(x-unionBase.x)*C+(z-unionBase.z)*S;
   const Z=(z-unionBase.z)*C-(x-unionBase.x)*S;
   const top=unionBase.y;
   if(Math.abs(X-36.85)<5.78&&Z> -4.65&&Z<1.89)
     return Math.max(ground,top-.302-Math.max(0,Z+1.897)*.389);
-  const u=Math.abs(X+.24);
-  if(u>14.94||Z< -1.37||Z>12.16)return ground;
-  if(u<8.11&&Z<4.83)
-    return Math.max(ground,top+3.17-Math.max(0,Z-.38)*.384);
-  if(Z>=4.75&&Z<=7.87)return Math.max(ground,top+1.477);
-  if(Z>=7.87&&u>9.46)return Math.max(ground,top+1.477-(Z-7.87)*.491);
-  return ground
+  return frontFloor(X,Z,ground)
 }
 
 export function unionWall(x,z,r=.26){
   if(x>110&&x<125&&z>169&&z<192)return libraryWall(x,z,r);
   if(x> -320&&x< -292&&z>171&&z<203)return summitWall(x,z,r);
   if(z>141&&z<214&&x>26&&x<44)return societyWall(x,z,r);
-  if(x< -3||x>29||z<98||z>113)return false;
-  const u=Math.abs((x-unionBase.x)*C+(z-unionBase.z)*S+.24);
+  if(x>146&&x<170&&z>108&&z<122)return pyleWall(x,z,r);
+  if(x< -6||x>31||z<94||z>114)return false;
+  const u=(x-unionBase.x)*C+(z-unionBase.z)*S-unionAxis;
   const v=(z-unionBase.z)*C-(x-unionBase.x)*S;
-  // Central dedication wall, stair cheeks and the ends of the crosswalk.
-  if(v>7.53-r&&v<8.287+r&&u<9.487+r)return true;
-  if(v> -1.14&&v<4.879&&Math.abs(u-8.051)<.171+r)return true;
-  if(Math.abs(u-14.72)<.189+r&&v>4.72&&v<12.06)return true;
-  return v>4.588-r&&v<4.935+r&&u>8.06-r&&u<14.796+r
+  return frontWall(u,v,r)
 }
-

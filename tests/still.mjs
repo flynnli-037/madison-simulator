@@ -7,13 +7,14 @@ const {browser,page,errors}=await launch(+process.env.WIDTH||1024,+process.env.H
 try{
   await page.waitForFunction(()=>window.tour,null,{timeout:80000});
   for(const raw of process.argv.length>2?process.argv.slice(2):['terrace']){
-    const shot=await page.evaluate(({raw,quality})=>{
+    const shot=await page.evaluate(async ({raw,quality})=>{
       const {game:g,settings,atlas}=tour;
       const [id,...args]=raw.split(','),[x,z,yaw,pitch,zoom=1]=args.map(Number);
       const place=args.length?{x,z,yaw,pitch}:atlas.pins.find(p=>p.place.id===id)?.place;
       if(!place)throw new Error(id);
       settings.quality=quality;g.apply();g.player.relocate(place);
       g.render(0,{force:true,photo:true,zoom});
+      if(g.rays.enabled&&!await g.rays.ready())throw new Error('No acceleration structure');
       const {renderer:r,camera:cam,scene:world,optics}=g;
       const initial=cam.projectionMatrix.clone();
       optics.photograph(world,cam,g.time);

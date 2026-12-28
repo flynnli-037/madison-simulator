@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {Batch,shade} from './mesh.js';
 import {PI, TAU, RAD, bbox, clamp, closest, dist, Grid, inPolygon, random} from './geo.js';
+import {lamp as mallLamp,planter as mallPlanter,furnishMall} from './mall-furniture.js';
 import {car} from './life-motor.js';
 import {finish} from './life-enamel.js';
 import {StreetShadows} from './life-shadows.js';
@@ -310,6 +311,8 @@ function renderProps(group,surface,lod,world){
   for(const o of group){
     m.at(o.x,o.y,o.z,o.a);
     switch(o.kind){
+      case 'mall-pot': mallPlanter(m,o,lod); break;
+      case 'mall-light': mallLamp(m,lod); break;
       case 'touring': tourer(m,lod); break;
       case 'street_lamp': lantern(m,lod,o.side); break;
       case 'traffic_signals': crossing(m,o,lod); break;
@@ -373,7 +376,7 @@ function gather(w){
   const add=(kind,x,z,a,side=0)=>{
     const y=w.altitude(x,z),wide=kind==='bench'||kind==='picnic_table',
       rack=kind==='bicycle_parking'||kind==='bicycle_rental';
-    const r=rack?.436:kind==='picnic_table'?.64:wide?.277:kind==='waste_basket'?.287:.099;
+    const r=kind==='mall-pot'?.555:kind==='mall-light'?.167:rack?.436:kind==='picnic_table'?.64:wide?.277:kind==='waste_basket'?.287:.099;
     if(y<.35||w.collide(x,z,r+.05)||!clearOfTraffic(w,x,z,r))return;
     const extent=wide?.695:rack?.86:0;
     const c=Math.cos(a)*extent,s=Math.sin(a)*extent;
@@ -433,6 +436,7 @@ function gather(w){
   lots(w,tiles);
   completeSignals(tiles,add);
   parkBicycle(tiles,w);
+  furnishMall(w,tiles,add);
   return tiles
 }
 

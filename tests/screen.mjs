@@ -6,7 +6,7 @@ export async function launch(width=1280,height=760,mobile=false){
   const browser=await chromium.launch({executablePath:bin,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--ignore-gpu-blocklist']});
   const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1});
   // Keep screenshots stable if the Vite source files change mid-test.
-  await page.routeWebSocket(u=>u.protocol==='ws:'&&u.hostname==='127.0.0.1',()=>{});
+  await page.routeWebSocket(u=>u.protocol==='ws:'&&(u.hostname==='127.0.0.1'||u.hostname==='localhost'),()=>{});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e);console.error('PAGE ERROR',e)});
   page.on('console',m=>{

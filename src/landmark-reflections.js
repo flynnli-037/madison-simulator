@@ -86,42 +86,75 @@ vec3 facingWall(vec3 outdoor,vec3 ray,vec2 horizontal,float detail){
 
 // Project the room behind a sheet of glass in real-world meters. Lighting,
 // ledges and sill shadows move with the eye across door jambs and mullions.
-vec3 behindGlass(vec3 n,vec3 V,vec3 base,float seed){
+vec3 behindGlass(vec3 n,vec3 V,vec3 base,float seed,vec2 aperture,float openingHeight){
+  // The Red Gym fanlight looks into the semicircular entrance vestibule
+  // with its warm globe lamps and plaster soffit.
+  if(vP.x>118.61&&vP.x<123.72&&vP.z>103.235&&vP.z<104.246&&vP.y>4.977&&vP.y<7.37){
+    vec2 at=(vP-V*(1.228/max(.217,V.z))).xy;
+    float globe=1.-smoothstep(.133,.183,length(vec2(abs(at.x-121.24)-2.079,at.y-6.492)));
+    float trim=smoothstep(.419,.474,abs(fract(at.y*2.07)-.5));
+    return vec3(.213,.192,.109)*(1.-.167*trim)+globe*vec3(.857,.759,.513);
+  }
   vec2 right=vec2(n.z,-n.x);
-  float u=dot(vP.xz,right);
-  float floorY=floor((vP.y-.131)/3.93)*3.93;
+  float u=dot(vP.xz,right),h=openingHeight;
+  bool whole=h>.046;
+  float sill=whole?vP.y-(1.-aperture.y)*h:floor(vP.y/3.966)*3.966+.778;
+  float floorY=sill-(h>2.773?.221:.772);
+  float rise=whole?h+1.334:3.443;
+  // Honor the stepped Terrace, lake gallery and recessed Langdon entrance.
   bool unionArea=vP.x> -46.&&vP.x<69.&&vP.z>6.&&vP.z<100.;
   if(unionArea&&vP.y<9.54){
     floorY=vP.x< -5.?5.47:4.256;
     if(vP.z>93.&&vP.x>4.&&vP.x<22.)floorY=8.588;
     else if(vP.z>92.)floorY=5.211;
+    rise=max(3.544,sill+h+.49-floorY);
   }
   vec2 slopes=-vec2(dot(V.xz,right),V.y)/max(.138,abs(dot(V,n)));
   float y=vP.y-floorY;
-  float ceilY=3.434;
-  float t=clamp((slopes.y>0.?ceilY-y:-y)/(slopes.y+.000007),.089,8.423);
+  float wallDepth=5.86+1.81*seed;
+  float reach=slopes.y>.0002?(rise-y)/slopes.y:slopes.y<-.0002?-y/slopes.y:wallDepth;
+  float t=clamp(reach,.117,wallDepth);
   vec2 p=vec2(u,y)+slopes*t;
-  if(t<8.412&&slopes.y>.003){
-    vec2 ceiling=vec2(p.x*.341,t*.427);
-    vec2 d=abs(fract(ceiling)-.5);
-    vec2 aa=clamp(fwidth(ceiling),.003,.07);
-    vec2 light=1.-smoothstep(vec2(.167,.067)-aa,vec2(.211,.093)+aa,d);
-    float strip=light.x*light.y;
-    vec3 soffit=vec3(.217,.195,.155)*(.94+.032*sin(p.x*8.));
-    return soffit+strip*vec3(.794,.635,.363)*(.58+.39*seed);
+  if(t<wallDepth&&slopes.y>.003){
+    // Recessed linear fixtures in rows set back from the exterior glazing.
+    // The same world u on adjacent lights gives one continuous ceiling.
+    vec2 soffit=vec2(p.x*.856,t*1.612);
+    vec2 gap=abs(fract(soffit+.5)-.5);
+    float shadow=1.-smoothstep(.0,.026+.4*fwidth(soffit.y),min(gap.x,gap.y));
+    vec2 fixture=vec2(p.x*.283,t*.441);
+    vec2 d=abs(fract(fixture)-.5),aa=clamp(fwidth(fixture),.002,.115);
+    vec2 light=1.-smoothstep(vec2(.139,.041)-aa,vec2(.174,.067)+aa,d);
+    float on=step(.262,hash12(floor(fixture)));
+    float lit=light.x*light.y*mix(.142,1.,on)*smoothstep(.38,1.01,t);
+    vec3 ceiling=mix(vec3(.124,.127,.118),vec3(.225,.211,.186),seed);
+    ceiling*=.91+.079*smoothstep(.29,2.21,t)-.11*shadow;
+    return ceiling+lit*vec3(.614,.533,.392)*(.68+.288*seed);
   }
-  if(t<8.412&&slopes.y<-.003){
-    float plank=.865+.146*hash12(vec2(floor(p.x*5.05),floor(t*.39)));
-    return vec3(.166,.114,.071)*plank;
+  if(t<wallDepth&&slopes.y<-.003){
+    float plank=.811+.164*hash12(vec2(floor(p.x*5.05),floor(t*.39)));
+    return vec3(.154,.112,.074)*plank;
   }
-  float counter=1.-smoothstep(.98,1.02,y+slopes.y*3.38);
-  float grain=hash12(floor(vec2(p.x*.725,p.y*3.138)));
-  float gap=1.-smoothstep(.9,.951,fract(p.x*.266));
-  vec3 panel=vec3(.194,.139,.084)*gap*(.782+.227*grain);
-  vec3 wood=vec3(.219,.144,.091)*(.829+.177*cos(p.x*4.823));
-  vec3 room=mix(mix(base,panel,.548),wood,counter*.791);
-  if(abs(y+slopes.y*3.38-.982)<.054)room*=1.344;
-  return room;
+  // A service counter or low desk in front of the rear wall. Corners and
+  // shelves recede together and are attenuated by the exterior reflection.
+  float front=2.424+seed*.937;
+  vec2 work=vec2(u,y)+slopes*front;
+  float edge=1.-smoothstep(.393,.438,abs(fract(work.x*.334)-.5));
+  float cabinet=(1.-smoothstep(.826,.861,work.y))*edge;
+  float shelf=1.-smoothstep(.022,.055,abs(work.y-.831));
+  float grain=hash12(floor(vec2(p.x*.724,p.y*3.138)));
+  vec2 panel=abs(fract(vec2(p.x*.378,p.y*.269))-.5);
+  float post=smoothstep(.446,.467,panel.x);
+  vec3 wall=mix(base,vec3(.221,.188,.129),.204+.161*grain);
+  wall*=1.-.371*post;
+  if(seed<.376){
+    // A shallow shelf bay on part of the back wall.
+    float books=hash12(floor(vec2(p.x*13.,p.y*3.131)));
+    float rail=1.-smoothstep(.021,.087,fract(p.y*3.131));
+    float bay=1.-smoothstep(.293,.334,panel.x);
+    vec3 spines=mix(vec3(.094,.073,.061),vec3(.156,.164,.163),books);
+    wall=mix(wall,spines*(1.-.293*rail),bay);
+  }
+  vec3 wood=vec3(.176,.123,.081)*(.849+.139*sin(work.x*9.3));
+  return mix(wall,wood,cabinet)+vec3(.089,.071,.056)*shelf*edge;
 }
 `;
-

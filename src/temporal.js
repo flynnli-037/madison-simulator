@@ -1,9 +1,9 @@
 import * as T from 'three';
 
-// Eight subpixel locations in bases two and three. Keep the horizon
-// stationary over the sequence for a stable line across Lake Mendota.
-const offsets=[[0,0],[-.25,.167],[.25,-.389],[-.375,-.056],[.125,.278],
-  [-.125,-.278],[.375,.055],[-.4375,.389],[.0625,-.463]];
+// Each axis visits eight distinct subpixel positions with zero mean.
+// Pair opposite offsets early to keep narrow foreground details stable.
+const offsets=[[0,0],[1,-3],[-1,3],[5,1],[-7,-1],[3,7],[-3,-5],[-5,5],[7,-7]]
+  .map(([x,y])=>[x/16,y/16]);
 // A four-sample rotated grid for a still, with zero mean displacement.
 const photoOffsets=[[-.375,-.125],[.125,-.375],[.375,.125],[-.125,.375]];
 export const frameHistory=`
@@ -56,8 +56,11 @@ vec3 resolve(vec3 current,float d){
   vec3 maximum=max(current,min(hi+.014,average+envelope)+bias*.59);
   vec3 valid=clamp(last.rgb,minimum,maximum);
   float confidence=1.-smoothstep(.0035,.014,drift);
-  float amount=historyMix*mix(mix(.688,.112,moving),1.,confidence);
-  return mix(current,valid,amount*(1.-.173*moving));
+  float amount=historyMix*mix(mix(.862,.122,moving),1.,confidence);
+  // Thin spokes and branches mix transmitted light with the sky behind
+  // them. Resolve energy, matching the half-pixel still-photo samples.
+  vec3 positive=max(valid,vec3(0.));
+  return sqrt(mix(current*current,positive*positive,amount*(1.-.287*moving)));
 }
 `;
 export const present=`
@@ -106,14 +109,18 @@ export class Temporal{
       Math.abs(camera.quaternion.dot(this.look))<.985||Math.abs(camera.fov-this.fov)>5||Math.abs(camera.near-this.near)>.0001)this.reset();
     const seq=this.frames===0?0:1+(this.frames-1)%8;
     const p=camera.projectionMatrix;
+    // History represents the image at pixel centres. Transport those
+    // centres between the two real camera positions before moving the
+    // ray for this exposure. Using the jittered matrices here moves the
+    // entire image, even when only the subpixel ray was meant to move.
+    u.reprojection.value.copy(this.lastVP).multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
+    this.lastVP.multiplyMatrices(p,camera.matrixWorldInverse);
     const sample=still>=0?photoOffsets[still]:offsets[seq];
     p.elements[8]+=sample[0]*2/w;p.elements[9]+=sample[1]*2/h;
     camera.projectionMatrixInverse.copy(p).invert();
-    u.reprojection.value.copy(this.lastVP).multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
-    u.historyMix.value=still>=0?-still/(1.+still):Math.min(.704,this.frames/(1.+this.frames));
+    u.historyMix.value=still>=0?-still/(1.+still):Math.min(.844,this.frames/(1.+this.frames));
     u.previous.value=this.buffers[1].texture;
     u.result.value=this.buffers[0].texture;
-    this.lastVP.multiplyMatrices(p,camera.matrixWorldInverse);
     this.pos.copy(camera.position);this.look.copy(camera.quaternion);
     this.fov=camera.fov;this.near=camera.near;
     this.frames++

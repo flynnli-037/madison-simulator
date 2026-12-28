@@ -4,8 +4,11 @@
 import * as T from 'three';
 import {material} from './light.js';
 import {reliefMasks} from './landmark-relief.js';
+import {specular,raySurface} from './ray-shader.js';
 import {facadeGrid,reflectedFacadeShader} from './landmark-reflections.js';
 import {distantFacade} from './landmark-distance.js';
+import {bondedSurface} from './building-masonry.js';
+import {apertureVertex,registerGlazing,glazingShader} from './building-glazing.js';
 import {picketShader} from './landmark-pickets.js';
 
 export const GLASS=-1,ENAMEL=-2,CUT_STONE=-3,OAK=-4,BRONZE=-5,
@@ -156,157 +159,57 @@ vec3 reflection(vec3 n,vec3 V,float detail){
   surface*=.86+.27*tex(31.,ray.xz*vec2(1.3,1.6)/(.148+abs(h))).g;
   vec3 outdoor=mix(surface,sky,smoothstep(.006,lake?.043:.172,h));
   if(detail>.21&&h<.867&&h>-.412)outdoor=facingWall(outdoor,ray,horizontal,detail);
+  float trace=rayInfluence(vP,detail);
+  vec3 distanceView=outdoor;
   if(detail>.08&&h<.9&&h>-.53){
     if(detail>.55)outdoor=reflectedTree(outdoor,ray,horizontal,26.);
+    distanceView=mix(distanceView,outdoor,.542);
     outdoor=reflectedTree(outdoor,ray,horizontal,14.);
     outdoor=reflectedTree(outdoor,ray,horizontal,7.);
     if(detail>.55)outdoor=reflectedTree(outdoor,ray,horizontal,2.6);
   }
-  return outdoor;
+  // Rays pass through the actual leaf cutouts. Do not fill the spaces
+  // between them with the older projection of the same nearby tree.
+  outdoor=mix(outdoor,distanceView,trace*.976);
+  return traceReflection(outdoor,vP,n*sign(dot(n,V)),ray,trace,.064,44.);
 }
-vec3 glassColor(vec3 n,vec3 V,vec2 uv,float seed,float detail){
-  vec2 m=facadePoint(vP,n);
-  vec3 speckle=tex(31.,m*vec2(.21,.104)).rgb;
-  // A slight bow in each pane breaks up the specular reflection. Keep it
-  // in the glazing plane so west and south windows catch the same light.
-  vec3 warp=vec3((uv.x-.5)*.006,(uv.y-.5)*.012,0.);
-  if(lowSun()>.01)warp.xz=warp.x*vec2(n.z,-n.x);
-  vec3 normal=normalize(n+(speckle-.5)*.013+warp);
-  vec3 outside=reflection(normal,V,detail);
-  float facing=abs(dot(n,V));
-  vec2 slope=vec2(dot(V.xz,vec2(n.z,-n.x)),V.y)/max(.109,facing);
-  // Recess and repeated panes sit at distinct depths behind the front glass.
-  vec2 rear=uv-slope*vec2(.737,.63);
-  float s=seed;
-  vec3 wall=mix(vec3(.111,.137,.138),vec3(.204,.191,.161),s);
-  float light=step(.831,hash12(floor(rear*vec2(2.,1.))+s*31.));
-  vec2 grid=fract(rear*vec2(2.,1.));
-  float lamps=smoothstep(.073,.08,grid.x)*smoothstep(.07,.078,1.-grid.x)*
-    smoothstep(.022,.041,grid.y)*smoothstep(.868,.907,1.-grid.y);
-  wall+=lamps*light*vec3(.31,.259,.175);
-  wall*=.81+.24*smoothstep(.02,.21,grid.y);
-  float mullion=1.-smoothstep(.012,.043,abs(fract(rear.x+.31)-.5));
-  wall*=1.-mullion*.53;
-  float blind=step(.65,s)*(1.-smoothstep(.029+.56*fract(s*6.),.05+.56*fract(s*6.),uv.y+slope.y*.081));
-  float band=(m.y-.086*slope.y)*84.;
-  float louver=sin(band)*(1.-smoothstep(.7,3.,fwidth(band)));
-  wall=mix(wall,vec3(.34,.31,.264)+louver*.044,blind*.671);
-  if(detail>.47&&abs(n.y)<.267){
-    vec3 room=behindGlass(n,V,wall,s);
-    wall=mix(wall,room,.743*smoothstep(.47,.882,detail));
-  }
-  float fresnel=.377+.493*pow(1.-min(1.,facing),3.1);
-  vec3 tint=mix(vec3(.766,.861,.906),vec3(.843,.873,.904),lowSun());
-  vec3 col=mix(wall,outside*tint,fresnel);
-  float distanceToFrame=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
-  col*=.804+.196*smoothstep(0.,.062,distanceToFrame);
-  col*=.965+.083*speckle.g;
-  return col;
-}
-// UV dimensions of the four sash styles in objects.webp. The unlit
-// reflections inside the frames remain visible on the shaded lake side.
-bool windowSurface(float style,vec3 n,vec3 V,float detail,out vec3 color){
-  vec4 rect=style<.5?vec4(127.,90.,258.,312.):style<1.5?vec4(95.,72.,322.,337.):
-    style<2.5?vec4(17.,54.,478.,360.):vec4(110.,48.,292.,381.);
-  vec2 local=fract(vUv);
-  vec2 q=(vec2(local.x,1.-local.y)*512.-rect.xy)/rect.zw;
-  vec2 delta=min(q,1.-q)*rect.zw;
-  float rim=min(delta.x,delta.y);
-  if(style>2.5&&q.y*rect.w<rect.z*.5){
-    rim=rect.z*.5-length(vec2((q.x-.5)*rect.z,q.y*rect.w-rect.z*.5));
-  }
-  if(rim<10.)return false;
-  float seed=hash12(floor(vUv)+floor(n.xz*6.)+floor(dot(vP,n)*.6));
-  color=glassColor(n,V,q,seed,detail);
-  // Narrow glints and iron glazing bars, filtered by projected pixel size.
-  float divisions=style<.5?2.:style<1.5?3.:style<2.5?4.:3.;
-  float x=abs(fract(q.x*divisions+.5)-.5)/divisions;
-  float y;
-  if(style<.5)y=min(min(abs(q.y-.26),abs(q.y-.73)),abs(q.y-.5)*.64);
-  else if(style<1.5)y=min(abs(q.y-.33),abs(q.y-.64));
-  else if(style<2.5)y=abs(q.y-.66);
-  else y=min(min(abs(q.y-.4),abs(q.y-.62)),abs(q.y-.8));
-  float d=min(x*rect.z,y*rect.w);
-  float aa=clamp(length(fwidth(q)*rect.zw)*.41,.58,4.);
-  float width=style<1.5?2.64:3.102;
-  float bar=1.-smoothstep(max(0.,width-aa),width+aa,d);
-  vec3 trim=style<1.5?vec3(.766,.725,.615):vec3(.164,.166,.151);
-  color=mix(color,litAt(trim,n,frameExposure(vP,n,bar,.74),vP)*(.853+.21*smoothstep(0.,width+.61,d)),bar);
-  color*=.722+.278*smoothstep(10.,21.,rim);
-  return true;
-}
-
+${glazingShader}
+${bondedSurface}
 void main(){
   float id=floor(vTile+.5);
   vec3 d=cameraPosition-vP;
   float dist=length(d);
   vec3 V=d/max(.001,dist),n=normalize(vN);
   float detail=highQuality<.5?.52*(1.-smoothstep(12.,36.,dist)):1.-smoothstep(42.,91.,dist);
+  bool glass=id==-1.||(id<=-13.&&id>=-15.)||id==-26.;
+  if(glass||id>=100.||(id>=16.&&id<=19.&&dist<103.)){
+    vec3 pane;
+    if(windowSurface(id,n,V,detail,pane)){
+      gl_FragColor=vec4(fogged(pane,vP),1.);
+      return;
+    }
+  }
+  float wall=id>=100.?floor((id-100.)*.25):id;
+  if(isMasonry(wall,n)){
+    vec2 p=wall==-34.||wall==-41.?vUv:wallPlane(vP,n);
+    vec3 tint=vColor;
+    if(id>=100.)tint*=.913+.087*smoothstep(.02,.314,vUv.y);
+    vec3 finished=masonryLight(wall,p,n,tint);
+    gl_FragColor=vec4(fogged(finished,vP),1.);
+    return;
+  }
+  if(isRoof(id,n)){
+    gl_FragColor=vec4(fogged(roofLight(id,n,vColor),vP),1.);
+    return;
+  }
   if(id>=0.){
-    if((id>=100.||(id>=16.&&id<=19.))&&dist<103.){
-      vec3 pane;
-      float style=id>=100.?mod(id-100.,4.):id-16.;
-      if(windowSurface(style,n,V,detail,pane)){
-        gl_FragColor=vec4(fogged(pane,vP),1.);
-        return;
-      }
-    }
     campusSurface();
-    if(detail>.03&&(id==0.||(id>=7.&&id<=10.)||id>=100.)){
+    if(detail>.03&&id==0.){
       vec2 point=facadePoint(vP,n);
-      vec3 noise=tex(31.,point*.323).rgb;
-      float stain=tex(31.,point*vec2(.83,.043)+noise.r*.045).g;
-      float weathering=.892+.14*noise.b+.057*noise.g+.041*(stain-.39);
-      if(id!=0.&&dist<19.&&abs(n.y)<.4){
-        // Fine aggregate continues across each masonry joint. Sample
-        // opposite the light to suggest shallow relief in raking sunlight.
-        vec2 grid=point*1.636;
-        vec2 sunDir=vec2(abs(n.x)>abs(n.z)?sun.z:sun.x,sun.y);
-        float grain=tex(37.,grid).g;
-        float groove=tex(37.,grid-sunDir*.0047).g;
-        weathering+=(1.-smoothstep(7.,19.,dist))*(.172*(grain-.535)+.284*(grain-groove));
-      }
-      if(id>=100.)weathering*=.852+.148*smoothstep(.02,.29,vUv.y);
-      gl_FragColor.rgb*=mix(1.,weathering,detail);
+      vec3 noise=tex(31.,point*.323).rgb-.5;
+      float stain=tex(31.,point*vec2(.83,.043)+noise.r*.045).g-.5;
+      gl_FragColor.rgb*=1.+detail*(.136*noise.b+.052*noise.g+.061*stain);
     }
-    return;
-  }
-  if(id==-1.){
-    vec3 pane=glassColor(n,V,vec2(vUv.x,1.-vUv.y),.452,detail);
-    gl_FragColor=vec4(fogged(pane*vColor,vP),1.);
-    return;
-  }
-  if((id<=-13.&&id>=-15.)||id==-26.){
-    // The glass and each painted muntin share the same opening plane.
-    // Use continuous coordinates behind it to keep the reflected trees
-    // and the room lights aligned across adjacent panes.
-    vec2 local=fract(vUv),dEdge=min(local,1.-local);
-    vec2 pixel=clamp(fwidth(vUv),vec2(.0003),vec2(.28));
-    float width=id==-15.?.048:id==-13.?.032:.025;
-    vec2 edge=1.-smoothstep(max(vec2(0.),width-.44*pixel),width+.44*pixel,dEdge);
-    float bar=max(edge.x,edge.y);
-    vec2 coord=facadePoint(vP,n);
-    float seed=hash12(floor(vec2(dot(vP,n),n.x+n.z)*61.));
-    vec3 field;
-    if(id==-15.){
-      vec3 rough=tex(37.,coord*1.724).rgb;
-      float block=hash12(floor(vUv));
-      float rim=smoothstep(.056,.223,min(dEdge.x,dEdge.y));
-      field=litAt(vec3(.57,.637,.594)*(.66+.34*rough.r+.11*block)*(.83+.19*rim),n,.89,vP);
-      field+=vec3(.056,.086,.11)*smoothstep(.09,.27,rough.g);
-    }else{
-      vec2 room=.093+.814*fract(coord*vec2(.121,-.248));
-      field=glassColor(n,V,room,seed,detail)*vColor;
-    }
-    if(id==-26.){
-      vec2 diagonal=abs(fract(vec2(vUv.x+vUv.y,vUv.x-vUv.y)+.5)-.5);
-      float px=max(pixel.x,pixel.y);
-      bar=max(bar,1.-smoothstep(.007,.034+px*.56,min(diagonal.x,diagonal.y)));
-    }
-    vec3 frame=id==-14.||id==-26.?vec3(.165,.198,.177):vec3(.788,.769,.676);
-    if(id==-15.)frame=vec3(.719,.722,.661);
-    vec3 result=mix(field,litAt(frame,n,frameExposure(vP,n,bar,.88),vP),bar*.973);
-    gl_FragColor=vec4(fogged(result,vP),1.);
     return;
   }
   if(id<=-16.&&id>=-29.){
@@ -335,7 +238,31 @@ void main(){
   vec3 base=vColor*rail,lightAdd=vec3(0.);
   float sh=visibility(vP,n);
   float sunlit=mix(1.,sh*smoothstep(.0,.148,dot(n,sun)),lowSun());
-  if(id==-2.||id==-5.){
+  if(id==-39.){
+    // Rock-faced rustication under the Armory. Recess the weathered edges
+    // independently of the much smaller surface fracture field.
+    vec2 cell=vUv+vec2(.5*mod(floor(vUv.y),2.),0.);
+    vec2 uv=fract(cell),d=min(uv,1.-uv)*vec2(1.18,.403);
+    float cut=hash12(floor(cell)+vec2(14.,2.7));
+    float age=hash12(floor(cell).yx+vec2(19.62,3.13));
+    vec3 bite=tex(31.,p*vec2(1.327,1.68)).rgb-.5;
+    float border=min(d.x,d.y)+.071*bite.x+.018*speckle.b-.009;
+    float face=smoothstep(.0,.062,border);
+    vec2 field=mix(uv,1.-uv,step(vec2(.5),vec2(cut,age)));
+    float rock=stoneFace(field,cut,age,dFdx(vUv),dFdy(vUv));
+    float fleck=tex(37.,p*2.237).g-.604;
+    float mottled=.491*bite.r+.244*bite.g+.214*fleck;
+    mottled+=.36*(tex(31.,p*vec2(.567,1.517)+.143*bite.gb).b-.5);
+    base*=.673+.548*rock+.337*speckle.b+mottled+.136*age;
+    base+=vec3(.167,.181,.194)*smoothstep(.189,.311,bite.b+.087*fleck);
+    base*=.719+.281*face;
+    float relief=.012*face+.0067*bite.r+.016*rock+.0009*fleck;
+    vec3 normal=surfaceNormal(vP,n,relief,1.-smoothstep(6.,24.,dist));
+    normal=normalize(n+clamp(normal-n,vec3(-.291),vec3(.291)));
+    vec3 col=daylight(base,normal,vP,sh,.848,.78+.184*face,.223);
+    gl_FragColor=vec4(fogged(col,vP),1.);
+    return;
+  }else if(id==-2.||id==-5.){
     float metal=step(-6.,id)*step(id,-4.);
     vec3 H=normalize(sun+V);
     float glint=pow(max(0.,dot(n,H)),mix(37.,26.,metal));
@@ -346,14 +273,26 @@ void main(){
       (.047+.231*grazing+glint*sunlit*(.622+roughness));
   }else if(id==-3.||id==-6.||id==-8.||id==-9.||id==-10.){
     vec3 stone=tex(37.,p*.71).rgb;
-    float pores=.721+.331*stone.g+.208*speckle.r;
+    float pores=.676+.347*stone.g+.221*speckle.r;
     base*=pores;
     float grime=tex(31.,p*vec2(1.16,.088)+speckle.gb*.031).r;
-    base*=.814+.307*grime;
+    base*=.808+.349*grime;
+    if(id==-3.||id==-8.){
+      float trace=tex(31.,p*vec2(2.583,.405)+speckle.rg*.024).g-.5;
+      float salt=smoothstep(.166,.33,trace+(speckle.b-.526)*.471);
+      base+=vec3(.022,.018,.014)*salt;
+      base*=1.+trace*.133;
+      if(abs(n.y)<.16){
+        float edge=min(fract(vUv.y),1.-fract(vUv.y));
+        float damp=(1.-smoothstep(.017,.167,edge))*smoothstep(.24,.78,grime);
+        base*=1.-(id==-8.?.093:.148)*damp;
+      }
+    }
     if(id==-6.){
+      float fluteWidth=1.-smoothstep(.011,.049,fwidth(vUv.x));
       float flutes=.5+.5*cos(vUv.x*125.663706);
-      base*=.92+.08*flutes;
-      base*=.801+.199*smoothstep(0.,.167,min(vUv.y,1.-vUv.y));
+      base*=.965+fluteWidth*(.117*flutes-.061);
+      base*=.816+.184*smoothstep(.0,.149,min(fract(vUv.y),1.-fract(vUv.y)));
     }
     if(id==-9.||id==-10.){
       // Mortar joints on ashlar landings run in alternating bond. On the
@@ -379,9 +318,11 @@ void main(){
     base*=mix(.828,slat,sharp)*(1.-.37*smoothstep(.479,.494,abs(fract(pitch.x)-.5)));
   }else if(id==-48.){
     // Lapped boards. The lower edge of each course throws a thin shadow.
-    float lap=p.y*7.3,f=fract(lap);
-    float sharp=1.-smoothstep(.1,.34,fwidth(lap));
-    base*=mix(.958,.93+.085*f-.31*(1.-smoothstep(.02,.15,f)),sharp);
+    // Widen and fade that line with the pixel, or it turns into moire.
+    float lap=p.y*7.3,f=fract(lap),px=max(fwidth(lap),.001);
+    float sharp=1.-smoothstep(.12,.42,px);
+    float line=clamp((.07-abs(fract(lap+.43)-.5))/px+.5,0.,1.)*min(1.,.14/px);
+    base*=mix(.958,.971+.085*f-.31*line,sharp);
     base*=.945+.07*speckle.g+.045*mix(.5,hash12(vec2(floor(lap),7.)),sharp);
   }else if(id==-49.){
     // Cassette and fibre-cement panels, with dark open joints. Follow the
@@ -439,8 +380,10 @@ void main(){
     float grazing=pow(1.-min(1.,abs(dot(n,V))),2.);
     lightAdd=vec3(.506,.369,.201)*((.021+.116*grazing)+(.132+.443*polished)*spec*sunlit*(.51+scale));
   }else if(id==-4.){
-    vec3 oak=tex(12.,p*vec2(1.54,.17)).rgb;
-    base*=.63+.614*oak.rgb;
+    vec3 oak=tex(44.,p.yx/vec2(1.823,.811)).rgb;
+    vec3 ray=tex(12.,p*vec2(1.57,.18)).rgb;
+    base*=.616+.426*oak+.293*ray;
+    base*=.971+.083*speckle.g;
     lightAdd+=vec3(.054,.042,.028)*pow(1.-min(1.,abs(dot(n,V))),2.);
   }else if(id==-7.){
     base*=.92+.08*speckle.g;
@@ -476,8 +419,10 @@ export function facadeMaterial(light,world){
   const shared=base.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/,'void campusSurface(){');
   const uniforms={...base.uniforms,letterMask:{value:atlas(base)},
     canopyAtlas:light.plants.uniforms.trees,treeGrid:{value:reflectionGrid(world)},wallGrid:{value:facadeGrid(world)}};
-  const result=material(uniforms,base.vertexShader,shared+reflectedFacadeShader+surfaceShader);
+  const result=material(uniforms,apertureVertex(base.vertexShader),shared+specular+reflectedFacadeShader+surfaceShader);
+  result.defaultAttributeValues.opening=[0,0,0,0];
   result.name='Stone, joinery and reflected trees';
+  raySurface(light,result,'glass');
   cache.set(base,result);
   return result
 }
@@ -495,28 +440,36 @@ function nextFacade(renderer,scene,camera,geometry,object){
   if(d>58)object.material=pair.far;
   else if(d<46)object.material=pair.close
 }
+// The worker and foreground must pick the same mid-distance shader.
+// Each street span records half-open vertex indices. Facades that only
+// use the street materials can use the less costly distant shader.
+export function facadeDetail({tile,street=[]},lod){
+  let k=0,decorated=false;
+  for(let i=0;i<tile.length;i++){
+    const t=tile[i];
+    if(!(t<0||t>=16&&t<100))continue;
+    decorated=true;
+    if(lod!==1)break;
+    while(k<street.length&&i>=street[k][1])k++;
+    if(k===street.length||i<street[k][0])return {decorated,landmark:true}
+  }
+  return {decorated,landmark:false}
+}
 export function facadeMesh(batch,w,light,lod){
   if(!batch.idx.length)return null;
   if(typeof document==='undefined'||!light.plants?.uniforms?.trees)
     return batch.mesh(light.solid,lod!==2);
   const software=light.software&&light.u.highQuality.value<.5;
-  const special=t=>t<0||t>=16&&t<100;
-  const decorated=batch.tile.some(special);
-  // Reflections and rooms behind the glass are for landmarks at this range.
-  // Street buildings use the same materials all over town, and the distant
-  // shader draws every one of them.
-  const street=batch.street||[];
-  let k=0;
-  const landmark=lod===1&&decorated&&batch.tile.some((t,i)=>{
-    while(k<street.length&&i>=street[k][1])k++;
-    return special(t)&&!(k<street.length&&i>=street[k][0])
-  });
+  const {decorated,landmark}=batch.decorated==null?facadeDetail(batch,lod):batch;
   if(!software&&(lod===0||landmark))
-    return batch.mesh(facadeMaterial(light,w),true);
+    return registerGlazing(batch.mesh(facadeMaterial(light,w),true));
   const far=distantFacade(light,decorated,decorated?atlas(light.solid):null);
-  if(lod)return batch.mesh(far,lod!==2);
+  if(lod){
+    const mesh=batch.mesh(far,lod!==2);
+    return decorated?registerGlazing(mesh):mesh
+  }
   const close=facadeMaterial(light,w),mesh=batch.mesh(close);
   close.onBeforeRender=far.onBeforeRender=nextFacade;
   mesh.userData.facades={close,far};
-  return mesh
+  return registerGlazing(mesh)
 }

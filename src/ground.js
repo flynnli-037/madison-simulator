@@ -1,31 +1,41 @@
 import * as T from 'three';
+import {mallBase,treeWells,mallFunctions,mallJoints,mallFinish} from './state-street.js';
 import {shoulderField} from './trail.js';
+import {walkPreamble,walkSample,walkJoints,walkEdges} from './walk-surface.js';
+import {grassField,grassBase,grassNear,grassFinish} from './grass-field.js';
 import {common,material,relief} from './light.js';
 import {closeSurface} from './closeup.js';
 import {physicallyBased} from './surface.js';
+import {asphaltBase,asphaltFine,asphaltWear} from './road-surface.js';
 import {clamp,dist,bbox} from './geo.js';
 
 const vert=`
 varying vec3 vP,vN;
 varying vec2 vUv;
+varying float groundLens;
 void main(){
   vP=position;vN=normal;vUv=uv;
+  groundLens=clamp(projectionMatrix[1][1]*.625,1.,8.);
   gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
 }`;
 const frag=common+relief+physicallyBased+closeSurface+`
 uniform sampler2D groundMap;
+uniform sampler2D grassMap;
+${walkPreamble}
 #ifdef TEMIN
   uniform sampler2D shoulders;
   uniform vec2 tileOrigin;
 #endif
 varying vec3 vP,vN;
 varying vec2 vUv;
+varying float groundLens;
 float seam(vec2 uv,float w){
   vec2 f=abs(fract(uv-.5)-.5);
   vec2 dx=fwidth(uv)*.6;
   vec2 edge=smoothstep(vec2(w)-dx,vec2(w)+dx,f);
   return (1.-edge.x*edge.y);
 }
+${mallFunctions}
 void main(){
   if(vP.y<.001)discard;
   // A separate continuous mesh owns the Terrace and the hard water's edge.
@@ -60,34 +70,25 @@ void main(){
     m.rgb=mix(m.rgb,vec3(0.,0.,1.),trail);
   #endif
   float d=length(vP-cameraPosition);
+  ${walkSample}
   // Sharpen nearby surveyed curbs within the footprint of a mask texel.
   m.rgb=mix(m.rgb,smoothstep(vec3(.132),vec3(.868),m.rgb),.69*(1.-smoothstep(7.,34.,d)));
   vec3 base;
   vec2 uv=mat2(.99984,-.018,.018,.99984)*p;
   vec2 stoneUV=uv/1.98;
   float joint=seam(stoneUV,.0038)*.21+seam(stoneUV,.015)*.038;
+  ${walkJoints}
+  ${mallJoints}
   vec3 fineStone=tex(37.,p/1.94).rgb;
   vec3 pavement=mix(tex(2.,p/4.31).rgb,fineStone,.81)*(1.-joint)*vec3(1.027,1.032,1.064);
   pavement*=.956+.084*hash12(floor(stoneUV));
-  vec2 asphaltUV=p/3.62;
-  vec3 asphalt=mix(tex(3.,asphaltUV).rgb,tex(45.,p/1.86+detail.rg*.021).rgb,.416);
-  asphalt*=vec3(.942,.968,.984)*(.97+.25*detail.y+.127*detail.x);
-  vec2 sod=p+detail.yx*.137;
-  vec3 shortGrass=tex(36.,mat2(.833,.553,-.553,.833)*sod/2.27).rgb;
-  vec3 lawn=mix(shortGrass,tex(1.,p/2.863).rgb*.84,.348);
-  // Flipped grass presents a slightly different reflectance on the return
-  // pass of the mower. Keep the stripes at their actual spacing in metres.
-  vec2 mow=mat2(.9848,-.17365,.17365,.9848)*p;
-  float strip=sin(mow.y*1.82+.058*sin(mow.x*.18)+detail.b*.36);
-  float stripe=.016*(smoothstep(-.27,.27,strip)*2.-1.)
-             +.007*sin(mow.x*1.31+.97*mow.y);
-  lawn*=vec3(.956,1.02,.973)*(1.+stripe+detail.x*.38+detail.y*.171);
-  lawn+=vec3(.12,.071,.029)*detail.z;
+  ${asphaltBase}
+  ${grassBase}
   bool dirt=m.b>.47,hard=m.r>.47,drive=m.g>.47;
   // Loose limestone is scanned separately from pavement. Keep its
   // directional height response through the centre of the riding line.
   float detailId=dirt?(hard?-1.:drive?4.:6.):drive?(hard?-1.:3.):hard?5.:2.;
-  vec2 closeUV=detailId==2.?mat2(.833,.553,-.553,.833)*sod/1.75:
+  vec2 closeUV=detailId==2.?stems/1.75:
     (detailId==3.?asphaltUV:detailId==4.?p/1.698+detail.yx*.046:p/1.86);
   vec2 grainUV=mat2(.971,.239,-.239,.971)*p/1.848+detail.rg*.052;
   if(detailId==6.)closeUV=grainUV;
@@ -101,31 +102,18 @@ void main(){
     vec4 hit=closeSample(detailId,closeUV,vP,normalize(vN),depth);
     vec3 rolled=hit.rgb*(.897+.168*hit.a);
     if(detailId==2.){
-      vec3 sodColor=mix(rolled,vec3(.429,.478,.217),.099)*(1.+stripe+detail.x*.38+detail.y*.171);
-      lawn=mix(lawn,sodColor,.757*nearby);
+      ${grassNear}
     }else if(detailId==4.)forest=mix(forest,rolled,.778*nearby);
-    else if(detailId==3.)asphalt=mix(asphalt,rolled*vec3(.972,.996,1.024)*(.971+.213*detail.y+.11*detail.r),.789*nearby);
+    else if(detailId==3.){${asphaltFine}}
     else if(detailId==6.)gravel=mix(gravel,rolled,.884*nearby);
     else if(detailId==5.)pavement=mix(pavement,rolled*(1.-joint)*(.961+.08*hash12(floor(stoneUV))),.44*nearby);
   }
-  // The turf scan is a close-range layer. Retain a variation in growth,
-  // dryness and mowing direction when its grass blades become subpixel.
+  ${mallFinish}
+  ${grassFinish}
+  // Preserve the irregular breaks in the woodland and leaf covering.
   vec3 patchwork=tex(31.,mat2(.864,.503,-.503,.864)*p*.186+detail.xy*.062).rgb-.5;
-  float dry=smoothstep(.034,.256,patchwork.y+.53*detail.z+.31*detail.x);
-  // At shallow angles a tiny lawn texture becomes a single colour.
-  // Combine scan detail at three physical scales, keeping fine clumps
-  // between the blades and the broad areas of dry or shaded turf.
-  vec3 tuft=tex(36.,mow/4.417+detail.zx*.137+patchwork.xy*.046).rgb;
-  vec3 flecks=tex(31.,sod*2.53+detail.xy*.09).rgb-.5;
-  float scatter=.52*flecks.y+.31*flecks.x;
-  float fade=smoothstep(5.,46.,d);
-  lawn=mix(lawn,tuft*vec3(.94,1.,.966),.13*fade);
-  lawn*=1.+patchwork.x*.206+patchwork.z*.158+scatter;
-  // Small variations in thatch remain visible across the hill.
   vec2 tuftUV=mat2(.677,.736,-.736,.677)*sod*.813;
   vec3 cutEnds=tex(31.,tuftUV+patchwork.xz*.11).rgb-.5;
-  lawn*=vec3(.875,.98,.886)*(1.+(.41*cutEnds.z+.17*cutEnds.x)*smoothstep(3.,10.,d));
-  lawn*=mix(vec3(.969,1.011,.976),vec3(1.143,1.001,.932),dry);
   float woodland=(1.-smoothstep(.12,.479,m.r))*smoothstep(.483,.703,m.b)*smoothstep(.478,.713,m.g);
   float corridor=step(p.x,-214.)*step(-999.,p.x)*(1.-smoothstep(-40.,65.,p.y));
   float clearing=smoothstep(.73,.998,m.a+patchwork.x*.292+detail.b*.226);
@@ -142,9 +130,11 @@ void main(){
       gravel=mix(gravel,fines,trail);
     }
   #endif
+  ${asphaltWear}
   vec3 color0=mix(mix(lawn,pavement,m.r),mix(asphalt,vec3(.928,.902,.83),m.r),m.g);
   vec3 color1=mix(mix(gravel,blocks,m.r),mix(forest,vec3(.98,.69,.23),m.r),m.g);
   base=mix(mix(color0,color1,m.b),understory,woodland);
+  ${walkEdges}
   base=mix(base,forest*vec3(.98,.876,.786),edgeDrift*.84);
   float leafMask=clamp((1.-m.a)*4.1+detail.z*.72+.061,0.,1.);
   // Dry leaves collect between exposed roots and where foot traffic has
@@ -169,7 +159,9 @@ void main(){
     vec4 leaves=tex(hash12(floor(litter))>.834?71.:70.,litter);
     float pile=leafMask*smoothstep(-.063,.151,detail.b)+woodland*(.24+.18*patchwork.z);
     float cover=max(pile,edgeDrift+.151*trail);
-    cover=clamp(cover,0.,1.)*(1.-smoothstep(23.,42.,d));
+    // The close pass has curled blades with true parallax. Reserve the
+    // footprint texture for distances where individual detail is subpixel.
+    cover=clamp(cover,0.,1.)*(1.-smoothstep(23.,42.,d))*smoothstep(6.37,14.3,d/groundLens);
     base=mix(base,leaves.rgb/max(.26,leaves.a),smoothstep(.29,.66,leaves.a)*cover*.82);
     float stain=smoothstep(.62,1.,leafMask)*smoothstep(.014,.27,detail.y);
     base=mix(base,forest,stain*.39*(1.-m.r));
@@ -212,15 +204,15 @@ void main(){
   float shine=dirt?.32:drive?.8:hard?.52:.087;
   float rough=detailId==2.?max(micro.b,.653):micro.b;
   // The aggregate and compact wheel wear pick up broad soft reflections.
-  rough=drive?rough*.827+.09*detail.r:rough;
+  rough=drive?mix(rough*.827+.09*detail.r,.759,castStone)-.109*wheelGloss:rough;
   float occ=mix(.509+micro.a*.491,1.,.74*(1.-amount));
   vec3 result=daylight(base,normal,vP,sh,rough,occ,shine)*ao;
   // Lit tips of backlit grass catch the low eastern sky long after the
   // individual mesh blades disappear. Mask out hardscape completely.
   float turf=max((1.-m.r)*(1.-m.g)*(1.-m.b),woodland*clearing);
   float rake=dot(normalize(vP-cameraPosition),sun);
-  float glint=smoothstep(.24,.821,rake)*(.033+.055*patchwork.z+.068*scatter)*sh;
-  result+=vec3(1.,.937,.526)*turf*glint*(1.-smoothstep(54.,110.,d));
+  float glint=smoothstep(.342,.917,rake)*(.039+.025*faded+.048*roughGrass)*sh;
+  result+=vec3(.964,.948,.682)*turf*glint*(1.-smoothstep(54.,110.,d));
   gl_FragColor=vec4(fogged(result,vP),1.-.767*turf);
 }`;
 
@@ -253,6 +245,7 @@ function splat(world,x,z,scale){
     shape(terrainColors[n],area[1]);
     if(world.islands.has(area))for(const p of world.islands.get(area))shape(terrainColors[0],p);
   }
+  mallBase(ctx,x,z);
   for(const list of [[7],[3],[0,4,6,8],[1,2]]){
     for(const [k,w,m,,p] of roads)if(list.includes(k)&&m!==4){
       if(k===1||k===2)stroke(p,w+.55,'#eb1500')
@@ -275,6 +268,7 @@ function splat(world,x,z,scale){
       stroke(p,.092,yellow,'butt',[2,3])
     }else if(k===5&&p.length>2&&dist(p[0],p[1],p[p.length-2],p[p.length-1])>3.55)stroke(p,w,white,'butt',[.46,.54])
   }
+  treeWells(ctx,world,x,z);
   // Baked soft contact shadows beneath footprints and the measured canopy.
   ctx.globalCompositeOperation='destination-out';
   for(const b of world.buildingsGrid.get(x,z)){
@@ -345,14 +339,18 @@ function terrainGeo(w,x,z,step,scale){
   return g;
 }
 
-export function buildGround(w,light,x,z,lod){
+export function buildGround(w,light,x,z,lod,walk){
   const scale=[8,2,.5,.25][lod],step=[2,4,8,16][lod];
   const g=terrainGeo(w,x,z,step,scale);
   if(!g)return null;
   const t=splat(w,x,z,scale);
   const bank=shoulderField(w.roadsGrid.get(x,z),x,z);
   const extra=bank?{shoulders:{value:bank},tileOrigin:{value:new T.Vector2(x,z)}}:{};
-  const shader=material({...light.u,...extra,groundMap:{value:t}},vert,frag,{defines:bank?{TEMIN:1}:{}});
+  const defines=bank?{TEMIN:1}:{};
+  if(z===128&&x>=128&&x<768)defines.STATE_MALL=1;
+  extra.grassMap={value:grassField()};
+  if(!lod&&walk){defines.WALK_FIELD=1;Object.assign(extra,walk.u)}
+  const shader=material({...light.u,...extra,groundMap:{value:t}},vert,frag,{defines});
   const m=new T.Mesh(g,shader);m.userData.dispose=()=>{t.dispose();bank?.dispose();shader.dispose()};
   return m
 }

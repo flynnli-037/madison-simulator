@@ -1,6 +1,7 @@
 // Botanical model shared by the close 3D twig meshes and their distant
 // orthographic renders. The stem begins at the origin and grows towards +Y.
 // Model units are the length of the shoot including its outermost foliage.
+import {insertion} from './petiole.js';
 import {random,clamp,PI} from './geo.js';
 import {unit,cross,plus,vec} from './mesh.js';
 
@@ -26,10 +27,15 @@ export function makeShoot(species,variant,flat=false){
     const phi=(r()-.5)*(flat?1.8:2.52);
     right=plus(right.map(d=>d*Math.cos(phi)),front,Math.sin(phi));
     const normal=unit(cross(right,direction));
-    const blade=plus(p,direction,length),half=right.map(n=>n*width*.5);
+    const [u,v]=insertion(j);
+    const half=right.map(n=>n*width*.5);
+    // 'p' remains on the supporting twig. The photograph's lower and
+    // upper edge centres are derived from the actual cut end of its stem.
+    const origin=plus(plus(p,half,1-2*u),direction,-v*length);
+    const blade=plus(origin,direction,length);
     const light=shade(r)*tone;
     const ripeness=.856+.168*clamp(p[1]*1.29);
-    leaves.push({p,blade,half,normal,tile:j,curl:(r()-.62)*length*.369,
+    leaves.push({p,origin,blade,half,normal,tile:j,curl:(r()-.62)*length*.369,
       color:[light*(species===2?.921:1.)*ripeness,light*(.861+r()*.226),light*(.847+r()*.269)]});
   };
   const trunk=[[0,.008,0]];
@@ -76,9 +82,53 @@ export function makeShoot(species,variant,flat=false){
   leaf(trunk[branches],[direction,1,.25],0,1,1);
   // Fit the botanical envelope within one isolated mipmapped layer.
   let sx=1,sy=1;
-  for(const {p,blade,half} of leaves){
+  for(const {origin:p,blade,half} of leaves){
     sx=Math.max(sx,(Math.abs(half[0])+Math.max(Math.abs(p[0]),Math.abs(blade[0])))*2.058);
     sy=Math.max(sy,(Math.abs(half[1])+Math.max(p[1],blade[1]))*1.026);
   }
+  // Dry spurs shed in groups. Keep the same leaf-by-leaf decisions in
+  // the projected optical field and in the matching near branches.
+  if(flat){
+    const age=random(80437+(3*species+variant)*397);
+    const buds=Array.from({length:22},()=>age());
+    for(const leaf of leaves.sort((a,b)=>a.blade[2]-b.blade[2])){
+      const [x,y]=leaf.origin;
+      const branch=Math.floor(clamp(y)*10)+(x<0?11:0);
+      leaf.kept=.63*age()+.37*buds[branch]>.59
+    }
+  }
   return {leaves,wood,scale:[1/sx,1/sy]};
+}
+
+// Both sides of a projected shoot must agree on its viewing angle. A
+// deeply twisted corner can otherwise turn edge-on while its neighbour
+// still shows a whole blade. Fit the margins to a shallow, known slope
+// of about six degrees so the shader can recover the common plane.
+export const shootSlope=.104;
+function fitAxis(pos,k,r,bend,left,right){
+  const root=pos[k+3],tip=pos[k+6],axis=tip-root;
+  const lo=-r-bend,hi=r-bend;
+  pos[k]=root+lo;pos[k+15]=root+hi;
+  pos[k+9]=tip+.963*lo+left*axis;
+  pos[k+18]=tip+.963*hi+right*axis
+}
+export function fitProjections({pos:p,tile},first=0){
+  for(let i=first;i<tile.length;i+=4){
+    const id=tile[i];
+    if(id<=60.5||id>=69.5||id%1===0)continue;
+    // The two quads share their root (1, 4) and leader (2, 7).
+    // Preserve them and the span 5 - 0 used by near-canopy.js.
+    const k=i*3;
+    const a=p[k+6]-p[k+3],b=p[k+7]-p[k+4],c=p[k+8]-p[k+5];
+    const x=(p[k+15]-p[k])*.5,y=(p[k+16]-p[k+1])*.5,z=(p[k+17]-p[k+2])*.5;
+    const inv=1/(a*a+b*b+c*c||1),depth=shootSlope*Math.sqrt(inv);
+    // Retain some of each tip's droop along the stem. Lateral taper
+    // approaches the orthographic width of the paired three-dimensional shoot.
+    const left=.38*inv*((p[k+9]-p[k+6])*a+(p[k+10]-p[k+7])*b+(p[k+11]-p[k+8])*c);
+    const right=.38*inv*((p[k+18]-p[k+6])*a+(p[k+19]-p[k+7])*b+(p[k+20]-p[k+8])*c);
+    fitAxis(p,k,x,(y*c-z*b)*depth,left,right);
+    fitAxis(p,k+1,y,(z*a-x*c)*depth,left,right);
+    fitAxis(p,k+2,z,(x*b-y*a)*depth,left,right);
+    i+=4
+  }
 }

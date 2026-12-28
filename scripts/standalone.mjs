@@ -33,7 +33,8 @@ export function standalone(dist=join(root,'dist')){
   const read=name=>readFileSync(join(dist,name));
   const consumed=new Set(['index.html','credits.txt']);
   const inline=name=>{
-    const type=mime[extname(name).toLowerCase()];
+    const worker=/^assets\/(?:ray|district)-worker-[\w-]+\.js$/.test(name);
+    const type=worker?'text/javascript':mime[extname(name).toLowerCase()];
     if(!type)throw Error('Add the MIME type for '+name+' to scripts/standalone.mjs');
     consumed.add(name);
     return 'data:'+type+';base64,'+read(name).toString('base64')

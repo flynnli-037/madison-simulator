@@ -1,6 +1,8 @@
 // The 1950s Library Mall elevation has nine continuous window bays,
 // paired slit windows at each end and a low stone surround at the doors.
 // https://s6.localdatacdn.com/wi/madison/4947485/original/1VxcCBSNqu.jpg
+import {LIBRARY_EAVE} from './library-roof.js';
+import {CIVIC_STONE} from './building-masonry.js';
 import {face,aperture,belt,doors,glazing} from './landmark-corridor-kit.js';
 import {steps,handrail,inscription} from './landmark-kit.js';
 import {CUT_STONE,GRANITE,PAINTED_SASH,PAVING,ENAMEL} from './landmark-surfaces.js';
@@ -42,8 +44,8 @@ function elevation(m,x,z,X,Z,top,bays){
   face(m,0,width,4.18,4.56,base,CUT_STONE);
   band(4.56,8.17,lower,base,CUT_STONE,3);
   face(m,0,width,8.17,sill,base,CUT_STONE);
-  band(sill,head,upper,0xcfc4ad,GRANITE,12);
-  face(m,0,width,head,top,0xcfc4ad,GRANITE);
+  band(sill,head,upper,0xcfc4ad,CIVIC_STONE,12);
+  face(m,0,width,head,top,0xcfc4ad,CIVIC_STONE);
   if(m.buildingLod<2){
     belt(m,0,width,sill-.25,sill-.14,.08,0x7b756d);
     belt(m,0,width,sill-.14,sill,.125,trim);
@@ -72,7 +74,7 @@ function entrance(m,lod){
 }
 
 export function libraryWest(m,b,w,lod){
-  const top=b[3]+b[4];
+  const top=b[3]+LIBRARY_EAVE;
   elevation(m,124.5,144.5,124.5,172,top,[[148.53,true],[150.58,true],[158.15],[163.73],[169.31]]);
   elevation(m,123.2,172,123.2,189,top,[[175.43],[181.544],[186.66]]);
   elevation(m,123.972,189,123.7,204.6,top,[[191.67],[196.72],[201.77]]);

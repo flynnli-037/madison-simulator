@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {followSun} from './light-grid.js';
 import {writeBlocker,readBlocker} from './penumbra.js';
 import {physicallyBased,loadRelief} from './surface.js';
 import {closeSurface,loadCloseup} from './closeup.js';
@@ -312,7 +313,9 @@ export class Light {
     this.shadowCamera.layers.set(1);
     const {field,rect}=loadLighting(world,bounce);
     this.u={
-      skyField:field,probeRect:rect,
+      rayReflection:{value:null},rayViewport:{value:new T.Vector4(0,0,0,0)},
+      rayAtlas:{value:null},rayMoving:{value:new T.Vector2()},rayHeader:{value:new T.Vector4(0,0,0,0)},
+      skyField:field,probeRect:rect,microContrast:{value:1},
       palette:{value:palette},closeTex:{value:palette.userData.closeTex},reliefMap:{value:palette.userData.reliefMap},skyDome:{value:palette.userData.skies},sun:{value:this.sun},time:{value:0},sunVP:{value:new T.Matrix4()},
       shadows:{value:null},blockers:{value:null},texel:{value:0},shadeOn:{value:1},haze:{value:.00114},highQuality:{value:1}
     };
@@ -382,7 +385,7 @@ export class Light {
     if(this.last===key&&!force)return;
     this.last=key;
     const cam=this.shadowCamera;
-    cam.position.set(x,y,z).addScaledVector(this.sun,140);cam.lookAt(x,y,z);cam.updateMatrixWorld();
+    followSun(cam,this.target,this.sun,x,y,z,140);
     this.u.sunVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     this.distant.update(this.renderer,pos,this.sun,this.plants?.uniforms.trees.value);
     this.renderer.setRenderTarget(this.target);

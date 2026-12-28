@@ -24,6 +24,7 @@ export function loadCloseup(image){
 // Derivatives are taken at the undisplaced UV for stable mip selection.
 export const closeSurface=`
 uniform sampler2DArray closeTex;
+uniform float microContrast;
 vec4 closeSample(float id,inout vec2 st,vec3 p,vec3 n,float depth){
   vec2 sx=dFdx(st),sy=dFdy(st);
   vec3 toward=cameraPosition-p;
@@ -49,6 +50,24 @@ vec4 closeSample(float id,inout vec2 st,vec3 p,vec3 n,float depth){
     }
     st=probe+du*clamp(-diff/max(.0001,prev-diff),0.,1.);
   }
-  return textureGrad(closeTex,vec3(st,id),sx,sy);
+  vec4 hit=textureGrad(closeTex,vec3(st,id),sx,sy);
+  // The physical scan can be magnified several times through the 8x
+  // lens. Extract a fine band from the same material, keeping the actual
+  // grain direction of timber and the colour of larger stones. Fade it
+  // out once the primary albedo already fills a screen pixel per texel.
+  float texels=max(length(sx),length(sy))*float(textureSize(closeTex,0).x);
+  float close=microContrast*(1.-smoothstep(.342,1.174,texels));
+  if(close>.002&&id<6.5){
+    mat2 rate=id<1.5?mat2(5.,0.,0.,4.):mat2(4.91,2.89,-2.89,4.91);
+    vec2 at=rate*st+vec2(.548,.217);
+    vec4 grit=textureGrad(closeTex,vec3(at,id),rate*sx,rate*sy);
+    vec4 smoothGrit=textureLod(closeTex,vec3(at,id),4.17);
+    vec4 band=grit-smoothGrit;
+    float micro=dot(band,vec4(.329,.57,.101,.327));
+    float strength=id<1.5?.381:id==6.?.533:id==5.?.349:.186;
+    hit.rgb*=1.+clamp(micro,-.322,.303)*strength*close;
+    hit.a=clamp(hit.a+.163*band.a*close,.005,.996);
+  }
+  return hit;
 }
 `;

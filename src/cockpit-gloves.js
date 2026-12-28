@@ -14,7 +14,7 @@ function point(s,[u,v,w]){
 
 // Each surface gets continuous metric UVs. Average edge directions on
 // the actual loft, including folds and joint bulges, for soft reflections.
-function loft(m,s,rows,n,id,radius,sample){
+function loft(m,s,rows,n,id,radius,sample,place=point){
   const first=m.tile.length,positions=[],colors=[],uv=[];
   for(let i=0;i<rows.length;i++){
     const row=rows[i];
@@ -23,7 +23,7 @@ function loft(m,s,rows,n,id,radius,sample){
       const t=TAU*j/n-PI;
       const a=id===dorsum?t-.621*Math.sin(t):id===shell?t-.221*Math.sin(t):t;
       const [position,tint,tone,v]=sample(row,a,i);
-      positions.push(point(s,position));
+      positions.push(place(s,position));
       colors.push(shade(tint,tone));
       uv.push([a*radius,v]);
     }
@@ -45,7 +45,7 @@ function loft(m,s,rows,n,id,radius,sample){
 
 // Transport the seam down a bent digit. Glove gussets compress on the
 // inside of each joint. The fingertip rounds under the lever or grip.
-function digit(m,s,control,id,n){
+function digit(m,s,control,id,n,place){
   let outward=[0,1,0],length=0;
   const sections=control.map(([u,v,w,r,tone=1],i)=>{
     const p=[u,v,w],last=control[i-1],next=control[i+1];
@@ -59,30 +59,31 @@ function digit(m,s,control,id,n){
     const h=Math.sin(a),k=Math.cos(a);
     const q=plus(plus(p,side,r*h),up,r*k*(k>0?1:.91));
     // The bell-side thumb lies slightly farther inboard on the grip.
-    if(id===thumb&&s<0)q[0]-=5.2*clamp((length-15)/50);
+    if(id===thumb&&s<0&&!place)q[0]-=5.2*clamp((length-15)/50);
     const c=id===thumb?0x424448:0x484d53;
     const shade=tone*(.779+.221*k)*(1-.115*h*h);
     return [q,c,shade,length]
-  })
+  },place)
 }
 
-function glove(m,s,moving){
+function glove(m,s,moving,place){
   const first=m.tile.length;
   // The extended index curls over the brake. Its distal pad follows
   // the lever when squeezed while its knuckle stays part of the hand.
-  digit(m,s,[
+  if(moving)digit(m,s,[
     [-30,32,8,11.9,.75],[-33,34,-6,11.9],[-38,34,-20,11.4],
     [-46,32,-36,10.9],[-53,30.4,-49,10.8,.94],[-60,30,-59,11.2],
     [-68,29,-70,10.6],[-74,26,-79,10.3],[-80,20,-86,10.3],
     [-84,11,-90,10],[-84,3,-90,9.6],[-83,-3,-88,8.5,.93],
     [-82,-7,-86,5.9,.9],[-81,-9.5,-84,1,.84]
   ],finger,12);
-  moving.push([first,m.tile.length,s]);
+  if(moving)moving.push([first,m.tile.length,s]);
   // The cascade from middle finger to little finger shortens both the
   // knuckle line and the amount of grip covered under the bar.
-  for(let i=0;i<3;i++){
-    const x=[-11,11.4,31.7][i],h=[0,1.7,4.8][i],r=[11.8,11,9.7][i];
-    const curl=[0,3,8.5][i];
+  // On a paddle the index finger curls back beside the middle one.
+  for(let i=moving?1:0;i<4;i++){
+    const x=[-33.2,-11,11.4,31.7][i],h=[1.8,0,1.7,4.8][i],r=[11,11.8,11,9.7][i];
+    const curl=[1.7,0,3,8.5][i];
     digit(m,s,[
       [x,33-h,7+curl,r,.72],[x,35.7-h,-7+curl,r*1.05],
       [x,32.8-h,-17+curl,r],[x,27-h*.85,-25+curl*.55,r*.981],
@@ -93,7 +94,7 @@ function glove(m,s,moving){
       [x,-31+curl*.31,-6.6-curl*.924,r*.77],
       [x,-31+curl*.12,-.3-curl*1.122,r*.5,.9],
       [x,-30+curl*.09,2.8-curl*1.14,1,.81]
-    ],finger,8)
+    ],finger,8,place)
   }
   digit(m,s,[
     [-17,2,49,16,.69],[-24,7,46.5,18,.814],[-31,9,44.5,19],
@@ -102,7 +103,7 @@ function glove(m,s,moving){
     [-53,-24.7,21.6,11.3,.92],[-51,-29.2,11.5,10.4],
     [-47,-30.3,.7,9.5],[-43,-29.5,-6.3,8.3],[-39,-27.3,-11.8,4.8],
     [-37,-26.4,-14.1,.93]
-  ],thumb,12);
+  ],thumb,12,place);
   // Cross sections from the knuckles to the carpal bones. Padding is
   // broad over the metacarpals and gathers in the hollows between them.
   loft(m,s,[
@@ -123,7 +124,7 @@ function glove(m,s,moving){
     const depth=w+7.3*pinky-.94*Math.sin(a*3.5)*pad;
     const shade=tone*(.834+.166*k)*(.99+pad*(.149*joint-.112));
     return [[u-5.71*gusset,v,depth],0x525457,shade,w]
-  });
+  },place);
   loft(m,s,[
     [65,-2.8,39.1,28.3,.59],[66.7,-3.6,41.1,29.7,.95],
     [69,-4.5,41.7,30],[71.4,-5.8,41,30,.81],[73,-6.5,42.8,31.7],
@@ -132,10 +133,10 @@ function glove(m,s,moving){
   ],16,strap,41,([w,y,rx,ry,tone=1],a)=>{
     const h=Math.sin(a),k=Math.cos(a);
     return [[-1+h*rx,y+k*ry+s*1.4*h,w+1.32*h],0x303338,tone*(.907+.093*k),w]
-  })
+  },place)
 }
 
-function jacket(m,s){
+function jacket(m,s,place){
   // Ribbed inner cuff under a rolled outer hem. Tension gathers the
   // outer shell into short folds at the wrist and longer ones up the arm.
   loft(m,s,[
@@ -143,8 +144,9 @@ function jacket(m,s){
     [107,-23,44.3,36.9,.995],[115,-28,45.6,38.4,.766],[126,-33,47,40,.51]
   ],16,knit,43,([w,y,rx,ry,tone=1],a)=>{
     const h=Math.sin(a),k=Math.cos(a),f=1+.017*Math.cos(5*a);
-    return [[h*rx*f,y+k*ry*f,w+1.46*h],0x252c37,tone,w]
-  });
+    const p=place?[h*rx*f,k*ry*f,w+1.46*h]:[h*rx*f,y+k*ry*f,w+1.46*h];
+    return [p,0x252c37,tone,w]
+  },place);
   loft(m,s,[
     [111,-26,44.4,37.6,0,.54],[113,-26.7,49.2,42,0,.82],
     [116,-27.8,52.1,44.6,0,1.04],[121,-30.6,53.7,46.6],
@@ -156,7 +158,8 @@ function jacket(m,s){
     [233,-109,63.8,60.3,18,.953],[254,-127,65.4,63,21],
     [288,-153,69.2,66,25],[329,-186,75.3,72,28],
     [397,-242,79,75,32],[479,-317,85.6,81,39],[567,-406,96,92,48],
-    [681,-561,105,103,57],[789,-764,119,115,63],[944,-1141,142,137,72]
+    ...(place?[[620,0,92,89],[660,0,78,76],[679,0,48,47],[687,0,1,1]]:
+      [[681,-561,105,103,57],[789,-764,119,115,63],[944,-1141,142,137,72]])
   ],22,shell,57,([w,y,rx,ry,x=0,tone=1],a)=>{
     const h=Math.sin(a),k=Math.cos(a),span=clamp((w-116)/36);
     const roll=.41*Math.sin(a*3+.016*w)+.33*Math.cos(a*5-.027*w+s)
@@ -171,8 +174,9 @@ function jacket(m,s){
     const X=x+h*(rx*radius+tension);
     const V=y+k*(ry*radius+tension)-ripple*.53;
     const shade=tone*(.976+.085*roll+.046*k+.024*fold);
-    return [[X,V,w+ripple],0x3e5063,shade,(w-112)*1.18]
-  })
+    const p=place?[X-x,V-y,w+ripple]:[X,V,w+ripple];
+    return [p,0x3e5063,shade,(w-112)*1.18]
+  },place)
 }
 
 export function riderHand(m,s,moving){
@@ -180,3 +184,16 @@ export function riderHand(m,s,moving){
   glove(m,s,moving)
 }
 
+
+// Straight, 34 mm paddle grip. The jacket starts in a neutral bind pose
+// along +Z. Its two joints are driven by the paddler's elbow and wrist.
+export function paddlerHand(m,side){
+  glove(m,side,null,(s,[x,y,z])=>{
+    // Ease the inner pads onto the smaller diameter of the paddle.
+    // The back of the glove and the wrist keep their original volume.
+    const r=Math.hypot(y,z);
+    const fit=Math.max(16.95/Math.max(.1,r),.92-.165*clamp((39-r)/15));
+    return [s*(.29+x*.001),y*fit*.001,z*fit*.001]
+  });
+  jacket(m,side,(s,[x,y,z])=>[s*(.29+x*.001),y*.001,(z-84)*.001])
+}

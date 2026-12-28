@@ -4,7 +4,8 @@ import {
   Camera,BellRing,Pause,ZoomIn,Play,House,ChevronRight,ChevronLeft,Armchair,
   Landmark,Trees,Sailboat,Castle,BookOpen,FlaskConical,Bell,Telescope,Flower2,
   Waves,TreePine,Coffee,Trophy,BusFront,MousePointer2,RotateCcw,Compass,Navigation,
-  Smartphone,SlidersHorizontal,CircleHelp,Leaf,Aperture,Kayak
+  Smartphone,SlidersHorizontal,CircleHelp,Leaf,Aperture,Kayak,
+  UsersRound,Copy,Link2,Bird,LogOut,Hand
 } from 'lucide';
 import {RecumbentIcon} from './ride-icons.js';
 import {PLACES} from './places.js';
@@ -14,7 +15,8 @@ const icons={Footprints,Bike,ChevronDown,ArrowRight,MapPin,Gamepad2,Info,
   Camera,BellRing,Pause,ZoomIn,Play,House,ChevronRight,ChevronLeft,Armchair,
   Landmark,Trees,Sailboat,Castle,BookOpen,FlaskConical,Bell,Telescope,Flower2,
   Waves,TreePine,Coffee,Trophy,BusFront,MousePointer2,RotateCcw,Compass,Navigation,
-  Smartphone,SlidersHorizontal,CircleHelp,Leaf,Aperture,Kayak,RecumbentIcon};
+  Smartphone,SlidersHorizontal,CircleHelp,Leaf,Aperture,Kayak,
+  UsersRound,Copy,Link2,Bird,LogOut,Hand,RecumbentIcon};
 export const $=sel=>document.querySelector(sel),all=sel=>Array.from(document.querySelectorAll(sel));
 export function icon(name,size=20,width=1.875){
   return createElement(icons[name],{width:size,height:size,'stroke-width':width,'aria-hidden':'true'}).outerHTML
@@ -44,6 +46,7 @@ function controls(touch){
     ${line('Go faster','Drag past the stick')}
     ${line('Change mode','Tap a travel icon')}
     ${line('Find a landmark','Tap the minimap')}
+    ${line('Invite friends','Tap the two people')}
     ${line('Save a photo','Tap the camera')}
     ${line('Focus a photo','Tap the subject')}
     ${line('Pause or adjust settings','Tap pause')}`:`
@@ -56,6 +59,7 @@ function controls(touch){
     ${line('Switch travel mode',key('1','2','3','4')+' or '+key('B'))}
     ${line('Brake / bike bell',key('Space')+' / '+key('R'))}
     ${line('Map / photo',key('M')+' / '+key('P'))}
+    ${line('Friends / wave',key('V')+' / '+key('Y'))}
     ${line('Focus / save a photo',key('L')+' / '+key('Enter'))}
     ${line('Pause / controls',key('Esc')+' / '+key('H'))}`;
   return `<div class="tabs" role="group" aria-label="Input method">
@@ -72,6 +76,7 @@ function pauseRow(name,action,image){
 }
 export function page(key,{origin,settings,audio,touch,area}){
   switch(key){
+    case 'friends':return ['Friends','<section id="friends"></section>'];
     case 'locations':return ['Starting point',`<div class="choices">${PLACES.map(p=>`
       <button data-start="${p.id}" aria-pressed="${p===origin}"><i>${icon(p.icon,21)}</i>${p.name}${p===origin?icon('Check',18,2.5):''}</button>`).join('')}</div>`];
     case 'help':return ['Controls',controls(touch)];
@@ -81,6 +86,13 @@ export function page(key,{origin,settings,audio,touch,area}){
           const v=i===0?'auto':String(i-1);
           return `<option value="${v}" ${settings.quality===v?'selected':''}>${q}</option>`
         }).join('')}</select>
+      </label>
+      <label class="quality">Ray tracing
+        <select aria-label="Ray tracing" id="rays">
+          <option value="auto" ${settings.rays==='auto'?'selected':''}>Auto</option>
+          <option value="on" ${settings.rays==='on'?'selected':''}>On</option>
+          <option value="off" ${settings.rays==='off'?'selected':''}>Off</option>
+        </select>
       </label>
       <label class="quality">Sunlight
         <select aria-label="Sunlight" id="sunlight">
@@ -96,6 +108,7 @@ export function page(key,{origin,settings,audio,touch,area}){
     case 'pause':return ['Paused',`<p class="pauseloc">${icon('MapPin',17)}<span></span></p>
       <button class="primary" data-do="resume">${icon('Play',18)}Resume</button>
       ${pauseRow('Campus map','map','Map')}
+      ${pauseRow('Friends','friends','UsersRound')}
       ${pauseRow('Controls','help','Gamepad2')}
       ${pauseRow('Settings','options','Settings')}
       ${pauseRow('About','about','Info')}

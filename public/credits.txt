@@ -24,6 +24,20 @@ public/world/. A hosted build supplies these under world/ relative to the
 game page. Keep this offer, the attribution and the license URL with any
 redistributed database copies. The README explains how to read the data.
 
+CAMPUS DIRECTORY
+
+UW–Madison Office of the Registrar, Fall 2026 General Assignment Classroom
+List. The five rooms marked Offline remain searchable. Additional campus
+names and approach locations are based on the UW map and FP&M directories.
+https://registrar.wisc.edu/fall-classroom-list/
+https://map.wisc.edu/
+https://facilities.fpm.wisc.edu/facility-list/
+https://github.com/odysa/madison-simulator/blob/main/docs/teaching.md
+
+The source includes src/teaching-data.js and src/directory-doors.js.
+The OpenStreetMap-derived positions and door data are available under ODbL 1.0.
+https://github.com/odysa/madison-simulator/tree/main/src
+
 ELEVATION
 
 U.S. Geological Survey, 3D Elevation Program (3DEP), public domain.
@@ -367,3 +381,31 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
+ADULT CHARACTER MODELS
+
+The game adapts 13 clothed adult characters from the Microsoft Rocketbox
+Avatar Library. The original meshes, rig weights and surface textures have
+been converted to a compact game format with the project's own animation.
+https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

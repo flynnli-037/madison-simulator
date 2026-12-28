@@ -1,7 +1,9 @@
 import {Batch,shade} from './mesh.js';
-import {facadeMesh} from './landmark-surfaces.js';
+import {facadeMesh,CUT_STONE,ENAMEL} from './landmark-surfaces.js';
+import {streetFrontages,streetWindows} from './building-reveals.js';
+import {pyleWall,pyleRoof,waterfrontHall} from './building-langdon.js';
 import {reveals} from './landmark-openings.js';
-import {bbox,dist,random,closest} from './geo.js';
+import {bbox,dist,random} from './geo.js';
 import {hasLandmark,specialBuilding} from './landmarks.js';
 import {hipRoof,leafDoor} from './landmark-kit.js';
 import {grainger} from './landmark-grainger.js';
@@ -67,7 +69,9 @@ function design(b){
   if(id===37749300){tile=9;window=2;tint=0xfce8c9}
   if(id===38019748||id===153660065){tile=8;window=2;tint=0xf8efe3}
   if(id===37965202){tile=7;window=0;tint=0xfdddc8}
-  if(id===38855393||id===37965574){tile=7;window=1;tint=0xf4d4bc}
+  if(id===38855393){tile=7;window=1;tint=0xf4d4bc}
+  if(id===37965574){tile=9;window=1;tint=0xf3e7d3}
+  if(id===-18858953){tile=10;window=2;tint=0xe2dfd5}
   if(id===-19576438||id===-2075103||id===37749296){tile=10;window=2;tint=0xe6d8c6}
   if(id===295708135||id===-18849422){tile=9;window=1;tint=0xfaeede}
   if(id===39201158||id===39201159||id===38855397){tile=8;window=0;tint=0xf3e4cf}
@@ -78,10 +82,13 @@ function frontDoor(m,where,w,home,flat){
   const [cx,cz,ang,len]=where;
   const y=w.altitude(cx,cz),width=home?1.33:Math.min(3.39,len*.5),height=home?2.32:2.82;
   m.at(cx,y-.07,cz,ang);
-  m.box(0,height*.5,.087,width+.55,height+.47,.23,flat?0x5f5a53:0xb7a484);
+  const jamb=flat?ENAMEL:CUT_STONE;
+  m.box(0,height*.5,.087,width+.55,height+.47,.23,flat?0x5f5a53:0xb7a484,jamb);
   leafDoor(m,0,0,.215,width,height,home?1:width<2.6?2:3,home?0x694537:0x323733);
-  m.box(0,height+.27,.48,width+.94,.219,1.42,flat?0x74756e:0xddd0b8);
-  m.box(0,.021,.36,width+.94,.187,.81,0xbfb3a0);
+  m.box(0,height+.27,.48,width+.94,.219,1.42,flat?0x74756e:0xddd0b8,jamb);
+  m.panel(0,height+.316,1.201,width+.969,.14,flat?0x525854:0x826a55,ENAMEL);
+  m.panel(0,height+.204,1.202,width+.934,.044,0x514a3d);
+  m.box(0,.021,.36,width+.94,.187,.81,0xbfb3a0,CUT_STONE);
   m.at()
 }
 
@@ -113,6 +120,9 @@ export function building(m,b,w,lod){
     streetBuilding(m,b,w,lod);
     m.at();return
   }
+  if(id===-18858953&&defaultH>5){
+    waterfrontHall(m,b,w,lod);return
+  }
   if(custom.has(id)){
     specialBuilding(m,b,w,lod);
     m.at();return
@@ -130,23 +140,18 @@ export function building(m,b,w,lod){
   const modern=window===2,decorated=historic||hasLandmark(id);
   const baseTint=tile===7?0xd7bc9c:0xcac1b1;
   const roofColor=home?0x9a9289:0xc6bdb3;
-  m.flat(rings,top,roofColor,home?13:10,4.25);
-  let front,score=-Infinity;
+  if(id===37965574)pyleRoof(m,b);
+  else m.flat(rings,top,roofColor,home?13:10,4.25);
+  const langdon=id===37965574?pyleWall:null;
+  const frontage=near&&!decorated&&!small&&!langdon?streetFrontages(rings[0],w):null;
+  const academic=/university|college|school|dormitory|museum|library/.test(kind);
   for(const p of rings){
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
       const x=p[i],z=p[i+1],X=p[j],Z=p[j+1],a=dist(x,z,X,Z);
       if(a<.012)continue;
       const dx=(X-x)/a,dz=(Z-z)/a,nx=-dz,nz=dx,midX=(x+X)*.5,midZ=(z+Z)*.5;
       if(useCustomFace(id,midX,midZ))continue;
-      if(near&&!decorated&&p===rings[0]&&!small&&a>4.5){
-        let value=Math.min(a,16)*.45;
-        for(const road of w.street.get(midX,midZ)){
-          if(road[0]===5)continue;
-          const s=closest(road[4],midX,midZ);
-          if((s.x-midX)*nx+(s.z-midZ)*nz>0)value=Math.max(value,13+Math.min(a,28)*.27-s.dist*.69);
-        }
-        if(value>score){score=value;front=[midX,midZ,Math.atan2(dz,dx),a]}
-      }
+      if(langdon&&p===rings[0]&&langdon(m,b,w,i/2))continue;
       let floor=Math.min(w.altitude(x,z),w.altitude(X,Z),w.altitude(midX,midZ),base)-.91;
       const wall=(lo,hi,co,mt,rep=3,out=0)=>{
         let u=x+nx*out,v=z+nz*out,U=X+nx*out,V=Z+nz*out;
@@ -164,7 +169,15 @@ export function building(m,b,w,lod){
         if(base-floor>4.1&&a>5.31){
           windowBand(m,A,B,floor,base,shade(tint,.76),100+tile*4,count,Math.max(1,Math.round((base-floor)/3.89)));
         }else wall(floor,base,baseTint,9,3.15);
-        if(redBrick.has(id)&&n>1&&window===3){
+        const entry=frontage?.entry===i;
+        const byStreet=frontage?.near.has(i);
+        const inset=near&&!historic&&p===rings[0]&&a>4.5&&window<3&&n>0&&(h-offset)/n>2.33&&
+          (academic&&a>=6.2||!home&&byStreet&&Math.abs(midX+570)<865&&midZ<713||
+            entry&&a>=7.5&&kind!=='apartments'&&!home);
+        if(inset){
+          const rows=Math.min(n,academic&&(byStreet||entry||a>17)?2:1);
+          streetWindows(m,x,z,Math.atan2(dz,dx),a,base,top,tint,tile,window,count,n,rows,entry)
+        }else if(redBrick.has(id)&&n>1&&window===3){
           const div=top-(top-base)/n;
           windowBand(m,A,B,base,div,tint,128,count,n-1);
           windowBand(m,A,B,div,top,tint,131,count,1)
@@ -210,7 +223,7 @@ export function building(m,b,w,lod){
     if(X-x>3&&Z-z>3&&Math.abs(footprint)>.69*area*2)
       hipRoof(m,(x+X)/2,top+.08,(z+Z)/2,X-x+.46,Z-z+.46,Math.min(4.4,Math.min(X-x,Z-z)*.32),0xe8dbcf);
   }
-  if(front)frontDoor(m,front,w,home,modern);
+  if(frontage?.front)frontDoor(m,frontage.front,w,home,modern);
   if(decorated)specialBuilding(m,b,w,lod);
   m.at()
 }

@@ -4,6 +4,8 @@ import {clamp,dist} from './geo.js';
 import {SurfaceBridges} from './creek.js';
 import {crossingTreatment} from './crossings.js';
 import {lanes,approaches} from './road-controls.js';
+import {streetMaterial,finish} from './roadside-material.js';
+import {gutterLitter,inlet} from './roadside-gutter.js';
 
 // The pavement mask is a union of strokes with circular end caps. Trace
 // that union locally so a curb can follow bends and turn around corners
@@ -153,6 +155,8 @@ const full=[
   [.019,.119],[.047,.145],[.203,.142],[.296,-.033]
 ];
 const simple=[full[0],full[2],full[4],full[6],full[7]];
+const curbProfile=[-.394,-.37,-.049,-.008,.091,.128,.284,.472];
+const farProfile=[-.394,-.049,.091,.284,.472];
 const aggregate=[
   [0x524e47,0x6b655f],[0xdddcd8,0x978e82],[0x675e53,0x403c37],
   [0x948c80,0xe3ded4],[0xfffcf8,0xffffff],[0xfbf9f2,0xe2ded9],[0xd1cfc4,0x746957]
@@ -166,28 +170,28 @@ function section(w,a,profile){
   });
 }
 function strip(m,a,b,A,B,run,length,fine,joint=false){
-  const bands=fine?aggregate:distant;
+  const bands=fine?aggregate:distant,profile=fine?curbProfile:farProfile;
   const flip=a.nx*(b.z-a.z)-a.nz*(b.x-a.x)<0;
   const factor=.944+.068*irregular(a.x*.22,a.z*.34);
   const langdon=a.x> -39&&a.x<93&&a.z>121.1&&a.z<124.7&&a.nz<-.91;
+  const median=a.x> -53.2&&a.x< -49.1&&a.z>428.4&&a.z<431.1;
   for(let i=0;i<bands.length;i++){
     const [c,d]=bands[i];
     const l=A[i],u=A[i+1],r=B[i],v=B[i+1];
-    const width=Math.hypot(l[0]-u[0],l[1]-u[1],l[2]-u[2]);
     const begin=m.tile.length;
-    const tile=joint?3:37;
-    const paint=langdon&&(fine?i>=3&&i<=5:i===2);
+    const paint=(langdon||median)&&(fine?i>=3&&i<=5:i===2);
+    const tile=joint?finish.joint:paint?finish.ochre:finish.curb;
     const k=joint?[.93,.887,.81]:shade(paint?0xe69831:c,factor);
     const end=joint?k:shade(paint?0xffc255:d,factor);
-    const vertical=i*.15;
+    const vertical=profile[i],height=profile[i+1];
     const dx=u[0]-l[0],dy=u[1]-l[1],dz=u[2]-l[2];
     const X=r[0]-l[0],Y=r[1]-l[1],Z=r[2]-l[2];
     let nx=Y*dz-Z*dy,ny=Z*dx-X*dz,nz=X*dy-Y*dx;
     const scale=(flip?-1:1)/(Math.hypot(nx,ny,nz)||1);
     const n=[nx*scale,ny*scale,nz*scale];
-    const s=run*.63,t=s+length*.63,w=width*.63;
+    const s=joint?0:run,t=joint?1:s+length;
     m.v(l,n,k,s,vertical,tile);m.v(r,n,k,t,vertical,tile);
-    m.v(v,n,end,t,vertical+w,tile);m.v(u,n,end,s,vertical+w,tile);
+    m.v(v,n,end,t,height,tile);m.v(u,n,end,s,height,tile);
     m.idx.push(begin,begin+1,begin+2,begin,begin+2,begin+3);
     if(fine&&i===3){
       // For the depth pass only the raised part casts a useful shadow.
@@ -218,7 +222,8 @@ function clip(poly,u,v,b){
   }
   return out;
 }
-function drape(m,w,poly,h,c,tile=37,scale=1.94){
+function drape(m,w,poly,h,c,tile=37,scale=1.94,frame=null){
+  if(m.ink&&tile===37)tile=finish.ink;
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
   for(const [x,z] of poly){
     left=Math.min(left,x);right=Math.max(right,x);
@@ -228,7 +233,8 @@ function drape(m,w,poly,h,c,tile=37,scale=1.94){
     if(points.length<3)return;
     const base=m.tile.length;
     for(const [x,z] of points){
-      m.v([x,w.altitude(x,z)+h,z],[0,1,0],c,x/scale,z/scale,tile);
+      const uv=frame&&frame(x,z);
+      m.v([x,w.altitude(x,z)+h,z],[0,1,0],c,uv?uv[0]:x/scale,uv?uv[1]:z/scale,tile);
     }
     for(let i=2;i<points.length;i++)m.idx.push(base,base+i-1,base+i);
   }
@@ -254,46 +260,35 @@ function patch(m,w,x,z,u,v){
       drape(m,w,[map(l,b),map(r,b),map(r,a),map(l,a)],h,shade(color,1),tile);
       return;
     }
+    if(m.ink&&tile===37)tile=finish.ink;
     m.quad(p(l,b,h),p(r,b,h),p(r,a,h),p(l,a,h),color,tile,(r-l)*.85,(b-a)*.85,
       x*.21+l*.85,z*.21-b*.85);
   }
   return {p,rect};
 }
-function grate(m,w,x,z,nx,nz){
-  const {rect}=patch(m,w,x,z,nz,-nx);
-  rect(-.41,.41,-.418,-.024,.032,0x695a4b);
-  rect(-.378,.378,-.403,-.033,.036,0x292725);
-  rect(-.344,.344,-.367,-.067,.039,0x100f0c,0);
-  rect(-.35,.35,-.228,-.204,.042,0x817568);
-  for(let i=-6;i<=6;i++){
-    const a=i*.054;
-    rect(a-.013,a+.013,-.377,-.055,.046,0x70665b);
-    rect(a+.006,a+.013,-.377,-.055,.048,0xa5927c);
-  }
-  for(const j of [-1,1])for(const k of [-1,1]){
-    const a=j*.357,b=-.216+k*.148;
-    rect(a-.008,a+.008,b-.009,b+.009,.045,0xb0a79b);
-  }
+// A projected local rectangle preserves its material coordinates across
+// every clipped ground triangle. Axes are along and across the street.
+function plate(m,w,x,z,u,v,s,t,h,color,finish,normalized=false,unit=1){
+  const at=(a,b)=>[x+u*a-v*b,z+v*a+u*b];
+  const frame=(a,b)=>[
+    ((a-x)*u+(b-z)*v)/(normalized?s:unit),
+    ((b-z)*u-(a-x)*v)/(normalized?t:unit)
+  ];
+  drape(m,w,[at(-s,t),at(s,t),at(s,-t),at(-s,-t)],h,shade(color,1),finish,1,frame);
 }
+
 function apron(m,w,x,z,nx,nz,large){
-  const {rect,p}=patch(m,w,x,z,nz,-nx);
+  const {rect}=patch(m,w,x,z,nz,-nx);
   const hw=large?2.13:1.16;
-  rect(-hw,hw,-.022,1.12,.017,0xf3efe7);
-  // Two panels with a joint, fixing bolts and truncated warning domes.
+  plate(m,w,x+.549*nx,z+.549*nz,nz,-nx,hw,.571,.017,0xf3efe7,finish.threshold,true);
+  // Truncated domes, fixing bolts and the bevels of the two panels share
+  // a single relief finish, saving hundreds of small triangles per ramp.
   const n=large?1.912:.962;
   rect(-n,n,.074,.721,.022,0x625148);
   for(const side of large?[-3,-1,1,3]:[-1,1]){
     const s=side*.475;
-    rect(s-.47,s+.47,.085,.71,.025,side===1?0xba5c42:0xb95b40);
-    for(let i=-5;i<=5;i++)for(let j=0;j<7;j++){
-      const a=s+i*.081,b=.153+j*.081;
-      const A=p(a-.019,b,.031),B=p(a,b+.02,.033),C=p(a+.019,b,.035),D=p(a,b-.02,.033);
-      m.tri(A,B,D,0x7d3929);m.tri(B,C,D,0xc2724f);
-    }
-    for(const i of [-1,1])for(const j of [-1,1]){
-      const a=s+i*.44,b=.397+j*.265;
-      rect(a-.011,a+.011,b-.011,b+.011,.033,0x5d4636,0);
-    }
+    const A=x+nz*s+nx*.3975,B=z-nx*s+nz*.3975;
+    plate(m,w,A,B,nz,-nx,.47,.3125,.025,side===1?0xc46e53:0xc3684f,finish.dome);
   }
 }
 function crossings(m,w,chain,cross,placed){
@@ -314,7 +309,18 @@ function crossings(m,w,chain,cross,placed){
     }
   }
 }
-function curb(m,w,chain,fine){
+// Do not place ironwork or a leaf pile across a sharp break in grade.
+// The traced curb can bridge the corner of a steep terrain triangle or
+// round an inside bend outside both original carriageway footprints.
+function levelChannel(w,roads,A,B){
+  if(Math.abs(A[2][1]-A[1][1]-.007)>.048||Math.abs(B[2][1]-B[1][1]-.007)>.048)return false;
+  const a=A[1],b=B[2];
+  const x=(a[0]+b[0])*.5,z=(a[2]+b[2])*.5;
+  const h=(a[1]+b[1])*.5-w.altitude(x,z);
+  return h>.0005&&h<.039&&roads.some(t=>project(t,x,z)<-.112)
+}
+
+function curb(m,w,chain,fine,roads){
   const profile=fine?full:simple;
   let run=0,next=1.3+irregular(chain[0].x,chain[0].z)*2.9;
   let A=section(w,chain[0],profile);
@@ -332,35 +338,67 @@ function curb(m,w,chain,fine){
         next=run+3.82+irregular(a.x,a.z)*.55;
       }
       strip(m,a,b,A,B,start,run+length-start,fine);
-      if(fine&&a.rise===1&&b.rise===1&&length>1&&a.nx*b.nx+a.nz*b.nz>.999){
-        const score=irregular(a.x,b.z)*.82+length*.06;
-        if(score>best){
+      if(fine&&a.rise===1&&b.rise===1&&a.nx*b.nx+a.nz*b.nz>.997&&levelChannel(w,roads,A,B)){
+        const span=run+length-start;
+        gutterLitter(m,A,B,span,m.trees);
+        // Favor the low point of a long straight section. A new panel
+        // needs room for the frame on both sides of the iron throat.
+        const score=irregular(a.x,b.z)*.54+span*.128-.27*(a.y+b.y-chain[0].y*2);
+        if(span>1.063&&score>best){
           best=score;
-          drain=[(a.x+b.x)*.5,(a.z+b.z)*.5,a.nx,a.nz];
+          drain={A,B,length:span,nx:a.nx,nz:a.nz,slotted:irregular(a.z,b.x)>.22};
         }
       }
     }
     A=B;run+=length;
   }
-  if(drain&&run>11&&irregular(chain[0].x,chain[0].z)<run/49)grate(m,w,...drain);
+  if(drain&&run>11&&irregular(chain[0].x,chain[0].z)<run/49){
+    inlet(m,drain);
+    gutterLitter(m,drain.A,drain.B,drain.length,m.trees,true);
+  }
 }
-function lid(m,w,x,z){
-  const {p,rect}=patch(m,w,x,z,.8,.6);
-  const at=(a,r,h)=>p(Math.cos(a)*r,Math.sin(a)*r,h);
-  const disc=p(0,0,.024),n=20,angle=2*Math.PI/n;
-  for(let i=0;i<n;i++){
-    const a=i*angle,b=a+angle;
-    for(const [r,s,h,c] of [[.386,.342,.014,0x6c645c],[.342,.297,.021,0x50453b],[.297,.279,.026,0x241f1c]]){
-      m.quad(at(a,r,h),at(b,r,h),at(b,s,h),at(a,s,h),c,37,.12,r-s,0,0,[0,1,0]);
+function lid(m,w,x,z,u,v,unit=1,mapped=false){
+  const variant=irregular(x,z);
+  if(!mapped&&variant>.58){
+    const length=.772+.63*irregular(x+18,z-.23);
+    plate(m,w,x+.119*u,z+.119*v,u,v,length,.672,.009,
+      variant>.87?0xd1ccd1:0xedeced,finish.mend,true);
+  }
+  // Leave some older covers turned a little in their collars.
+  const a=variant*1.421;
+  plate(m,w,x,z,Math.cos(a),Math.sin(a),.433*unit,.433*unit,.017,0xd9d4ce,finish.lid,false,unit);
+}
+
+// Covers and the dark rectangular repair on the north approach, estimated
+// from UW–Madison's Aug. 13, 2025 overhead photograph of the junction.
+// Align the four crossing bands and use offsets from the two curb faces.
+const parkCovers=[
+  [-.4,418.89,1],[8.39,410.52,.78],
+  [-48.67,406.45,.69],[-48.58,417.84,.74],
+  [-58.68,418.11,.74],[-60.47,417.39,.692],
+  [-76.95,416.32,1.016],[-91.57,414.31,.946],
+  [-93.94,414.27,.973],[-95,405.46,.735]
+];
+function foundry(m,w,x,z,inside){
+  if(x>=-128&&x<32&&z>=352&&z<448){
+    for(const [a,b,r] of parkCovers)if(inside(a,b))lid(m,w,a,b,1,0,r,true);
+    if(inside(-46.6,393.5)){
+      plate(m,w,-46.6,393.5,.089,.996,1.316,.932,.009,0xa19ea3,finish.mend,true);
     }
-    m.tri(disc,at(b,.279,.026),at(a,.279,.026),0x675749,37,.2,.25);
+    if(inside(-48.62,431.03)){
+      // Flush combination catch basin immediately behind the stop bar.
+      plate(m,w,-48.62,431.03,.9999,-.014,.471,.492,.009,0xaeaead,finish.mend,true);
+      plate(m,w,-48.62,431.03,.9999,-.014,.385,.388,.019,0xe6e7e8,finish.square);
+    }
   }
-  for(let i=-3;i<=3;i++){
-    const b=.067*i,d=Math.sqrt(.248**2-b*b);
-    rect(-d,d,b-.011,b+.011,.03,0x796c5c);
-    rect(b-.006,b+.006,-d,d,.032,0x958878);
-  }
-  for(const i of [-1,1])rect(i*.205-.022,i*.205+.022,-.013,.013,.035,0x201d19,0);
+  // Small patches near older service entries. A flat overlay leaves
+  // lane markings, curb ramps and tire contact at their original grade.
+  for(const [a,b,u,v,s,t,c] of [
+    [96.32,126.83,.9998,.02,.623,1.471,0xc7c3c2],
+    [133.68,131.51,.9997,.026,1.174,.541,0xe1dfdf],
+    [-51.81,118.74,-.015,1,1.118,.594,0xe0d8d1],
+    [-51.52,181.61,-.016,1,.513,2.014,0xd0cccb]
+  ])if(inside(a,b))plate(m,w,a,b,u,v,s,t,.009,c,finish.mend,true);
 }
 function pavement(t,a,b,left,right){
   function edge(s,r){
@@ -417,13 +455,13 @@ function arrows(m,w,x,z,u,v,shared=false){
     const delta=width*.5/(Math.hypot(c-a,d-b)||1),s=(c-a)*delta,t=(d-b)*delta;
     const h=.024;
     m.quad(p(a-t-s,b+s-t,h),p(c-t+s,d+s+t,h),p(c+t+s,d-s+t,h),p(a+t-s,b-s-t,h),
-      pen,37,.32,.13,a,b,[0,1,0]);
+      pen,finish.ink,.32,.13,a,b,[0,1,0]);
   }
   function ring(s,t,width,length,thick,count){
     const at=(angle,r)=>p(s+length*Math.cos(angle)*r,t+width*Math.sin(angle)*r,.025);
     for(let i=0;i<count;i++){
       const a=2*Math.PI*i/count,b=2*Math.PI*(i+1)/count;
-      m.quad(at(a,1),at(b,1),at(b,thick),at(a,thick),pen,37,.12,.12,s,t,[0,1,0]);
+      m.quad(at(a,1),at(b,1),at(b,thick),at(a,thick),pen,finish.ink,.12,.12,s,t,[0,1,0]);
     }
   }
   // Side view of a cyclist and both wheels, longitudinally stretched
@@ -474,10 +512,32 @@ function stencil(m,w,x,z,u,v,word){
     }
   }
 }
+// North Park has dedicated turning lanes on each side of University.
+// Draw a US turn arrow with its shaft displaced from the lane center,
+// the wide tip in the turn direction and a swept heel at the elbow.
+// Split the stencil along the actual slope, as for the bordering stripes.
+function turnArrow(m,w,x,z,u,v,turn){
+  const at=(s,t)=>[x+u*s-v*turn*t,z+v*s+u*turn*t];
+  const ink=shade(ivory,1.166);
+  const fill=(...points)=>drape(m,w,points,.018,ink,finish.ink);
+  fill(at(-1.75,-.398),at(.12,-.398),at(.12,-.641),at(-1.75,-.641));
+  const elbow=(j,r)=>{
+    const a=j*Math.PI/10;
+    return at(.12+Math.sin(a)*r,.011-Math.cos(a)*r)
+  };
+  for(let j=0;j<5;j++){
+    fill(elbow(j,.409),elbow(j,.652),elbow(j+1,.652),elbow(j+1,.409))
+  }
+  const tip=at(.65,.993);
+  fill(at(.772,.011),at(1.664,-.047),tip);
+  fill(at(.529,.011),at(.772,.011),tip);
+  fill(at(-.393,-.047),at(.529,.011),tip);
+}
+
 // The Park Street intersection includes a westbound bus lane, a bicycle
 // pocket between turning lanes and an eastbound protected cycle track.
 function parkJunction(m,w,x,z){
-  if(x>60||x< -128||z<352||z>416)return;
+  if(x>60||x< -128||z<352||z>448)return;
   const owns=(a,b)=>a>=x&&a<x+size&&b>=z&&b<z+size;
   const green=0x56b377;
   if(owns(-75,407)){
@@ -489,6 +549,14 @@ function parkJunction(m,w,x,z){
     stencil(m,w,-77.72,406.62,u,v,'ONLY');
     arrows(m,w,-73.93,408.83,u,v);
   }
+  // Reference UW overhead from Aug 2025. The southbound turn bay is
+  // on the far side of the green bike pocket (OSM way 102199572).
+  if(owns(-56.47,394.7))turnArrow(m,w,-56.47,394.7,.091,.99585,1);
+  // Northbound drivers in the left lane turn west onto University.
+  // Keep the front arrow beyond the catch basin and stop line.
+  if(owns(-47.75,435.1))turnArrow(m,w,-47.75,435.1,.01995,-.9998,-1);
+  if(owns(-48.06,450.7))turnArrow(m,w,-48.06,450.7,.01995,-.9998,-1);
+  if(owns(-48.15,455.18))stencil(m,w,-48.15,455.18,.01995,-.9998,'ONLY');
   if(owns(-51,423)){
     const {rect}=patch(m,w,-51.07,423.31,.99974,.0224);
     rect(-11.48,11.47,-1.07,1.07,.017,0x8ec959);
@@ -543,32 +611,14 @@ function libraryBeds(m,w,x,z){
   }
 }
 
-// Isolated chips let the original asphalt show at worn paint edges.
-// Align each chip with world-space pavement grain and keep the same
-// pattern when the neighboring tile is regenerated.
-function chip(m,w,t,s,r,major,minor,h,sign){
-  const point=(a,b)=>{
-    const X=t.a+t.u*(s+a*major)-t.v*(r+b*minor*sign);
-    const Z=t.b+t.v*(s+a*major)+t.u*(r+b*minor*sign);
-    return [X,w.altitude(X,Z)+h,Z];
+// Marking coordinates stay continuous along each stroke. Abrasion and
+// oblique chips belong to the paint surface instead of raised triangles.
+function stripeBand(m,w,t,a,b,offset,width,h,ink){
+  const frame=(x,z)=>{
+    const u=x-t.a,v=z-t.b;
+    return [u*t.u+v*t.v,(v*t.u-u*t.v-offset)*2/width]
   };
-  const base=m.tile.length;
-  for(const [a,b] of [[-1,0],[-.33,.64],[.058,.51],[.37,1],[1,.15],[.044,-.206]]){
-    const p=point(a,b);
-    m.v(p,[0,1,0],[1.13,1.14,1.15],p[0]/3.62,p[2]/3.62,3);
-  }
-  for(let i=1;i<5;i++)m.idx.push(base+5,base+i-1,base+i);
-}
-function wear(m,w,t,a,b,offset,width){
-  for(let j=1.627*Math.ceil((a+t.start)/1.627)-t.start;j<b;j+=1.627){
-    const seed=irregular(j+t.a+offset*.73,t.b+offset*2.7);
-    if(seed<.36)continue;
-    const edge=seed<.69?1:-1;
-    const k=irregular(t.b+j,t.a+.395*offset);
-    const major=.027+.108*k,minor=.012+.032*seed;
-    chip(m,w,t,j,offset-width*.461*edge,major,minor,.015,edge);
-    if(seed>.82)chip(m,w,t,j+.18,offset-width*.362*edge,major*.32,minor*.57,.015,edge);
-  }
+  drape(m,w,pavement(t,a,b,offset-width*.5,offset+width*.5),h,ink,finish.stripe,1,frame);
 }
 
 const roadTint=[.962,.982,.994];
@@ -582,8 +632,7 @@ function markings(m,w,x,z,roads,cross,bars){
     const white=shade(ivory,1.185+.082*irregular(t.a,t.b));
     const yellow=shade(0xfebc53,1.199+.057*irregular(t.a,t.b));
     const stripe=(a,b,o,width,ink=white)=>{
-      drape(m,w,pavement(t,a,b,o-width*.5,o+width*.5),.012,ink,37,1.68);
-      if(m.fine)wear(m,w,t,a,b,o,width);
+      stripeBand(m,w,t,a,b,o,width,.012,ink);
     };
     function dashed(a,b,o,width,ink,repeat=11.6,length=3.07){
       for(let j=repeat*Math.floor((t.start+a)/repeat)-t.start;j<b;j+=repeat){
@@ -606,6 +655,14 @@ function markings(m,w,x,z,roads,cross,bars){
       if(cycle&&!shared){
         if(bus){
           for(const j of [-1,1])stripe(a,b,cycle+j*.739,.123);
+          // A narrow red stripe borders the bus lane either side of the
+          // painted BUS ONLY pocket. Keep both bike lane lines in place.
+          if(t.u<-.994&&t.r>6){
+            for(const [lo,hi] of [[-145,-83.2],[-35,71]]){
+              const start=Math.max(a,(hi-t.a)/t.u),end=Math.min(b,(lo-t.a)/t.u);
+              if(end-start>.043)stripe(start,end,cycle+.893,.163,shade(0xc43130,1.016))
+            }
+          }
         }else{
           const edge=t.r-Math.min(1.66,t.r*.39);
           stripe(a,b,edge,.123);
@@ -632,7 +689,7 @@ function markings(m,w,x,z,roads,cross,bars){
     intervals(x,z,t,(a,b)=>roads.some(s=>project(s,a,b)<.04),(a,b,street)=>{
       const band=pavement(t,a,b,-half-.137,half+.137);
       if(!street){
-        drape(m,w,band,.011,[.99,.994,1.025]);
+        drape(m,w,band,.011,[.99,.994,1.025],finish.threshold);
         return;
       }
       if(t.style==='no')return;
@@ -645,19 +702,16 @@ function markings(m,w,x,z,roads,cross,bars){
       drape(m,w,band,.008,roadTint,3,3.62);
       if(ladder||t.style==='lines')for(const j of [-1,1]){
         const offset=j*(half-.064);
-        drape(m,w,pavement(t,a,b,offset-.069,offset+.069),.016,shade(0xeeeae1,1.132));
+        stripeBand(m,w,t,a,b,offset,.138,.016,shade(0xeeeae1,1.132));
       }
       if(t.style==='lines')return;
       for(let i=Math.floor(t.start+a)-t.start;i<b;i++){
         const lo=Math.max(a,i+.016),hi=Math.min(b,i+.453);
         if(hi-lo<.006)continue;
         const white=shade(0xf2f4fb,1.112+.185*irregular(t.a+i,t.b));
-        drape(m,w,pavement(t,lo,hi,-half,half),.014,white,37,1.6);
-        if(m.fine&&hi-lo>.21)for(let d=-half+.19;d<half;d+=.57){
-          const k=irregular(t.a+i+d,t.b+i*1.51);
-          if(k<.26)continue;
-          chip(m,w,t,k>.59?hi-.043:lo+.043,d,.056,.181*k,.018,k>.59?-1:1);
-        }
+        const frame=(x,z)=>[(z-t.b)*t.u-(x-t.a)*t.v,
+          (2*((x-t.a)*t.u+(z-t.b)*t.v)-lo-hi)/(hi-lo)];
+        drape(m,w,pavement(t,lo,hi,-half,half),.014,white,finish.stripe,1,frame);
       }
     });
   }
@@ -668,6 +722,7 @@ function markings(m,w,x,z,roads,cross,bars){
 }
 function paint(m,w,x,z,roads,access){
   const inside=(a,b)=>a>=x&&a<x+size&&b>=z&&b<z+size;
+  foundry(m,w,x,z,inside);
   for(const t of roads){
     if(t.length<6)continue;
     const clear=(a,b,pad)=>!roads.some(s=>s.p!==t.p&&project(s,a,b)<pad)
@@ -675,7 +730,9 @@ function paint(m,w,x,z,roads,access){
     const offset=t.r*.35;
     for(let j=27+Math.ceil((t.start-27)/91)*91-t.start;j<t.length;j+=91){
       const a=t.a+t.u*j-t.v*offset,b=t.b+t.v*j+t.u*offset;
-      if(inside(a,b)&&clear(a,b,1.5))lid(m,w,a,b);
+      if(!inside(a,b)||!clear(a,b,1.5))continue;
+      if(t.name==='University Avenue'&&a>=-108&&a<18)continue;
+      lid(m,w,a,b,t.u,t.v);
     }
     const {paired,cycle,shared,bus,split}=t.lanes;
     if(!cycle)continue;
@@ -805,25 +862,32 @@ function stairWall(m,w,p){
   }
 }
 
-function build(w,light,x,z,fine,bars){
+function build(w,light,x,z,fine,bars,street){
   const {roads,access}=lines(w,x,z);
   if(!roads.length)return null;
   const chains=trace(roads,x,z);
   const cross=access.filter(t=>t.k===5&&dist(t.p[0],t.p[1],t.p.at(-2),t.p.at(-1))>3.55);
   const m=new Batch(),placed=[];
-  m.shadow=[];m.fine=fine;
+  m.shadow=[];m.ink=true;
+  if(fine){
+    m.trees=[];
+    for(const t of w.treesGrid.near(x+16,z+16,33)){
+      if(!t[3]&&Math.abs(t[0]-x-16)<32&&Math.abs(t[1]-z-16)<32)m.trees.push(t)
+    }
+  }
   markings(m,w,x,z,roads,cross,bars);
   parkJunction(m,w,x,z);
+  m.ink=false;
   libraryBeds(m,w,x,z);
   if(x===-64&&z===224)lowerBascom(m,w);
   for(const chain of chains){
     for(const a of chain)grade(w,a,access);
     if(fine)crossings(m,w,chain,cross,placed);
-    curb(m,w,simplify(chain,fine),fine);
+    curb(m,w,simplify(chain,fine),fine,roads);
   }
   if(fine)paint(m,w,x,z,roads,access);
   if(!m.idx.length)return null;
-  const mesh=m.mesh(light.solid,false);
+  const mesh=m.mesh(street,false);
   mesh.name='Madison curbs and streetwork';
   if(m.shadow.length){
     const g=new T.BufferGeometry();
@@ -847,6 +911,7 @@ export class Roadside {
     this.bars=approaches(world);
     stairBarriers(world);
     this.light=light;
+    this.street=streetMaterial(light);
     this.active=new Map();
     this.jobs=[];
     this.x=Infinity;this.z=Infinity;
@@ -890,7 +955,7 @@ export class Roadside {
       const {x:a,z:b,key,fine}=this.jobs.shift();
       const old=this.active.get(key);
       if(old)this.remove(key,old);
-      const mesh=build(this.world,this.light,a,b,fine,this.bars);
+      const mesh=build(this.world,this.light,a,b,fine,this.bars,this.street);
       if(mesh)this.group.add(mesh);
       this.active.set(key,{mesh,fine});
       if(mesh||old?.mesh)changed=true;

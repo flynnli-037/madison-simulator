@@ -11,9 +11,12 @@ import {RidingCourse} from './life-riding.js';
 import * as tailor from './life-tailor.js';
 import {portrait as faceModel,longHair,faceAnchors} from './life-portrait.js';
 import {skinVertex,skinFragment} from './life-surface.js';
+import {Visitor,visitorFor} from './life-visitor.js';
+import {headwear} from './life-hair.js';
 
-// One skinned mesh per person, including their clothes, pack, and bicycle.
-// The limbs are driven by their contact points on the ground or pedals.
+// The shared visitor mesh and its optional bag, bicycle or cup follow
+// the same world-space contact targets. Retain the procedural fallback
+// for tests and data sets without the imported visitor library.
 const joints=['base','body','head','lthigh','lshin','lshoe','larm','lfore',
   'rthigh','rshin','rshoe','rarm','rfore','front','rear','pedal','steer'];
 const sides=[['l',-1],['r',1]];
@@ -214,7 +217,7 @@ function hand(m,side,skin,detail,ride,cup,seated=false){
   if(high)m.oval(...tip,.0096,.0098,.01,skin,6,4);
   if(seated)m.at()
 }
-function silhouette(style,ride,detail,coffee,seated){
+function silhouette(style,ride,detail,coffee,seated,accessories=false){
   const close=detail>0,high=detail===2;
   const sizes=[],m=new Batch(),r=random(style*571),coat=coats[style%coats.length];
   const hat=hats[style];
@@ -223,63 +226,77 @@ function silhouette(style,ride,detail,coffee,seated){
   const part=key=>sizes.push([joints.indexOf(key),m.tile.length]);
   const n=close?9:6;
   const torso=m.tile.length;
-  part('body');
-  m.oval(0,.001,-.018,.172,.133,.118,shade(pants,.77),n,4,close?tailor.denim:0);
-  if(close)tailor.jacket(m,coat,bag,style,high,seated);
-  else distantJacket(m,coat,bag,style,seated);
-  tailor.fitJacket(m,torso,style);
-  part('head');
-  if(close)faceModel(m,face,hair,hat,style,ride,high);
-  else distantPortrait(m,face,hair,hat,style,ride);
-  for(const [s,side] of sides){
-    const thigh=m.tile.length;
-    if(close){
-      part(s+'thigh');tailor.leg(m,pants,style,side,false,high);
-      part(s+'shin');tailor.leg(m,pants,style,side,true,high);
-      tailor.fitLimb(m,thigh,style,false);
-      part(s+'shoe');tailor.trainer(m,shoes,style,high);
-      if(ride)m.box(0,-.098,.068,.104,.023,.071,0x242225);
-      const sleeve=m.tile.length;
-      part(s+'arm');tailor.sleeve(m,coat,style,side,false,high);
-      part(s+'fore');tailor.sleeve(m,coat,style,side,true,high);
-      tailor.fitLimb(m,sleeve,style,true);
-      if(!ride&&!seated)part(wristKey(side));
-      tailor.mark(m,ride?tailor.leather:tailor.skin,()=>hand(m,side,face,detail,ride,coffee&&s==='l'&&!seated,seated));
-      continue
+  if(accessories){
+    if(accessories.pack){
+      part('body');tailor.backpack(m,bag,high,style,accessories.fit)
     }
-    part(s+'thigh');
-    loft(m,pants,n,[
-      [-.052,.084,.087,0,.72],[.088,.096,.109,0,.94],[.218,.082,.095,0,1.08],
-      [.365,.069,.074,0,.99],[.448,.067,.068,0,.84],[.484,.055,.054,0,.88]
-    ]);
-    part(s+'shin');
-    loft(m,pants,n,[
-      [-.03,.061,.065,0,.91],[.059,.067,.071,0,1.03],[.168,.063,.072,.01,.94],
-      [.334,.054,.056,0,1.04],[.402,.06,.063,0,.92],[.456,.049,.047,0,.81]
-    ]);
-    tailor.fitLimb(m,thigh,style,false);
-    part(s+'shoe');
-    loft(m,shoes,n,[
-      [-.063,.057,.137,.06,.81],[-.039,.063,.143,.064],[.004,.058,.131,.056,1.06],
-      [.024,.054,.087,.01,1.04],[.046,.054,.055,-.012,.86]
-    ]);
-    m.oval(0,-.063,.062,.061,.023,.148,0xe7e3d8,n,4);
-    if(ride)m.box(0,-.098,.068,.104,.023,.071,0x242225);
-    const arm=m.tile.length;
-    part(s+'arm');
-    const sleeve=style%5===1?shade(coat,.84):coat;
-    loft(m,sleeve,n,[
-      [-.053,.039,.043,0,1.05],[-.007,.073,.081,0,1.06],[.064,.071,.083],
-      [.267,.059,.065,0,.93],[.334,.062,.063,0,.84]
-    ]);
-    part(s+'fore');
-    loft(m,sleeve,n,[
-      [-.03,.053,.058],[.058,.062,.067],[.159,.054,.06,0,1.04],[.239,.052,.053,0,.91],
-      [.264,.043,.041,0,.76],[.28,.042,.041,0,.83]
-    ]);
-    tailor.fitLimb(m,arm,style,true);
-    if(!ride&&!seated)part(wristKey(side));
-    hand(m,side,face,detail,ride,coffee&&s==='l'&&!seated,seated)
+    if(accessories.helmet){
+      part('head');
+      const color=[0x515960,0x984239,0xb6b3ae,0x364959,0x303739][style%5];
+      headwear(m,color,style,true,close,accessories.helmet)
+    }
+    if(ride)for(const [s] of sides){
+      part(s+'shoe');m.box(0,-.098,.068,.104,.023,.071,0x242225)
+    }
+  }else{
+    part('body');
+    m.oval(0,.001,-.018,.172,.133,.118,shade(pants,.77),n,4,close?tailor.denim:0);
+    if(close)tailor.jacket(m,coat,bag,style,high,seated);
+    else distantJacket(m,coat,bag,style,seated);
+    tailor.fitJacket(m,torso,style);
+    part('head');
+    if(close)faceModel(m,face,hair,hat,style,ride,high);
+    else distantPortrait(m,face,hair,hat,style,ride);
+    for(const [s,side] of sides){
+      const thigh=m.tile.length;
+      if(close){
+        part(s+'thigh');tailor.leg(m,pants,style,side,false,high);
+        part(s+'shin');tailor.leg(m,pants,style,side,true,high);
+        tailor.fitLimb(m,thigh,style,false);
+        part(s+'shoe');tailor.trainer(m,shoes,style,high);
+        if(ride)m.box(0,-.098,.068,.104,.023,.071,0x242225);
+        const sleeve=m.tile.length;
+        part(s+'arm');tailor.sleeve(m,coat,style,side,false,high);
+        part(s+'fore');tailor.sleeve(m,coat,style,side,true,high);
+        tailor.fitLimb(m,sleeve,style,true);
+        if(!ride&&!seated)part(wristKey(side));
+        tailor.mark(m,ride?tailor.leather:tailor.skin,()=>hand(m,side,face,detail,ride,coffee&&s==='l'&&!seated,seated));
+        continue
+      }
+      part(s+'thigh');
+      loft(m,pants,n,[
+        [-.052,.084,.087,0,.72],[.088,.096,.109,0,.94],[.218,.082,.095,0,1.08],
+        [.365,.069,.074,0,.99],[.448,.067,.068,0,.84],[.484,.055,.054,0,.88]
+      ]);
+      part(s+'shin');
+      loft(m,pants,n,[
+        [-.03,.061,.065,0,.91],[.059,.067,.071,0,1.03],[.168,.063,.072,.01,.94],
+        [.334,.054,.056,0,1.04],[.402,.06,.063,0,.92],[.456,.049,.047,0,.81]
+      ]);
+      tailor.fitLimb(m,thigh,style,false);
+      part(s+'shoe');
+      loft(m,shoes,n,[
+        [-.063,.057,.137,.06,.81],[-.039,.063,.143,.064],[.004,.058,.131,.056,1.06],
+        [.024,.054,.087,.01,1.04],[.046,.054,.055,-.012,.86]
+      ]);
+      m.oval(0,-.063,.062,.061,.023,.148,0xe7e3d8,n,4);
+      if(ride)m.box(0,-.098,.068,.104,.023,.071,0x242225);
+      const arm=m.tile.length;
+      part(s+'arm');
+      const sleeve=style%5===1?shade(coat,.84):coat;
+      loft(m,sleeve,n,[
+        [-.053,.039,.043,0,1.05],[-.007,.073,.081,0,1.06],[.064,.071,.083],
+        [.267,.059,.065,0,.93],[.334,.062,.063,0,.84]
+      ]);
+      part(s+'fore');
+      loft(m,sleeve,n,[
+        [-.03,.053,.058],[.058,.062,.067],[.159,.054,.06,0,1.04],[.239,.052,.053,0,.91],
+        [.264,.043,.041,0,.76],[.28,.042,.041,0,.83]
+      ]);
+      tailor.fitLimb(m,arm,style,true);
+      if(!ride&&!seated)part(wristKey(side));
+      hand(m,side,face,detail,ride,coffee&&s==='l'&&!seated,seated)
+    }
   }
   if(coffee){
     // The cup stays upright as the free hand gestures.
@@ -293,7 +310,7 @@ function silhouette(style,ride,detail,coffee,seated){
     // The hands pivot with the bars. The sleeve reaches each cuff
     // through the same wrist constraint used to pose the elbows.
     part('steer');
-    for(const s of [-1,1]){
+    if(!accessories)for(const s of [-1,1]){
       m.oval(s*.239,1.09,.431,.051,.034,.052,0x323234,high?9:6,4,tailor.leather);
       if(!high)continue;
       for(let j=0;j<4;j++){
@@ -320,11 +337,13 @@ function segment(bone,p,q,L){
   const across=v3.crossVectors(along,axis).normalize();
   bone.makeBasis(across,along.multiplyScalar(1/L),axis).setPosition(p)
 }
-function flex(first,last,a,b,l0,l1,sign){
+function flex(first,last,a,b,l0,l1,sign,swivel=0){
   const v=v4.subVectors(b,a),d=v.length();
   const t=clamp((l0*l0-l1*l1+d*d)/(2*d),0,l0);
   const h=Math.sqrt(Math.max(.0003,l0*l0-t*t));
-  const joint=v5.set(0,v.z,-v.y).normalize().multiplyScalar(sign*h).addScaledVector(v,t/d).add(a);
+  const joint=v5.set(0,v.z,-v.y).normalize().multiplyScalar(sign*h);
+  if(swivel)joint.applyAxisAngle(v1.copy(v).normalize(),swivel);
+  joint.addScaledVector(v,t/d).add(a);
   segment(first,a,joint,l0);segment(last,joint,b,l1)
 }
 // Fit a hand to the webbing above its buckle, then solve the arm toward
@@ -333,7 +352,10 @@ function holdStrap(actor,side,shoulder,phase,breath,upper,lower,palm){
   const {body}=actor.matrices;
   const breadth=tailor.build(actor.style),length=tailor.jacketLength(actor.style);
   const shift=.005*Math.cos(phase*2)+.003*breath;
-  const wrist=new V(side*.163*breadth,.39*length+shift,.185+.056*(breadth-1)+.003*breath).applyMatrix4(body);
+  const buckle=actor.visitor?.fit?.buckle;
+  const wrist=buckle?new V(side*(buckle[0]+.036),buckle[1]+shift,buckle[2]+.061+.003*breath):
+    new V(side*.163*breadth,.39*length+shift,.185+.056*(breadth-1)+.003*breath);
+  wrist.applyMatrix4(body);
   const limb=v4.subVectors(wrist,shoulder);
   const t=.5*(1+(.31**2-.279**2)/limb.lengthSq());
   const h=Math.sqrt(Math.max(.001,.31**2-t*t*limb.lengthSq()));
@@ -345,6 +367,16 @@ function holdStrap(actor,side,shoulder,phase,breath,upper,lower,palm){
   palm.setPosition(v1.setFromMatrixColumn(palm,1).multiplyScalar(-.279).add(wrist))
 }
 const feet=[new V(),new V()],pivots=[new V(),new V()];
+function landmark(actor,side,style,breath){
+  const body=actor.matrices.body;
+  const rig=actor.visitor;
+  const p=rig?(side?rig.shoulder[side<0?0:1]:rig.head).clone():
+    side?new V(side*.198*tailor.build(style),.514*tailor.jacketLength(style),0):
+      new V(0,.621*tailor.jacketLength(style),.006);
+  p.y+=(side?.003:.0034)*breath;
+  if(!side&&!actor.seated)p.z+=.0029*breath;
+  return p.applyMatrix4(body)
+}
 // Seated students rest their forearms on the round tabletop. Measure all
 // furniture in world units so feet, elbows and cups stay put across sizes.
 function sit(actor,t,w){
@@ -353,10 +385,11 @@ function sit(actor,t,w){
   const breathing=actor.u.motion.value.y;
   const turn=.049*Math.sin(.691*t)+look*.332;
   const lean=(style===14?.286:style===10?.254:style%2?.117:.194)+.034*Math.sin(.723*t+style);
-  const hips=new V(0,seat+.102,.005);
+  const support=actor.visitor?.seating;
+  const hips=new V(0,seat+.102+(support?.lift||0),.005);
   const shoulderRoll=.024*Math.sin(t*.917)-.029*Math.cos(style)-look*.074;
   m.body.makeRotationFromEuler(actor.euler.set(lean,turn,shoulderRoll,'YXZ')).setPosition(hips);
-  const neck=new V(0,.621*tailor.jacketLength(style)+.0034*breathing,.006).applyMatrix4(m.body);
+  const neck=landmark(actor,0,style,breathing);
   const talk=actor.u.focus.value.z;
   const nod=.029*Math.sin(1.53*t)+talk*.011+actor.manner.nod+.016*Math.sin(3.12*t+style);
   const aside=Math.abs(actor.u.motion.value.w);
@@ -371,7 +404,7 @@ function sit(actor,t,w){
     ankle.y+=(w.floor(X,Z)-actor.mesh.position.y)/scale;
     flex(m[s+'thigh'],m[s+'shin'],pivot,ankle,.459,.447,1);
     m[s+'shoe'].makeRotationY(side*.117).setPosition(ankle);
-    const shoulder=new V(side*.198*tailor.build(style),.514*tailor.jacketLength(style)+.003*breathing,0).applyMatrix4(m.body);
+    const shoulder=landmark(actor,side,style,breathing);
     const reach=(depth-.432)/scale;
     const resting=style%2?-.018:.025,drift=.014*Math.sin(.83*t+side);
     const wrist=new V(side*(.093+resting+drift),table+.0415,reach+side*.031+resting);
@@ -384,6 +417,17 @@ function sit(actor,t,w){
       wrist.z-=.069*gesture
     }
     const upper=m[s+'arm'],lower=m[s+'fore'];
+    if(support){
+      const [clearance,swivel,,setback=0]=support.arms[side<0?0:1];
+      const lap=style%2&&!actor.coffee&&side<0;
+      const gesture=side>0?actor.manner.gesture:0;
+      wrist.y=(lap?seat:table)+clearance+(style%2?.132:.098)*gesture;
+      wrist.z-=setback;
+      if(actor.visitor.cup&&side<0)wrist.set(-.196,table+clearance,(depth-.34)/scale);
+      flex(upper,lower,shoulder,wrist,.31,.279,-1,side*swivel);
+      lower.multiply(wristRoll.makeRotationY(-.46*gesture));
+      continue
+    }
     flex(upper,lower,shoulder,wrist,.31,.279,-1);
     // For a relaxed, backward lean the fingertips extend below the wrist.
     // Raise that hand slightly to retain contact with the tabletop.
@@ -406,7 +450,7 @@ function sit(actor,t,w){
       flex(upper,lower,shoulder,wrist,.31,.279,-1)
     }
   }
-  if(actor.coffee)m.pedal.identity().setPosition(-.18,table+.063,(depth-.252)/scale)
+  if(actor.coffee)m.pedal.identity().setPosition(-.18,table+.063,(depth-(support?.222:.252))/scale)
 }
 function pose(actor,entry,w,time){
   const {travel,grade}=entry;
@@ -420,7 +464,7 @@ function pose(actor,entry,w,time){
     m.steer.makeRotationY(steering).setPosition(-.426*Math.sin(steering),0,.426*(1-Math.cos(steering)))
   }
   const phase=walk?(offset/walk.stride+walk.phase)*TAU:offset*TAU/(1.33+.033*(style%5));
-  const drive=offset*1.74,hand=.514;
+  const drive=offset*1.74;
   const sway=idle?.029*Math.tanh(2.59*Math.sin(.567*offset))+.019*Math.cos(style):ride?.016*Math.sin(drive):-walk.sway*Math.sin(phase-.12);
   const fwd=idle?.038+.023*Math.sin(.613*offset)+.008*breath:ride?.519+.006*breath:walk.lean+.013*Math.cos(phase*2)+.247*grade;
   const turn=idle?.08*Math.sin(.76*offset):ride?.024*Math.cos(drive):-(walk.grip?.064:.108)*Math.cos(phase-.212)+.013*Math.sin(3.1*seconds);
@@ -451,10 +495,14 @@ function pose(actor,entry,w,time){
     }
   }
   const roll=walk?sway*.594-.006*Math.sin(phase-.54)+.008*walk.grip:sway*.4;
-  m.body.makeRotationFromEuler(actor.euler.set(fwd,turn,roll,'YXZ')).setPosition(hips);
-  const neck=new V(0,.621*tailor.jacketLength(style)+.0034*breath,.006+.0029*breath).applyMatrix4(m.body);
+  // A cyclist leading a tight bend with the shoulders can keep both
+  // hands on the swept bar without stretching the outside forearm.
+  const turning=ride&&!!actor.visitor;
+  const bearing=turn+(turning ? .69*actor.steering : 0);
+  m.body.makeRotationFromEuler(actor.euler.set(fwd,bearing,roll,turning?'XYZ':'YXZ')).setPosition(hips);
+  const neck=landmark(actor,0,style,breath);
   let glance=aside*(ride?.109:idle?.19:entry.path.lakeside?.349:.264);
-  if(ride)glance+=actor.steering*.31;
+  if(ride)glance+=actor.steering*(turning ? .773 : .31);
   if(walk&&entry.d<18){
     // Look into the next bend before the shoulders turn.
     const p=lanePoint(entry.path,entry.agent,travel+1.26);
@@ -469,13 +517,15 @@ function pose(actor,entry,w,time){
     const [s,side]=sides[j],ankle=feet[j];
     const pivot=pivots[j];pivot.y+=hips.y;
     flex(m[s+'thigh'],m[s+'shin'],pivot,ankle,.459,.447,1);
-    const shoulder=new V(side*.198*tailor.build(style),hand*tailor.jacketLength(style)+.003*breath,0).applyMatrix4(m.body);
+    const shoulder=landmark(actor,side,style,breath);
     if(ride){
-      const wrist=new V(side*.238,1.098,.409).applyMatrix4(m.steer);
+      const wrist=actor.visitor?new V(side*.231,1.102,.396):new V(side*.238,1.098,.409);
+      wrist.applyMatrix4(m.steer);
       flex(m[s+'arm'],m[s+'fore'],shoulder,wrist,.31,.279,-1)
     }else if(idle&&actor.coffee&&j===0){
-      const wrist=new V(-.136,1.17+.041*Math.sin(1.41*offset),.227);
-      flex(m[s+'arm'],m[s+'fore'],shoulder,wrist,.31,.279,-1);
+      const height=actor.visitor?1.219:1.17;
+      const wrist=new V(-.136,height+.041*Math.sin(1.41*offset),.227);
+      flex(m[s+'arm'],m[s+'fore'],shoulder,wrist,.31,.279,-1,actor.visitor?-.165:0);
       const grip=new V(.037,.335,.001).applyMatrix4(m.lfore);
       m.front.copy(m.lfore);
       m.pedal.makeRotationX(.026).setPosition(grip)
@@ -561,7 +611,7 @@ function route([code,width,,name,p],seed){
     const phase=((i+.12+r()*.56)/count)*length;
     let start=phase;
     if(i%2===1)start=2*length+PI*lane-start;
-    agents.push({ride,seed:seed+i,style,scale,speed,start,lane})
+    agents.push({ride,seed:seed+i,style,scale,speed,start,lane,shoreSlot:shore?i:undefined})
   }
   const path={line,length,agents,shore,plaza,lakeside:name==='Howard Temin Lakeshore Path'};
   for(const a of agents)if(a.ride){
@@ -657,12 +707,18 @@ export class People{
     this.shadows=new Footprints(scene,light);this.lastX=Infinity;this.lastZ=Infinity;
     this.fragment=skinFragment;
   }
-  model(actor,detail){
-    const {style,ride,coffee,seated}=actor,key=(style*2+Number(ride))*3+detail+(coffee?192:0)+(seated?384:0);
+  model(actor,detail,accessories=false){
+    const {style,ride,coffee,seated}=actor;
+    // Only accessory batches and procedural fallback meshes are resident
+    // in this cache. Imported bodies and both index buffers stay shared.
+    const batch=accessories?(actor.recumbent?2304:actor.visitor.pack?768:1536):0;
+    const variant=(style*2+Number(ride))*3+detail+(coffee?192:0)+(seated?384:0)+batch;
+    // Webbing is fitted to the individual coat, including the shore cast.
+    const key=accessories?actor.source.id+'-'+variant:variant;
     let model=this.geometry.get(key);
     if(model)this.geometry.delete(key); // Refresh its position in LRU order.
     else{
-      model=silhouette(style,ride,detail,coffee,seated);
+      model=silhouette(style,ride,detail,coffee,seated,accessories&&actor.visitor);
       this.geometryBytes+=modelBytes(model)
     }
     this.geometry.set(key,model);
@@ -674,8 +730,14 @@ export class People{
     // The current detail change is still being assigned. Also pin every
     // actor in the grace period, even invisible instances sharing a model.
     const pinned=new Set([fresh]);
-    for(const actor of this.active.values())pinned.add(actor.mesh.geometry);
-    for(const child of this.group.children)pinned.add(child.geometry);
+    for(const actor of this.active.values()){
+      pinned.add(actor.mesh.geometry);
+      if(actor.props)pinned.add(actor.props.geometry)
+    }
+    for(const child of this.group.children){
+      pinned.add(child.geometry);
+      for(const extra of child.children)pinned.add(extra.geometry)
+    }
     for(const [key,g] of this.geometry){
       if(pinned.has(g))continue;
       this.geometry.delete(key);
@@ -692,11 +754,37 @@ export class People{
       anchors:{value:new T.Vector4(...faceAnchors(agent.style))},
       motion:{value:new T.Vector4(agent.style,0,0,0)}};
     const shader=material(u,skinVertex,this.fragment);
-    const mesh=new T.Mesh(this.model(agent,detail),shader);
+    const source=visitorFor(this.light,agent);
+    const mesh=new T.Mesh(source?.geometry||this.model(agent,detail),shader);
     mesh.scale.setScalar(agent.scale);
     mesh.name=agent.ride?'Cyclist':agent.seated?'Seated student':'Walker';this.group.add(mesh);
     const walk=agent.ride||agent.idle?null:gait(agent);
-    return {...agent,mesh,matrices,walk,manner:manner(agent),u,euler:new T.Euler(),close:detail>0,detail}
+    const actor={...agent,mesh,matrices,walk,manner:manner(agent),u,euler:new T.Euler(),close:detail>0,detail,
+      source,shader};
+    if(source)this.dress(actor,detail);
+    return actor
+  }
+  dress(actor,detail){
+    const {mesh,source,shader}=actor;
+    actor.close=detail>0;actor.detail=detail;
+    if(!source){
+      mesh.geometry=this.model(actor,detail);
+      mesh.material=shader;
+      if(actor.props)actor.props.visible=false;
+      return
+    }
+    actor.visitor??=new Visitor(source,actor);
+    mesh.geometry=detail?source.geometry:source.distant||source.geometry;
+    mesh.material=actor.visitor.shader;
+    if(actor.visitor.pack||actor.coffee||actor.ride||actor.recumbent){
+      const extras=this.model(actor,detail,true);
+      if(!actor.props){
+        actor.props=new T.Mesh(extras,shader);
+        actor.props.name='Student accessories';mesh.add(actor.props)
+      }
+      actor.props.geometry=extras;
+      actor.props.visible=true
+    }
   }
   update(camera,time,dt,quality){
     const {x,z}=camera.position,w=this.w;
@@ -775,7 +863,7 @@ export class People{
         actor=this.outfit(agent,detail);
         this.active.set(agent,actor)
       }else if(actor.detail!==detail){
-        actor.close=close;actor.detail=detail;actor.mesh.geometry=this.model(actor,detail)
+        this.dress(actor,detail)
       }
       const mesh=actor.mesh;
       mesh.visible=true;mesh.position.set(X,y,Z);
@@ -790,14 +878,18 @@ export class People{
       mesh.rotation.set(agent.ride?-Math.atan(grade):0,Math.atan2(dx,dz)-side,
         agent.ride?-entry.lean+side*.124:0,'YXZ');
       actor.u.alpha.value=fade;
-      pose(actor,entry,w,time);this.shadows.place(w,entry,actor);
+      pose(actor,entry,w,time);
+      actor.visitor?.update(actor,grade);
+      this.shadows.place(w,entry,actor);
       actor.lastSeen=time;actor.seen=true;current.push(entry)
     }
     for(const [agent,actor] of this.active){
       if(!actor.seen){
         actor.mesh.visible=false;
         if(Math.abs(time-actor.lastSeen)>1.9){
-          this.group.remove(actor.mesh);actor.mesh.material.dispose();this.active.delete(agent)
+          this.group.remove(actor.mesh);
+          actor.shader.dispose();actor.visitor?.shader.dispose();
+          this.active.delete(agent)
         }
       }
       actor.seen=false
@@ -809,3 +901,6 @@ export class People{
 }
 
 
+
+// The same arm reach, gait and body proportions animate remote students.
+export {pose as animateStudent,flex as reachTarget,landmark as shoulderPoint};

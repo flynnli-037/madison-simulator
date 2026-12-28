@@ -41,7 +41,8 @@ assert.equal(cursor,end,'Corrupt ZIP index');
 for(const file of ['public/world/campus.gz','public/world/height.gz','public/world/backdrop.gz','public/world/light.gz','public/world/groves.gz','public/world/afternoon.gz','public/art/afternoon.webp','public/art/treeline-late.webp',
   'public/art/treeline.webp','public/art/perennials.webp','public/art/close.webp','public/art/close-maps.webp',
   'public/credits.txt','public/art/terrace.png','public/art/relief.webp','public/art/woodland.gz','public/art/woodland.webp',
-  'src/main.js','README.md','package.json','package-lock.json','scripts/package.mjs','tests/portable.mjs']){
+  'server/meeting.js','server/local.mjs','server/site.js','drizzle/0000_rooms.sql','scripts/build-rooms.mjs',
+  'vite.rooms.config.js','src/room-wire.js','src/friend-room.js','public/world/visitors.gz','src/district-worker.js','src/ray-worker.js','src/ray-shader.js','src/main.js','README.md','package.json','package-lock.json','scripts/package.mjs','tests/portable.mjs']){
   assert(names.has(file),'Missing '+file)
 }
 for(const dep of ['three','lucide','@fontsource-variable/dm-sans','@fontsource-variable/fraunces']){
@@ -66,13 +67,14 @@ try{
   const context=await browser.newContext({viewport:{width:910,height:560},offline:true,serviceWorkers:'block'});
   const page=await context.newPage();
   let url=pathToFileURL(path).href;
+  const trace=process.env.RT==='on';
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,900))});
   page.on('request',req=>{
     if(req.url()!==url&&!/^(blob|data):/.test(req.url()))requests.push(req.url().slice(0,200))
   });
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(trace?130000:60000);
   try{
     await page.goto(url)
   }catch(error){
@@ -102,6 +104,7 @@ try{
   }
   await page.keyboard.press('Escape');
   await click('#tools [data-do=options]');
+  if(trace)await page.selectOption('#rays','on');
   await page.selectOption('#sunlight','afternoon');
   await page.waitForFunction(()=>!document.querySelector('#sunlight')?.disabled,null,{timeout:60000});
   assert.equal(await page.locator('#sunlight-status').textContent(),'');
@@ -128,6 +131,12 @@ try{
   const png=readFileSync(await photo.path());
   assert.equal(png.readUInt32BE(0),0x89504e47);
   assert(png.length>12000,'Expected a detailed scene in the saved photo');
+  const workers=await Promise.all(page.workers().filter(w=>w.url().startsWith('blob:')).map(w=>w.evaluate(()=>self.name)));
+  if(await page.evaluate(()=>(navigator.deviceMemory||4)>=3)){
+    assert(workers.includes('Campus geometry'),'Offline campus generation worker failed')
+  }
+  if(trace)assert(workers.includes('Local reflections'),'Offline ray tracing worker failed');
+  console.log('Running offline workers',workers);
   assert.deepEqual(requests,[],'Unexpected resources requested while offline');
   assert.deepEqual(errors,[],'Browser errors');
   console.log('Verified offline launch, walk, bike, map travel, light switching, About downloads and photo capture.')

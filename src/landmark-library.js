@@ -1,12 +1,15 @@
 // State Street, looking north. The survey's small arc marks the revolving
 // door at ground level. See tests/library-references.md.
+import {memorialWall} from './building-langdon.js';
+import {LIBRARY_EAVE,STACK_TOP} from './library-roof.js';
+import {CIVIC_STONE} from './building-masonry.js';
 import {arcade,entry,treeSeats} from './library-site.js';
 import {shrubs} from './landmark-planting.js';
 import {face,facade,shelf,belt,blade,glazing,recess} from './landmark-corridor-kit.js';
 import {capitals,GLASS,ENAMEL,CUT_STONE,GRANITE,MILK_GLASS} from './landmark-surfaces.js';
 
 const cream=0xe5dece,stone=0xd4cbb9,base=0xaaa9a3,bronze=0x25282f,
-  seam=0x938a7a,smoke=0xb1bdce,towerHeight=32.6;
+  seam=0x938a7a,smoke=0xb1bdce,towerHeight=STACK_TOP-3.45;
 
 // Two horizontal incisions in the stone cladding, spaced at floor lines.
 function courses(m,l,r,y,d=0){
@@ -16,6 +19,12 @@ function courses(m,l,r,y,d=0){
 
 // The half-round fascia, pale soffit and drum share a centreline. Keep
 // the cylindrical silhouette even when the lock rails and pulls drop out.
+function downlight(m,x,y,z,r,tint,tile){
+  // Flush downlights only expose their underside. Leave their backs
+  // and the sides embedded in the architrave out of the draw.
+  const p=i=>[x+r*Math.sin(i*Math.PI/5),y,z+r*Math.cos(i*Math.PI/5)];
+  for(let i=1;i<9;i++)m.tri(p(0),p(i+1),p(i),tint,tile)
+}
 function vestibule(m){
   const lod=m.buildingLod,n=[24,12,6][lod],top=2.79;
   function point(i,y,r){
@@ -43,8 +52,8 @@ function vestibule(m){
   }
   if(!lod)for(let i=1;i<6;i++){
     const [x,y,z]=point(i*4,top,2.012);
-    m.cyl(x,y-.012,z,.104,.022,0x726d64,10);
-    m.cyl(x,y-.025,z,.077,.014,0xffecbe,10,.077,MILK_GLASS)
+    downlight(m,x,y-.021,z,.104,0x726d64,ENAMEL);
+    downlight(m,x,y-.032,z,.077,0xffecbe,MILK_GLASS)
   }
   // Side doors are flush with the footway, with no stair or sill.
   for(const s of [-1,1]){
@@ -66,7 +75,7 @@ function vestibule(m){
 }
 
 function entrance(m,b){
-  const lod=m.buildingLod,top=b[4],a=entry.angle;
+  const lod=m.buildingLod,top=LIBRARY_EAVE,a=entry.angle;
   m.at(entry.x,b[3],entry.z,a);
   const left=-27.4/Math.cos(a),right=21.1/Math.cos(a);
   // The tall narrow returns of the original library give way to the
@@ -77,7 +86,7 @@ function entrance(m,b){
     face(m,l,r,.74,4.02,cream,GRANITE,-.12);
     courses(m,l,r,.69,-.12)
   }
-  face(m,left,right,4.02,top,cream,GRANITE,-.12);
+  face(m,left,right,4.02,top,cream,CIVIC_STONE,-.12);
   for(const u of [left,right])m.box(u,.5*top-.5,-.066,.035,top+1,.16,cream,CUT_STONE);
   for(const [l,r,d] of entry.recesses){
     const back=lod?-.12:-d;
@@ -90,7 +99,7 @@ function entrance(m,b){
     }
   }
   for(const [l,r] of [[left,-3.17],[3.17,right]]){
-    for(const y of [4.78,8.92,13.06,17.2,21.34,24.6])courses(m,l,r,y,-.12);
+    for(const y of [4.78,8.92,13.06,16.62,19.17])courses(m,l,r,y,-.12);
     if(!lod)for(let u=l+2;u<r;u+=2.03)face(m,u,u+.017,4.02,top,0xb9af9f,0,-.108)
   }
   // Southwest corner and clerestory above the entrance.
@@ -100,14 +109,14 @@ function entrance(m,b){
     if(!lod)for(const s of [-1,1])blade(m,x+s*.68,.16,5.37,top-1.92,.092,stone,CUT_STONE,-.12)
   }
   for(const [l,r] of [[-18.1,-4.16],[4,18.22]]){
-    glazing(m,l,r,21.72,23.92,-.081,12,1,smoke);
-    belt(m,l-.22,r+.22,21.57,21.71,.136,stone,CUT_STONE,-.12)
+    glazing(m,l,r,top-3.52,top-1.32,-.081,12,1,smoke);
+    belt(m,l-.22,r+.22,top-3.67,top-3.53,.136,stone,CUT_STONE,-.12)
   }
   for(const side of [-1,1]){
     const x=side*2.92;
     m.box(x,(top+.75)/2,.025,.66,top-.75,.5,cream,CUT_STONE);
     m.box(x,.025,.025,.66,1.45,.5,base,GRANITE);
-    for(const y of [4.78,8.92,13.06,17.2,21.34,24.6])courses(m,x-.33,x+.33,y,.275)
+    for(const y of [4.78,8.92,13.06,16.62,19.17])courses(m,x-.33,x+.33,y,.275)
   }
   for(let j=0;j<2;j++){
     const y=5.31+4.14*j;
@@ -136,7 +145,7 @@ function stacks(m,len,south){
   face(m,0,len,4.81,bottom,stone,GRANITE);
   face(m,0,first,bottom,head,stone,GRANITE);
   face(m,last,len,bottom,head,stone,GRANITE);
-  face(m,0,len,head,towerHeight,stone,GRANITE);
+  face(m,0,len,head,towerHeight,stone,CIVIC_STONE);
   if(!south)glazing(m,first,last,7.01,8.12,.025,24,1,smoke);
   for(let i=0;i<n;i++){
     const l=first+step*i,r=l+step-.81;
@@ -152,6 +161,7 @@ function stacks(m,len,south){
     if(!lod)for(let j=1;j<=3;j++)courses(m,r,r+.81,bottom+3.377*j-.8)
   }
   glazing(m,.99,len-1,29.91,31.23,.022,Math.round(len/1.48),1,smoke);
+  glazing(m,.99,len-1,34.22,35.54,.022,Math.round(len/1.48),1,smoke);
   if(lod===2)return;
   belt(m,0,len,towerHeight-.14,towerHeight+.025,.074,0xa29d92);
   for(const y of [5.13,6.69,10.37,23.16,26.89,28.97,31.65])courses(m,0,len,y);
@@ -203,7 +213,7 @@ function colonnade(m){
       m.panel(mid,3.509,-.457,span,.051,cream);
       m.tri([mid-.186,3.482,-.456],[mid,3.303,-.456],[mid+.186,3.482,-.456],cream);
       face(m,u,u+.022,1,h,0x8e8174,0,-depth+.008);
-      m.cyl(mid,h-.017,-2.14,.121,.042,0xe8e3cc,10,.121,MILK_GLASS)
+      downlight(m,mid,h-.038,-2.14,.121,0xe8e3cc,MILK_GLASS)
     }
   }
   if(!lod)plaque(m,(posts.at(-1)+posts.at(-2))/2)
@@ -213,21 +223,28 @@ function planters(m,w,lod){
   if(lod===2)return;
   for(const [i,[x,z]] of treeSeats.entries()){
     m.at(x,w.altitude(x,z),z);
-    const n=lod?10:24;
+    const n=lod?10:20;
     m.cyl(0,.062,0,1.17,.63,0xa29584,n,1.18,GRANITE,false);
-    m.cyl(0,.382,0,1.29,.16,0xc6b8a4,n,1.27,GRANITE);
-    m.cyl(0,.465,0,.923,.012,0x65503a,n);
+    m.cyl(0,.382,0,1.29,.16,0xc6b8a4,n,1.27,GRANITE,false);
+    // Construct only the exposed ring and soil, with a single top.
+    const p=(i,y,r)=>[r*Math.sin(2*i*Math.PI/n),y,r*Math.cos(2*i*Math.PI/n)];
+    for(let k=0;k<n;k++){
+      const a=p(k,.462,.923),b=p(k+1,.462,.923);
+      m.tri([0,.47,0],a,b,0x65503a);
+      m.quad(a,p(k,.462,1.27),p(k+1,.462,1.27),b,0xc6b8a4,GRANITE)
+    }
     if(!lod)for(const s of [-1,1])shrubs(m,w,0,s*.408,1.14,3,.54,972+i*3+s,.46)
   }
 }
 
 export function librarySouth(m,b,w,lod){
-  const y=b[3],top=b[4],p=b[6][0];
+  const y=b[3],top=LIBRARY_EAVE,p=b[6][0];
   // From the Langdon Street side around to the Lake Street service court.
   // Keep the survey outline and the original tiled windows on these returns.
   m.at();
   m.flat([p.slice(0,60)],y+top,0xc6bdb3,10,4.25);
   for(let i=10;i<=24;i++){
+    if(memorialWall(m,b,w,i))continue;
     const {len,foot}=facade(m,b,w,i);
     face(m,0,len,foot,.28,base,GRANITE);
     if(len>2.22)m.panel(len/2,(top+.28)/2,0,len,top-.28,0xfce8c9,137,Math.round(len/3.79),b[5]);

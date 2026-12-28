@@ -1,3 +1,5 @@
+import {BASCOM_STONE,SEAM_ROOF} from './building-masonry.js';
+import {cappedHip} from './building-roof.js';
 import {PI} from './geo.js';
 import {shade} from './mesh.js';
 import {hipRoof,steps,handrail,pediment,flag,leafDoor,entrance} from './landmark-kit.js';
@@ -49,7 +51,7 @@ function wing(m,w,side){
   const inner=s>0?21.742:-21.452;
   for(const [x,width,face,count] of [[out,13.181,z,3],[inner,17.314,-11.031,7]]){
     const d=face+12.394;
-    m.box(x,7.028,face-d*.5,width,17.383,d,buff,9,3.271);
+    m.box(x,7.028,face-d*.5,width,17.383,d,buff,BASCOM_STONE,3.271);
     m.box(x,15.707,face-d*.5,width+.111,1.092,d+.188,ivory,CUT_STONE);
     m.box(x,16.243,face-d*.5,width+.471,.183,d+.591,ivory,CUT_STONE);
     m.box(x,6.09,face-.017,width+.105,.389,.517,0xb69775,CUT_STONE);
@@ -200,7 +202,7 @@ function portico(m,w){
   pediment(m,0,15.577,1.092,15.414,3.307,ivory);
   for(const s of [-1,1]){
     const u=[s*7.853,15.706,1.138],v=[0,19.074,1.138],a=[0,19.074,-8.535],b=[s*7.853,15.706,-8.535];
-    if(s<0)m.quad(u,v,a,b,slate,13,3,4);else m.quad(b,a,v,u,slate,13,3,4);
+    if(s<0)m.quad(u,v,a,b,slate,SEAM_ROOF,3,4);else m.quad(b,a,v,u,slate,SEAM_ROOF,3,4);
     if(!near)continue;
     for(let j=0;j<21;j++){
       const d=.269+j*.338;
@@ -222,11 +224,11 @@ function portico(m,w){
 function mainBlock(m){
   const near=!m.buildingLod,far=m.buildingLod===2;
   const face=-7.901;
-  m.box(0,8.908,-17.956,26.212,20.453,20.077,buff,9,3.257);
+  m.box(0,8.908,-17.956,26.212,20.453,20.077,buff,BASCOM_STONE,3.257);
   m.box(0,15.756,-18.024,26.511,1.14,20.449,ivory,CUT_STONE);
   m.box(0,19.184,-18.025,26.703,.447,20.548,ivory,CUT_STONE);
-  hipRoof(m,0,19.39,-17.989,26.921,21.056,4.253,0xe4e5e3,13,.91);
-  m.box(0,17.506,-61.09,10.77,2.58,9.54,buff,9,3.44);
+  cappedHip(m,0,19.39,-17.989,26.921,21.056,4.253,0xdadcde,SEAM_ROOF,.91);
+  m.box(0,17.506,-61.09,10.77,2.58,9.54,buff,BASCOM_STONE,3.44);
   hipRoof(m,0,18.71,-61.09,11.06,9.81,1.71);
   if(far)return;
   shelf(m,0,15.211,face+.036,26.682,.531,ivory,1);

@@ -2,17 +2,21 @@ import * as T from 'three';
 import {Grid,dist,clamp} from './geo.js';
 import {release} from './mesh.js';
 import {buildGround} from './ground.js';
+import {WalkField} from './walk-surface.js';
 import {cityBlock} from './architecture.js';
 import {updateCanopy} from './near-canopy.js';
 import {stand} from './foliage.js';
 import {subdivide} from './partitions.js';
+import {drawDistrict,standGroups,groupStands} from './district-packets.js';
 
 /** Ground, buildings and trees have independent chunk sizes. The nearest
  * detail is always built first. Subsequent changes are spread over frames. */
 export class WorldStream{
-  constructor(scene,w,light,q=1){
+  constructor(scene,w,light,q=1,queue=null){
+    this.queue=queue;
     this.scene=scene;this.w=w;this.light=light;this.quality=q;
     this.active=new Map();this.jobs=[];
+    this.walk=new WalkField();
     this.forests=new Map();this.dirtyForests=new Set();
     this.blocks=new Grid(128);this.stands=new Grid(48);
     for(const b of w.buildings){
@@ -35,6 +39,7 @@ export class WorldStream{
     this.lastX=Infinity;this.lastZ=Infinity;
   }
   schedule(px,pz,camera=null){
+    this.walk.update(this.w,px,pz);
     // A long lens resolves foliage, paths and buildings far outside the
     // walker's normal detail rings. Grow those rings only inside a cone
     // around the lens. Reuse this selection for small changes in aim.
@@ -49,6 +54,7 @@ export class WorldStream{
     this.lastX=px;this.lastZ=pz;
     const w=this.w,q=this.quality;
     const [minX,minZ,maxX,maxZ]=w.bounds;
+    const waiting=new Map(this.jobs.map(job=>[job.id,job]));
     this.jobs=[];const needed=new Set();
     const scan=(kind,size,normalMax,ranges,grid)=>{
       const max=!level?normalMax:Math.max(normalMax,kind==='b'?730+level*269:kind==='t'?507+level*133:581+level*128);
@@ -74,7 +80,11 @@ export class WorldStream{
         const id=kind+i+'_'+j,old=this.active.get(id);
         const lod=(close?extra:ranges).filter(r=>d>=r).length;
         needed.add(id);
-        if(!old||lod!==old.lod)this.jobs.push({id,kind,items,x,z,d,lod});
+        if(!old||lod!==old.lod){
+          const prior=waiting.get(id);
+          if(prior&&prior.lod===lod){prior.d=d;this.jobs.push(prior)}
+          else this.jobs.push({id,kind,items,x,z,d,lod})
+        }
       }
     };
     scan('g',128,q===0?520:q===1?815:1090,[q===0?36:72,238,505]);
@@ -84,6 +94,7 @@ export class WorldStream{
     for(const [id,entry] of this.active){
       if(!needed.has(id))this.drop(id,entry)
     }
+    this.queued=false
   }
   // Merge distant canopy sprites into 144 m cells. Small 48 m cells
   // remain the unit of streaming so walking between the two levels of
@@ -119,16 +130,23 @@ export class WorldStream{
     }
     this.dirtyForests.clear()
   }
-  build({kind,id,x,z,lod,items}){
+  build(job){
+    const {kind,id,x,z,lod,items}=job;
     const prev=this.active.get(id);
     if(prev)this.drop(id,prev);
     if(kind==='t'&&lod===2)return this.queueCanopy(x,z,id,items);
     const w=this.w,l=this.light;
     let node;
-    if(kind==='g')node=buildGround(w,l,x,z,lod);
+    if(kind==='g')node=buildGround(w,l,x,z,lod,this.walk);
+    else if('packet' in job)node=drawDistrict(job,job.packet,w,l);
     else if(kind==='b'){
       const block=cityBlock(items,w,l,lod);
-      node=lod===0?subdivide(block,26):block;
+      node=lod===0?subdivide(block,26):block
+    }else{
+      const chunks=standGroups(items,lod);
+      node=chunks?groupStands(Array.from(chunks,list=>stand(list,w,l,lod))):stand(items,w,l,lod)
+    }
+    if(kind==='b'){
       // Select a matching initial software facade before the first
       // submission. Later camera movement uses the same distance band.
       if(lod===0&&this.light.software&&this.eye)node?.traverse(m=>{
@@ -137,17 +155,7 @@ export class WorldStream{
         if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
         if(m.geometry.boundingBox.distanceToPoint(this.eye)>58)m.material=pair.far
       })
-    }else if(lod===0&&items.length>2){
-      const chunks=new Grid(16);
-      for(const item of items)chunks.insert(item,item[0],item[1]);
-      node=new T.Group();
-      const detail=node.userData.detail=[];
-      for(const list of chunks.cells.values()){
-        const trees=stand(list,w,l,lod);
-        node.add(trees);
-        if(trees.userData.detail)detail.push(...trees.userData.detail)
-      }
-    }else node=stand(items,w,l,lod);
+    }
     if(node){node.name=id;this.scene.add(node)}
     this.active.set(id,{node,lod});
   }
@@ -175,26 +183,35 @@ export class WorldStream{
     }
     this.jobs=later;
     let start=performance.now();
-    for(let i=0;i<initial.length;i++){
-      this.build(initial[i]);
+    this.queue?.plan(initial,this.quality);
+    const total=initial.length;
+    while(initial.length){
+      const job=this.queue?this.queue.take(initial):initial.shift();
+      if(!job){await this.queue.completion;continue}
+      this.build(job);
       if(performance.now()-start>=18){
-        progress?.((i+1)/initial.length);
+        progress?.(1-initial.length/total);
         if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
         else await new Promise(resolve=>setTimeout(resolve,0));
         start=performance.now()
       }
     }
     this.flushCanopy();
-    this.cx=Infinity;
+    this.cx=Infinity;this.queued=false;
     progress?.(1)
   }
   step(x,z,sync=false,cam=null){
     this.eye=cam?.position;
     this.schedule(x,z,cam);
+    if(this.queue&&(!this.queued||sync)){
+      this.queue.plan(sync?[]:this.jobs,this.quality);
+      this.queued=true
+    }
     const start=performance.now();
     let near=false;
     while(this.jobs.length&&(sync||performance.now()-start<4)){
-      const job=this.jobs.shift();
+      const job=this.queue&&!sync?this.queue.take(this.jobs):this.jobs.shift();
+      if(!job)break;
       if(job.kind!=='g'&&job.d<99)near=true;
       this.build(job)
     }
@@ -216,7 +233,8 @@ export class WorldStream{
     for(const {node} of this.active.values())if(node)release(node);
     for(const {node} of this.forests.values())if(node)release(node);
     this.forests.clear();this.dirtyForests.clear();
-    this.active.clear();this.jobs=[];this.lastX=Infinity
+    this.active.clear();this.jobs=[];this.lastX=Infinity;
+    this.queue?.plan([],this.quality);this.queued=false
   }
 }
 

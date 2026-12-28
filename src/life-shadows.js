@@ -70,7 +70,7 @@ void main(){
   if(info.z>.5){
     vec4 hubs=texelFetch(bodies,ivec2(13,int(v.w+.5)),0);
     vec4 axes=texelFetch(bodies,ivec2(14,int(v.w+.5)),0);
-    float tires=min(wheel(hubs.xy,mat2(axes)),wheel(hubs.zw,mat2(axes)));
+    float tires=min(wheel(hubs.xy,mat2(axes)),wheel(hubs.zw,mat2(axes)/info.z));
     float frame=min(distanceTo(hubs),distanceTo(vec4(hubs.xy,silhouette.zw)))-.024;
     shadow=max(shadow,.77*(1.-smoothstep(-.026,.045,min(tires,frame))));
     float t=min(left,right);
@@ -212,7 +212,7 @@ export class Footprints{
   get u(){return -this.sun.x/this.sun.y}
   get v(){return -this.sun.z/this.sun.y}
   get late(){return 1-T.MathUtils.smoothstep(this.sun.y,.275637,.601815)}
-  place(w,{x,y,z,dx,dz,ride,fade,grade,d},actor){
+  place(w,{x,y,z,dx,dz,ride,fade,grade,d,lowCycle},actor){
     const {u,v,late,values:buffer}=this;
     if(!this.count){
       const layout=late>.28?this.afternoon:this.day;
@@ -284,13 +284,14 @@ export class Footprints{
         buffer[row+48+j]=clamp(1-gap/.119)
       }
     }
-    buffer[row+50]=ride?1:0;buffer[row+51]=fade;
+    buffer[row+50]=lowCycle?.333/.248:ride?1:0;buffer[row+51]=fade;
     if(ride){
-      segment(13,point(m.rear),point(m.front));
-      const r=.341*scale;
+      const rear=lowCycle?.rear.matrix||m.rear,front=lowCycle?.front.matrix||m.front;
+      segment(13,point(rear),point(front));
+      const r=(lowCycle?.333:.341)*scale;
       set(14,dx*r,dz*r,u*k*r,v*k*r);
       for(const j of [0,1]){
-        const pos=(j?1:-1)*.524;
+        const pos=lowCycle?(j?lowCycle.front.position.z:lowCycle.rear.position.z):(j?1:-1)*.524;
         segment(10+j,point(m.base,0,pos-.056,false),point(m.base,0,pos+.056,false))
       }
     }
@@ -394,7 +395,7 @@ export class StreetShadows{
         }
         for(const {x,z,a} of o.wheels||[])spot({x,z,a},0,0,.096,.194,-.18,.52)
       }else{
-        const radius=o.kind==='waste_basket'?.531:o.kind==='street_lamp'?.419:.195;
+        const radius=o.kind==='mall-pot'?.698:o.kind==='waste_basket'?.531:o.kind==='street_lamp'||o.kind==='mall-light'?.419:.195;
         spot(o,0,0,radius,radius,-.291,.447,radius>.32?2:1)
       }
     }

@@ -25,20 +25,23 @@ void main(){
   float value=1.;
   vec3 col;
   float grain=0.,wet=0.;
-  vec2 matUV=vec2(0.);
+  vec2 matUV=vec2(0.),castUV=p/1.469;
+  vec2 slabUV=castUV;
   bool face=id==1.||id==4.;
   if(id==3.){
     vec2 grid=mat2(.99982,-.018,.018,.99982)*p/1.817;
     vec3 sand=tex(37.,grid).rgb;
     matUV=grid;
-    vec3 fine=tex(2.,p*.726+ripple*.046).rgb;
-    vec2 castUV=p/1.469+ripple*.035;
-    vec4 slab=closeSample(5.,castUV,vP,N,.004);
-    fine=mix(fine,slab.rgb,.766);
+    vec3 fine=tex(2.,p*.726).rgb;
+    vec4 slab=closeSample(5.,slabUV,vP,N,.0032);
+    fine=mix(fine,slab.rgb,.841);
     float j=max(crack(grid.x,.0037),crack(grid.y,.0037));
     float grout=max(crack(grid.x,.0118),crack(grid.y,.0118));
-    col=mix(vec3(.73,.718,.663),mix(sand,fine,.25),.885)*vec3(1.047,1.039,1.021);
-    grain=dot(fine,vec3(.3,.59,.11))-j*.42-grout*.24;
+    col=mix(vec3(.73,.718,.663),mix(sand,fine,.483),.885)*vec3(1.047,1.039,1.021);
+    // Evaluate cavities and roughness from the scan at the displaced
+    // position. Colour variation is not a height map. Differentiating
+    // fine aggregate at high magnification used to leave 2 px speckles.
+    grain=-j*.42-grout*.24;
     value=(.962+.068*hash12(floor(grid))+.08*ripple)*(1.-.32*j-.082*grout);
   }else{
     vec2 uv=face?vec2(tile*.475,vP.y*.61):p*.514;
@@ -74,10 +77,10 @@ void main(){
   float rough=mix(min(.86,micro.b),.313,wet);
   N=texturedNormal(vP,N,matUV,micro.xy,nearStone*(id==3.?.934:.65));
   if(id==3.&&nearStone>.0){
-    vec2 castUV=p/1.469+ripple*.035;
-    vec4 grainProperties=properties(21.,castUV);
-    N=texturedNormal(vP,N,castUV,grainProperties.xy,nearStone*.569);
-    rough=mix(rough,grainProperties.b,.428*nearStone);
+    vec4 grainProperties=textureGrad(reliefMap,vec3(slabUV,21.),dFdx(castUV),dFdy(castUV));
+    N=texturedNormal(vP,N,castUV,grainProperties.xy,nearStone*.839);
+    rough=mix(rough,grainProperties.b,.674*nearStone);
+    micro.a=mix(micro.a,grainProperties.a,.681*nearStone);
   }
   N=surfaceNormal(vP,N,grain,nearStone*.0098);
   vec3 result=daylight(col,N,vP,sh,rough,.421+micro.a*.579,gloss);

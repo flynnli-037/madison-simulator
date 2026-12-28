@@ -1,7 +1,7 @@
 import {common,relief} from './light.js';
 
-// Blend neighboring segments through the knee and elbow. All of the
-// student's surfaces, including their bicycle, still use one draw call.
+// Render a visitor's accessories, including the bicycle, in one draw.
+// The procedural fallback also blends adjacent knee and elbow segments.
 export const skinVertex=`
 attribute float joint;
 attribute vec3 tint;

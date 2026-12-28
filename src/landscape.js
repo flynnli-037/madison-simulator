@@ -1,12 +1,16 @@
 import * as T from 'three';
 import {Batch,shade,unit,release} from './mesh.js';
 import {random,bbox,contains,inPolygon,clamp,TAU} from './geo.js';
-import {isShore,onTread} from './waterfront.js';
+import {isShore} from './waterfront.js';
 import {meadow,meadowMaterial} from './meadow.js';
+import {colorGrass} from './grass-field.js';
 import {LawnGround} from './lawn-ground.js';
+import {GroundView,patchView} from './ground-view.js';
 import {riverbank,pathLeaves} from './understory.js';
 import {bough} from './botany.js';
-import {material,common} from './light.js';
+import {Litter,fallMaterial,leafPockets} from './leaf-fall.js';
+import {identity} from './foliage.js';
+import {WalkDrains,gutterDrifts} from './walk-drain.js';
 
 const pos=(x,y,z,a,r,h=0)=>[x+r*Math.sin(a),y+h,z+r*Math.cos(a)];
 const litter=[0xd55516,0xf5ab21,0x963a16,0xf39b18,0xd97716,0xffbc30,0xd65914,0xb06621,0x974213,0xeda72b,0xa34314,0xd58b1f,0xdaa935];
@@ -22,50 +26,6 @@ function plant(b,x,y,z,height,width,tile,c,r,n=3){
     bough(b,base,dir,width*(.812+.263*r()),(r()-.5)*.21,shade(c,.908+.184*r()),tile,light,.087)
   }
 }
-function fallenLeaf(m,w,x,z,a,size,color){
-  if(onTread(x,z))return;
-  const c=Math.cos(a),s=Math.sin(a);
-  const kind=48+((Math.abs(Math.floor(3003*x+7501*z)))%13);
-  const tint=Array.isArray(color)?color:[((color>>16)&255)/255,((color>>8)&255)/255,(color&255)/255];
-  const stain=[.806+tint[0]*.274,.607+tint[1]*.679,.57+tint[2]*.762];
-  const u=size*(kind===58||kind===59?.383:.52),v=size*(.55+Math.abs(c)*.071),t=clamp(size*.086,.004,.012),norm=[0,1,0];
-  const p=(dx,dz,lift)=>{
-    const X=x+c*dx*u-s*dz*v,Z=z+s*dx*u+c*dz*v;
-    return [X,w.altitude(X,Z)+t+lift,Z]
-  };
-  const left=p(-1,1,t*1.32),right=p(1,1,t*1.85),tip=p(0,1,t*.07),stem=p(0,-1,t*.41);
-  const curl=unit([c*.18,.982,s*.18]),counter=unit([-c*.14,.982,-s*.14]);
-  m.quad(p(-1,-1,0),stem,tip,left,stain,kind,.5,1,0,0,curl);
-  m.quad(stem,p(1,-1,t),right,tip,shade(stain,.931),kind,.5,1,.5,0,counter)
-}
-
-// A soft, leaf-shaped contact shadow reaches under the curled sides of
-// the fallen leaves. Both passes reuse the same GPU vertices.
-function contactMaterial(light){
-  return material(light.u,`
-    attribute float tile;
-    varying float kind;
-    varying vec2 st;
-    varying vec3 loc;
-    void main(){
-      kind=tile;st=uv;loc=position-vec3(.009,.004,.002);
-      gl_Position=projectionMatrix*viewMatrix*vec4(loc,1.);
-    }`,common+`
-    varying float kind;
-    varying vec2 st;
-    varying vec3 loc;
-    void main(){
-      float d=distance(loc,cameraPosition);
-      if(d>17.)discard;
-      float level=textureSize(palette,0).x>256?4.54:3.54;
-      float a=textureLod(palette,vec3(st,kind),level).a;
-      float b=textureLod(palette,vec3(st,kind),level+.69).a;
-      float shadow=(a*.64+b*.36)*(1.-smoothstep(8.,17.,d));
-      if(shadow<.01)discard;
-      gl_FragColor=vec4(vec3(1.)-vec3(.482,.503,.54)*shadow,1.);
-    }`,{transparent:true,premultipliedAlpha:true,depthWrite:false,blending:T.MultiplyBlending})
-}
-
 function bed(b,w,x,z,r,scale){
   const a=r(),y=w.altitude(x,z);
   const kind=a<.163?74:a<.284?43:a<.447?42:a<.641?75:a<.87?41:40;
@@ -73,13 +33,21 @@ function bed(b,w,x,z,r,scale){
   const c=kind===41?randColor([0xb8c3b0,0xd3d39f,0xebab74,0xabbbb3],r):0xe1e6d0;
   plant(b,x,y,z,h,h*(kind===41?1.39:1.025),kind,c,r,kind===41?4:3)
 }
-function square(w,light,x,z,size,layer,q,turf,contact){
+function square(w,light,x,z,size,layer,q,turf,fall,parent){
   const seed=6719*x+15373*z;
   const r=random(seed+layer*772);
-  if(layer===2)return meadow(w,turf,x,z,size,q,r);
-  const ground=new Batch(),bush=new Batch();
+  if(layer===2)return colorGrass(meadow(w,turf,x,z,size,q,r));
+  const ground=layer===0?null:new Litter(x,z,size,parent),bush=new Batch();
   const covers=w.areasGrid.get(x,z).filter(a=>a[0]===5||a[0]===6);
   const trees=[...w.treesGrid.near(x+size*.5,z+size*.5,size*.5+12)];
+  if(layer===3){
+    const species=new Map();
+    leafPockets(w,x,z,size,q,trees,(u,v,a,width,col,t)=>{
+      if(t&&!species.has(t))species.set(t,identity(t).species);
+      ground.add(w,u,v,a,width,col,species.get(t),true)
+    });
+    return ground.draw(fall,x,z,size,q)
+  }
   if(layer===0){
     riverbank(w,bush,x,z);
     // Planted borders are sampled in the actual mapped garden outlines.
@@ -124,24 +92,25 @@ function square(w,light,x,z,size,layer,q,turf,contact){
   }else if(layer===1){
     pathLeaves(w,x,z,size,q,(u,v)=>{
       const color=shade(randColor(litter,r),.539+r()*.493);
-      fallenLeaf(ground,w,u,v,r()*TAU,.059+r()*.102,color);
+      ground.add(w,u,v,r()*TAU,.059+r()*.102,color);
     });
+    gutterDrifts(w,x,z,size,q,(u,v,a,width,c)=>ground.add(w,u,v,a,width,c));
     // A light scattering of curled leaves with heavier drifts under crowns.
     for(const t of trees){
       const [a,c,h,pine]=t;if(pine)continue;
-      const k=random(t.id*742+983),radius=Math.min(11,.586*h);
+      const k=random(t.id*742+983),radius=Math.min(11,.586*h),species=identity(t).species;
       const n=q===2?627:q===1?462:306;
       for(let i=0;i<n;i++){
         const angle=k()*TAU,l=radius*(.034+Math.pow(k(),.692));
         const u=a+Math.sin(angle)*l-h*.079,v=c+Math.cos(angle)*l;
         if(u<x||v<z||u>=x+size||v>=z+size||w.altitude(u,v)<.322)continue;
-        fallenLeaf(ground,w,u,v,r()*TAU,.076+r()*.117,shade(randColor(litter,r),.728+.59*r()))
+        ground.add(w,u,v,r()*TAU,.076+r()*.117,shade(randColor(litter,r),.728+.59*r()),species)
       }
     }
     for(let j=0;j<98;j++){
       const u=x+r()*size,v=z+r()*size;
       if(w.altitude(u,v)<.31)continue;
-      fallenLeaf(ground,w,u,v,r()*TAU,.072+r()*.094,randColor(litter,r))
+      ground.add(w,u,v,r()*TAU,.072+r()*.094,randColor(litter,r))
     }
   }
   const g=new T.Group();
@@ -149,11 +118,7 @@ function square(w,light,x,z,size,layer,q,turf,contact){
     const m=bush.mesh(light.plants,true);
     m.userData.depth=light.plantDepth;g.add(m)
   }
-  if(ground.idx.length){
-    const leaf=ground.mesh(light.solid,false);
-    const dark=new T.Mesh(leaf.geometry,contact);dark.userData.shared=true;
-    g.add(leaf,dark)
-  }
+  if(ground?.count)return ground.draw(fall,x,z,size,q);
   if(!g.children.length)return null;
   return g
 }
@@ -161,8 +126,10 @@ export class Landscape{
   constructor(scene,w,light){
     this.scene=scene;this.w=w;this.light=light;
     this.grade=new LawnGround();
+    this.view=new GroundView();
+    this.drains=new WalkDrains(scene,w,light.solid);
     this.turf=meadowMaterial(light,this.grade);
-    this.contact=contactMaterial(light);
+    this.fall=fallMaterial(light,this.grade);
     this.cells=new Map();this.px=this.pz=Infinity
   }
   update(x,z,q=1,sync=false){
@@ -172,6 +139,7 @@ export class Landscape{
     const all=sync||q!==this.q||Math.hypot(x-this.plantX,z-this.plantZ)>=2.45;
     this.px=x;this.pz=z;this.q=q;
     this.grade.update(this.w,x,z);
+    this.drains?.update(x,z,q);
     const jobs=[],seen=new Set();
     const layer=(size,radius,l)=>{
       for(let i=Math.floor((x-radius)/size);i<=Math.floor((x+radius)/size);i++){
@@ -186,7 +154,8 @@ export class Landscape{
     if(all){
       this.plantX=x;this.plantZ=z;
       layer(16,q===0?39:q===1?59:79,0);
-      layer(16,q===0?19:31,1)
+      layer(16,q===0?19:31,1);
+      layer(8,12.24,3)
     }
     layer(4,[8.6,10.,11.7][q],2);
     const turfPrefix=q+'-2-';
@@ -195,10 +164,19 @@ export class Landscape{
     }
     let changed=false;
     for(const [key,a,b,size,l] of jobs){
-      const m=square(this.w,this.light,a,b,size,l,q,this.turf,this.contact);
+      // The 16 m loose scatter always streams ahead of its four 8 m
+      // pockets. Reserve even the leaves just outside each pocket.
+      const parent=l===3?this.cells.get(q+'-1-'+Math.floor(a/16)+'_'+Math.floor(b/16)):null;
+      const older=parent?.userData.patch.source;
+      const m=square(this.w,this.light,a,b,size,l,q,this.turf,this.fall,older);
       this.cells.set(key,m);
+      if(m&&l){
+        m.userData.patch=patchView(m,l,q);
+        if(this.view)this.view.changed=true
+      }
       if(m){this.scene.add(m);if(!l)changed=true}
     }
+    for(const m of this.cells.values())m?.userData.detail?.(x,z);
     return changed
   }
 }

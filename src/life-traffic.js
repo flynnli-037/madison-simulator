@@ -7,16 +7,16 @@ import {motorGeometry} from './life-traffic-model.js';
 import {trafficFinish,coachSigns,roadEnvironment} from './life-traffic-surface.js';
 import {RoadShadows} from './life-traffic-shadow.js';
 
-function grade(w,v){
+export function onGrade(w,v,mesh=v.mesh){
   const {x,z,dx,dz,bus}=v;
   const a=bus?3.12:1.35,b=bus?1.052:.81;
   const h=(s,t)=>w.altitude(x+s*dx+t*dz,z+s*dz-t*dx);
   const fl=h(a,b),fr=h(a,-b),rl=h(-a,b),rr=h(-a,-b);
   const pitch=(fl+fr-rl-rr)/(4*a),roll=(fl+rl-fr-rr)/(4*b);
   const y=(fl+fr+rl+rr)*.25+.009;
-  v.pitch=pitch;v.roll=roll;
-  v.mesh.position.set(x,y,z);
-  v.mesh.rotation.set(-Math.atan(pitch),Math.atan2(dx,dz),Math.atan(roll),'YXZ')
+  if(mesh===v.mesh){v.pitch=pitch;v.roll=roll}
+  mesh.position.set(x,y,z);
+  mesh.rotation.set(-Math.atan(pitch),Math.atan2(dx,dz),Math.atan(roll),'YXZ')
 }
 
 export class Traffic{
@@ -34,13 +34,16 @@ export class Traffic{
     this.signs={value:coachSigns()};
     this.environment=roadEnvironment(this.light,this.world)
   }
-  model(v,detail){
+  geometryFor(v,detail){
     // Four silhouettes/wheel combinations share shape buffers. Paint
     // colour, headlights, brake lamps and animation are per-instance.
     const variant=v.bus?4:v.seed%3===0?v.seed%2?3:0:v.seed%2?1:2;
     const key=variant*2+Number(detail);
     if(!this.geometry.has(key))this.geometry.set(key,motorGeometry(v.bus,variant,detail));
-    const geometry=this.geometry.get(key);
+    return this.geometry.get(key)
+  }
+  model(v,detail){
+    const geometry=this.geometryFor(v,detail);
     if(!v.mesh){
       const bodyColor=v.bus?[1,1,1]:rgb(carPaint(v.seed));
       v.ride=new T.Vector4();v.shape=new T.Vector4();
@@ -105,7 +108,7 @@ export class Traffic{
       v.shape.set(hub,Number(detail),Number(!!this.environment.wallGrid.value),Number(v.bus));
       v.ride.set(v.distance/hub,v.braking,fade,opening*opening*(3-2*opening));
       v.mesh.visible=true;
-      grade(this.world,v);
+      onGrade(this.world,v);
       this.shadows.place(this.world,v,fade)
     }
     this.shadows.flush()

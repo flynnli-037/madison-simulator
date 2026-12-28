@@ -160,24 +160,25 @@ export function reliefMasks(g){
   }
   for(const [r,c] of [[17,106],[15,195],[12,112],[10,217]])disc(64,64,r,c);
   line('M6 6 H122 V122 H6 Z',181,5);
-  // Decorative strap hinge made of four opposed curls. Keep the hinge
-  // head on one side, so paired doors can use mirrored coordinates.
+  // Each leaf of the Armory doors has a pair of wrought-iron straps.
+  // Scrolls diminish in diameter from the hinge to the latch.
   cell(10);
   g.lineCap='round';
-  line('M6 65 H119 M9 43 V84',98,8);
-  line('M9 61 H118',194,2.5);
+  line('M1 64 H119 M9 53 V75',113,9);
+  line('M6 62 H119',216,1.7);
   for(const s of [-1,1]){
     g.save();g.translate(0,64);g.scale(1,s);
-    for(let x of [0,60]){
-      g.save();g.translate(x,0);
-      const arm='M3 1 C35 1 8 40 34 47 C62 58 67 16 42 14 C18 12 27 44 41 33';
-      line(arm,108,5.4);line(arm,193,2);
-      disc(41,33,5,118);
-      g.restore()
+    for(const [path,stem] of [
+      ['M1 0 C15 0 -2 52 24 54 C47 56 52 13 27 12 C10 11 9 42 25 43 C36 43 38 24 29 24 Q23 24 23 33','M18 0 Q35 0 39 22'],
+      ['M33 0 C57 0 39 38 61 38 C80 38 83 6 64 7 C52 7 52 28 61 27 Q69 27 67 17','M65 0 Q76 0 77 16'],
+      ['M72 0 Q82 0 86 16 Q91 35 103 25','M106 0 Q113 0 116 9']]){
+      line(stem,128,4.9);
+      line(path,108,5.1);line(path,211,1.46)
     }
     g.restore()
   }
-  for(const u of [11,29,49,67,101])disc(u,64,3,220);
+  disc(120,64,4.3,165);
+  for(const u of [11,29,49,67,101])disc(u,64,2.7,223);
   // One course of the projecting triangles below each tower parapet.
   cell(11);
   g.fillStyle=tone(65);g.fillRect(0,0,128,128);
@@ -197,4 +198,3 @@ export function reliefMasks(g){
   g.fillText('1893',0,14);g.restore();
   g.restore()
 }
-

@@ -1,6 +1,8 @@
+import {UNION_STONE,TILE_ROOF} from './building-masonry.js';
+import {cappedHip} from './building-roof.js';
 import {PI} from './geo.js';
 import {sash,sconce} from './landmark-openings.js';
-import {hipRoof,leafDoor,plaque,ivory,limestone} from './landmark-kit.js';
+import {leafDoor,plaque,ivory,limestone} from './landmark-kit.js';
 import {casement,shelf,metal,paint,quoins} from './landmark-masonry.js';
 import {GLASS,ENAMEL,CUT_STONE,PAVING,GLASS_BLOCK,IRON_SASH} from './landmark-surfaces.js';
 
@@ -54,13 +56,13 @@ export function theater(m,local,lod,w){
   m.box(-40.594,14.637,-31.913,27.172,25.456,13.984,wall,PAVING,1.299);
   m.box(-40.594,27.362,-31.913,27.68,.367,14.284,trim,CUT_STONE);
   m.box(-40.594,27.681,-31.913,25.859,.694,11.157,0x635f53,ENAMEL);
-  hipRoof(m,-40.594,27.994,-31.913,26.174,11.453,1.046,0x94968f,13,.966);
+  cappedHip(m,-40.594,27.994,-31.913,26.174,11.453,1.046,0x94968f,TILE_ROOF,.966);
   m.box(-40.594,24.697,-31.913,27.248,.242,14.071,block,CUT_STONE);
   m.box(-39.806,9.852,-56.199,24.263,13.512,35.183,wall,PAVING,1.294);
   m.box(-39.806,16.377,-56.199,24.489,.372,35.632,0xa6a69c,ENAMEL);
-  m.box(-36.102,9.145,-15.593,23.322,12.693,20.587,0xf6e9d2,9,3.412);
-  hipRoof(m,-36.102,15.443,-15.593,23.923,21.204,3.395,0x96a28f,13,.968);
-  m.box(-37.82,6.846,-5.387,15.572,8.297,6.551,wall,9,3.32);
+  m.box(-36.102,9.145,-15.593,23.322,12.693,20.587,0xf6e9d2,UNION_STONE,3.412);
+  cappedHip(m,-36.102,15.443,-15.593,23.923,21.204,3.395,0x96a28f,TILE_ROOF,.968);
+  m.box(-37.82,6.846,-5.387,15.572,8.297,6.551,wall,UNION_STONE,3.32);
   m.box(-37.82,10.882,-5.387,15.648,.633,6.601,block,CUT_STONE);
   m.box(-22.811,8.974,-18.867,10.989,12.411,26.34,wall,PAVING,1.396);
   m.box(-22.811,14.239,-19.371,11.167,4.938,25.542,0xf4ede3,PAVING,1.392);

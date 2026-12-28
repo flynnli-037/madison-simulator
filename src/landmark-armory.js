@@ -1,3 +1,4 @@
+import {ARMORY,TOWER_BOND,SPLIT_STONE,GAUGED_BRICK} from './building-masonry.js';
 import {PI,TAU} from './geo.js';
 import {shade,rgb} from './mesh.js';
 import {steps,leafDoor} from './landmark-kit.js';
@@ -8,15 +9,15 @@ import {GLASS,IRON_SASH,ENAMEL,OAK,CUT_STONE,TERRACOTTA,BRONZE,PAVING,MILK_GLASS
 // Conover & Porter's Armory and Gymnasium. The building is asymmetric.
 // Langdon Street meets the two-story headhouse and Alumni Park meets a
 // separate west stair hall. Both are lower than the long drill hall.
-const red=0xf6c7b7,sandstone=0xb5856b,brown=0x665044,drain=0x665643,basalt=0x966959;
-const dark=0x3b2f28,oak=0xc58955,iron=0x282321,roof=0xa9a9af;
+const red=0xf3c9bc,sandstone=0xb5856b,brown=0x665044,drain=0x665643,basalt=0x966959;
+const dark=0x383432,oak=0xd5a071,iron=0x292827,roof=0xa9a9af;
 const X=126.92,Y=2.86,Z=105.46,A=.016;
 const front=(m)=>m.at(X,Y,Z,A);
 const joint=2.183;
 const atEnd=(m,back)=>m.at(X,Y,Z,A+(back?PI:0));
 const point=(x,z)=>[X+x*Math.cos(A)-z*Math.sin(A),Z+x*Math.sin(A)+z*Math.cos(A)];
 const wall=(m,x,y,z,w,h,co=red)=>m.quad([x-w*.5,y-h*.5,z],[x+w*.5,y-h*.5,z],
-  [x+w*.5,y+h*.5,z],[x-w*.5,y+h*.5,z],co,7,w/joint,h/joint,(x-w*.5)/joint,(y-h*.5)/joint);
+  [x+w*.5,y+h*.5,z],[x-w*.5,y+h*.5,z],co,ARMORY,w/joint,h/joint,(x-w*.5)/joint,(y-h*.5)/joint);
 
 function segment(m,x,y,z,r,co,mat,count=14){
   const k=m.tile.length,c=rgb(co);
@@ -45,6 +46,15 @@ function opening(m,x,y,z,w,h,round=true,paired=false,lean=false){
   const near=!m.buildingLod&&!lean;
   if(near)m.panel(x,c,z+.017,w+.071,h+.041,0x231d16);
   m.panel(x,c,d,w-.021,h,0xe7dcd2,near?GLASS:IRON_SASH,paired?2:1,2);
+  if(lean&&!m.buildingLod){
+    for(const s of [-1,1]){
+      const a=x+s*r,b=a+s*.046;
+      m.quad([a,y,d],[a,y,z+.153],[a,t,z+.153],[a,t,d],0x763e2b,TERRACOTTA,1,1,0,0,[-s,0,0]);
+      m.panel((a+b)*.5,c,z+.153,.047,h,0xa05b41,TERRACOTTA)
+    }
+    m.panel(x,y-.056,z+.156,w+.126,.12,basalt,CUT_STONE);
+    m.panel(x,y-.143,z+.047,w+.091,.054,0x653623)
+  }
   if(round){
     segment(m,x,t,d,r,0xebdcd1,GLASS,near?11:5);
     if(!near)return;
@@ -74,17 +84,24 @@ function band(m,x,y,z,width,depth=.25,co=basalt){
 function retaining(m,x,z,w,top=1.359){
   m.box(x,(top-1.397)*.5,z-.093,w,top+1.397,.41,0xcaa590,46,1.393);
   if(m.buildingLod)return;
-  // Rusticated sandstone foundation. Alternate the vertical joints.
-  const unit=w/Math.max(1,Math.round(w/1.563));
-  const h=.463;
+  // Split-faced stone. Individual arrises run through to the recessed
+  // mortar bed. Short stones interrupt the bond near every other corner.
+  const h=.403,unit=w/Math.max(1,Math.round(w/1.236));
   for(let j=0;j<5;j++){
     const a=x-w*.5,b=x+w*.5,u=top-j*h;
-    for(let k=a-(j%2)*unit*.5;k<b-.015;k+=unit){
-      const L=Math.max(a,k),R=Math.min(b,k+unit);
-      if(R-L<.018)continue;
-      const c=shade(0x996c59,.918+.11*Math.sin(18*k));
-      m.panel((L+R)*.5,u-h*.5,z+.149,R-L-.018,h-.019,c,PAVING,(R-L)/1.325,.35);
-      m.panel((L+R)*.5,u-.016,z+.156,R-L-.018,.018,0xb78c6f,CUT_STONE)
+    const count=Math.round(w/unit)+(j%2);
+    let left=a;
+    for(let k=0;k<count;k++){
+      const r=Math.sin(27.718*x+j*71.62+k*18.284),rust=Math.sin(32.87*k+11.23*j);
+      const right=k===count-1?b:a+(k+1-.5*(j%2)+.153*r)*unit;
+      const L=left+.009,R=right-.009,H=u-.008,B=u-h+.008;
+      left=right;
+      if(R-L<.017)continue;
+      const D=z+.177+.018*rust;
+      const c=shade(0x997e71,.951+.09*r);
+      m.quad([L,B,D],[R,B,D],[R,H,D],[L,H,D],c,SPLIT_STONE,1,1,k,2*j);
+      m.quad([L,H,D],[R,H,D],[R,H+.007,z+.106],[L,H+.007,z+.106],0xc9a892,CUT_STONE);
+      m.quad([L,B,z+.106],[L,B,D],[L,H,D],[L,H,z+.106],0x6b5043,CUT_STONE)
     }
   }
   band(m,x,top+.073,z+.058,w+.086,.332,0xad836f)
@@ -100,20 +117,23 @@ function gate(m,x,y,z,r,main){
   for(let i=0;i<n;i++){
     const a=i*PI/n,b=(i+1)*PI/n,L=ptr(a,r,z),R=ptr(b,r,z);
     const top=spring+r+.154;
-    m.quad(L,[L[0],top,z],[R[0],top,z],R,red,7,Math.abs(R[0]-L[0])/joint,(top-L[1])/joint,L[0]/joint,L[1]/joint);
-    m.quad(ptr(a,r,back),ptr(b,r,back),R,L,0xb88973,7,PI*r/(n*joint),(z-back)/joint,i*PI*r/(n*joint))
+    m.quad(L,[L[0],top,z],[R[0],top,z],R,red,ARMORY,Math.abs(R[0]-L[0])/joint,(top-L[1])/joint,L[0]/joint,L[1]/joint);
+    // Turn the brick courses under the arch instead of projecting vertical
+    // walls across it. The normal points back into the door recess.
+    m.quad(ptr(a,r,back),L,R,ptr(b,r,back),0xc6a38d,TOWER_BOND,z-back,PI*r/n,0,i*PI*r/n)
   }
   for(const s of [-1,1]){
     const a=x+s*r;
-    m.quad([a,y,back],[a,y,z],[a,spring,z],[a,spring,back],honeyBrick,7,(z-back)/joint,h/joint,0,0,[-s,0,0]);
+    m.quad([a,y,back],[a,y,z],[a,spring,z],[a,spring,back],honeyBrick,ARMORY,(z-back)/joint,h/joint,0,0,[-s,0,0]);
     if(m.buildingLod)continue;
     m.box(a-s*.083,y+h*.5,back+.063,.162,h+.024,.182,brown,OAK);
-    m.box(a+s*.119,y+h*.5,z,.231,h+.024,.299,sandstone,CUT_STONE)
+    m.box(a+s*.105,y+h*.5,z,.231,h+.024,.299,sandstone,CUT_STONE);
+    if(main)m.box(a+s*.636,y+1.899,z+.021,1.263,.545,.081,0xba9c8e,CUT_STONE)
   }
   m.box(x,y-.106,(z+back)*.5,2*r,.219,z-back+.156,0xb6a89a,PAVING,1.005);
-  m.panel(x,y+h*.5,back,2*r,h,iron);
+  m.panel(x,y+h*.5,back,2*r,h,0x905f3a,OAK);
   segment(m,x,spring,back,r,0xfae6c6,GLASS,n);
-  segment(m,x,spring,back+.032,inner,0x35271f,OAK,n);
+  segment(m,x,spring,back+.032,inner,0x815538,OAK,n);
   if(m.buildingLod){
     m.panel(x,y+h*.5,back+.036,1.961*r,h,oak,OAK);
     return
@@ -125,7 +145,12 @@ function gate(m,x,y,z,r,main){
     const top=u=>Math.sqrt(Math.max(0,inner*inner-u*u));
     const p=(u,Y)=>[x+u,Y,back+.069];
     const co=shade(wood,.941+.162*((i*17)%13)/12);
-    m.quad(p(a+.007,y),p(b-.007,y),p(b-.007,spring+top(b)),p(a+.007,spring+top(a)),co,OAK)
+    m.quad(p(a+.003,y),p(b-.003,y),p(b-.003,spring+top(b)),p(a+.003,spring+top(a)),co,OAK);
+    if(main){
+      // Rosehead nails fasten each vertical board to the cross rails.
+      const u=(a+b)*.5;
+      for(const dy of [.169,.791,.888,1.368,2.041])m.panel(x+u,y+dy,back+.079,.017,.019,iron,ENAMEL)
+    }
   }
   for(const s of [-1,1]){
     const a=x+inner*s;
@@ -136,11 +161,12 @@ function gate(m,x,y,z,r,main){
       // Hinge curl faces inward on the main leaves, outward on the
       // smaller doors. Rosehead rivets catch the light in the recess.
       const a=x+s*(lo+.083),b=x+s*(hi-.062),width=Math.abs(b-a);
-      for(const dy of [h*.223,h*.751]){
-        const d=back+.116;
-        const B=lo===0?b:a,T=lo===0?a:b,E=B+(T-B)*.807;
-        m.quad([B,y+dy-.183,d],[E,y+dy-.183,d],[E,y+dy+.183,d],[B,y+dy+.183,d],
-          0x504131,STRAP,1,1,0,0,[0,0,1]);
+      const half=lo===0?.336:.242;
+      for(const dy of (lo===0?[h*.223,h*.884]:[h*.321,h*.756])){
+        const d=back+.126;
+        const B=b,E=b+(a-b)*.951;
+        m.quad([B,y+dy-half,d],[E,y+dy-half,d],[E,y+dy+half,d],[B,y+dy+half,d],
+          0x434447,STRAP,1,1,0,0,[0,0,1]);
         for(let j=1;j<5;j++){
           m.panel((a+b)*.5+(j-2.5)*width*.204,y+dy,back+.127,.032,.032,0xb39466,BRONZE)
         }
@@ -150,17 +176,59 @@ function gate(m,x,y,z,r,main){
   }
   m.box(x,y+(h+inner)*.5,back+.118,.153,h+inner,.106,iron,ENAMEL);
   for(const R of [inner,r-.058])m.ring(x,spring,back+.136,R,.092,brown,18,5,'xy',0,PI);
-  // A fan of gauged brick with red mortar joints.
-  const thickness=main?1.281:.511;
-  for(let row=0;row<3;row++){
-    const R=r+row*thickness/3,d=thickness/3,count=Math.ceil(R*PI/.118);
-    for(let j=0;j<count;j++){
-      const a=j*PI/count,b=(j+.942)*PI/count;
-      const co=shade(0xac5d43,.923+.118*((j*5+row)%14)/13);
-      m.quad(ptr(a,R,z+.036),ptr(a,R+d-.006,z+.036),ptr(b,R+d-.006,z+.036),ptr(b,R,z+.036),co,TERRACOTTA)
+  if(main){
+    // Rivets follow the curved steel rim of the centre leaves.
+    const R=inner-.061;
+    for(let j=0;j<32;j++){
+      const a=PI*j/32,b=PI*(j+1)/32,D=back+.112;
+      m.quad(ptr(a,R-.147,D),ptr(a,R,D),ptr(b,R,D),ptr(b,R-.147,D),0x363735,ENAMEL);
+      for(const rad of [R-.038,R-.132]){
+        const [u,v]=ptr((a+b)*.5,rad,D);
+        m.panel(u,v,D+.003,.016,.019,0x151714,ENAMEL)
+      }
+    }
+    for(const s of [-1,1]){
+      m.panel(x+s*(inner-.129),y+h*.5,back+.113,.156,h,0x3a3b38,ENAMEL);
+      for(let j=0;j<15;j++)m.panel(x+s*(inner-.113),y+j*.136+.093,back+.115,.016,.021,0x18191a,ENAMEL)
     }
   }
-  m.ring(x,spring,z+.072,r+thickness,.036,0x733c2a,n,4,'xy',0,PI);
+  // Radial stretcher courses, with a narrow ring of projecting brick
+  // ends. Grouping several units per sector leaves the arch silhouette
+  // rounded while the joint spacing is independent of tessellation.
+  const thickness=main?1.281:.511;
+  const rows=main?6:3;
+  for(let row=0;row<rows;row++){
+    const R=r+row*thickness/rows,d=thickness/rows;
+    const count=Math.round((R+d*.5)*PI/.0687);
+    for(let j=0;j<n;j++){
+      const a=j*PI/n,b=(j+1)*PI/n,span=count*.0687/n;
+      m.quad(ptr(a,R,z+.031),ptr(a,R+d,z+.031),ptr(b,R+d,z+.031),ptr(b,R,z+.031),
+        red,GAUGED_BRICK,.211,span,row*.211,j*span+(row%2)*.03435)
+    }
+  }
+  if(main){
+    const R=r+thickness,tip=R+.133,count=Math.round(PI*tip/.143);
+    for(let j=0;j<count;j++){
+      const a=PI*j/count,b=PI*(j+.455)/count;
+      const A=ptr(a,R,z+.058),B=ptr(a,tip,z+.058),C=ptr(b,tip,z+.058),D=ptr(b,R,z+.058);
+      m.quad(A,B,C,D,shade(0xb6644d,.965+.067*Math.sin(j*34.16)),TERRACOTTA);
+      m.quad(ptr(a,R,z),ptr(a,tip,z),B,A,0x8c4533,TERRACOTTA);
+      m.quad(A,D,ptr(b,R,z+.028),ptr(a,R,z+.028),0x8d4b33,TERRACOTTA)
+    }
+    // Two small heritage tablets set to the right of the main entrance.
+    for(const [u,width,height,metal] of [[4.055,.438,.35,0x424342],[4.519,.29,.203,0x979894]]){
+      const d=z+.046,v=y+1.909;
+      m.box(x+u,v,d,width,height,.049,metal,ENAMEL);
+      for(const s of [-1,1]){
+        m.panel(x+u+s*(width*.5-.014),v,d+.027,.007,height-.024,0xb5aa8b,ENAMEL);
+        m.panel(x+u,v+s*(height*.5-.014),d+.027,width-.021,.007,0xb5aa8b,ENAMEL)
+      }
+      for(let i=0;i<10;i++){
+        const row=v+(.371-i*.081)*height;
+        m.panel(x+u,row,d+.026,(.714+.073*Math.sin(i*8.23))*width,i%4===0?.0074:.0038,0xaaa495,ENAMEL)
+      }
+    }
+  }
   m.cyl(x,spring+r-.264,z-.565,.017,.536,iron,6);
   m.cyl(x,spring+r-.548,z-.565,.278,.196,drain,10,.068,ENAMEL);
   m.cyl(x,spring+r-.658,z-.565,.224,.061,0xffe3aa,12,.224,MILK_GLASS)
@@ -186,7 +254,7 @@ function headhouse(m,w){
   front(m);
   const x=-5.712,z=-.189,r=2.314,base=-.015;
   const top=base+2.174+r+.154,h=12.61;
-  m.box(0,5.702,-4.99,25.447,13.608,5.934,red,7,joint);
+  m.box(0,5.702,-4.99,25.447,13.608,5.934,red,ARMORY,joint);
   if(m.buildingLod===2){
     wall(m,0,5.731,z,25.895,13.744);return
   }
@@ -194,7 +262,9 @@ function headhouse(m,w){
   for(let s of [-1,1]){
     const a=x+s*r,b=s*12.699,u=(b+a)*.5,L=Math.abs(a-b);
     wall(m,u,(top-1.337)*.5,z,L,top+1.337);
-    retaining(m,u,z,L,1.441)
+    // Return the plinth just behind the jamb to keep the backing stones
+    // clear of the recessed brick surface at oblique angles.
+    retaining(m,u+s*.007,z,L-.014,1.441)
   }
   m.quad([-12.708,h,z],[12.708,h,z],[12.708,h,-7.823],[-12.708,h,-7.823],0xb6ada2,37,2.178,1.691);
   gate(m,x,base,z,r,true);
@@ -226,7 +296,7 @@ function headhouse(m,w){
     m.box(a,12.527,z+.187,.501,.606,.536,drain,ENAMEL);
     for(let j=0;j<4;j++)m.box(a,12.197+j*.125,z+.264,.345+.082*j,.063,.514,basalt,TERRACOTTA)
   }
-  ivy(m,-8.698,-.033,z+.098,6.138,1.59,6567,0xdc995d);
+  ivy(m,-9.254,-.294,z+.098,5.861,1.287,6567,0xccb87a);
   ivy(m,9.966,-.161,z+.089,5.28,1.373,7716,0xe0834e);
   shrubs(m,w,-9.681,1.619,2.868,6,.746,7869);
   shrubs(m,w,4.732,2.821,12.838,15,.628,5831);
@@ -246,7 +316,7 @@ function endWall(m,back){
     wall(m,0,a,z,w,step);
     for(const s of [-1,1])m.box(s*(w*.5-.476),a+step*.5,z-.131,1.221,.103,.543,basalt,CUT_STONE);
     if(far)continue;
-    for(const s of [-1,1])m.box(s*(w*.5-.049),a,z-.25,.097,step,.463,red,7,joint)
+    for(const s of [-1,1])m.box(s*(w*.5-.049),a,z-.25,.097,step,.463,red,ARMORY,joint)
   }
   band(m,0,19.777,z+.041,19.729,.277,basalt);
   if(far)return;
@@ -272,7 +342,7 @@ function endWall(m,back){
   retaining(m,0,z,25.357,1.25);
   for(let i=-1;i<=1;i++){
     const x=i*8.832;
-    m.box(x,6.622,z+.21,1.066,13.773,.588,red,7,joint);
+    m.box(x,6.622,z+.21,1.066,13.773,.588,red,ARMORY,joint);
     band(m,x,13.557,z+.19,1.119,.861)
   }
   for(let y of [5.152,13.446])band(m,0,y,z+.134,25.766,.493)
@@ -280,8 +350,8 @@ function endWall(m,back){
 
 function drillRoof(m){
   const a=-58.211,b=-6.791;
-  m.box(0,7.224,-32.499,29.87,16.564,51.456,red,7,joint);
-  m.box(0,18.306,-32.54,18.651,5.603,51.159,red,7,joint);
+  m.box(0,7.224,-32.499,29.87,16.564,51.456,red,ARMORY,joint);
+  m.box(0,18.306,-32.54,18.651,5.603,51.159,red,ARMORY,joint);
   for(const s of [-1,1]){
     // Low shed roof, then a glazed clerestory below the central gable.
     const p=(x,y,z)=>[x*s,y,z];
@@ -289,7 +359,7 @@ function drillRoof(m){
       roof,13,15.2,2.519,0,0,[s*.413,.908,0]);
     m.quad(p(9.455,21.311,b),p(9.455,21.311,a),p(0,27.881,a),p(0,27.881,b),roof,13,16.235,4.623,0,0,[s*.571,.82,0]);
     for(const z of [a,b]){
-      m.tri(p(15.107,15.521,z),p(9.131,15.521,z),p(9.131,18.232,z),red,7,2.722,1.256)
+      m.tri(p(15.107,15.521,z),p(9.131,15.521,z),p(9.131,18.232,z),red,ARMORY,2.722,1.256)
     }
     if(m.buildingLod===2)continue;
     for(let j=-1;j<=1;j++){
@@ -345,7 +415,7 @@ function longElevation(m,w,west){
       leader(m,a,.031,z+.207,15.321,drain);
       m.box(a,15.13,z+.111,.568,.658,.511,drain,ENAMEL);
       if(!west){
-        m.box(a,2.482,z+.17,.747,4.242,.56,red,7,joint);
+        m.box(a,2.482,z+.17,.747,4.242,.56,red,ARMORY,joint);
         m.box(a,4.665,z+.137,.812,.212,.652,basalt,CUT_STONE)
       }
     }
@@ -361,11 +431,11 @@ function longElevation(m,w,west){
 function stairHall(m,w){
   const [x,z]=point(-18.514,-34.568);
   m.at(x,Y,z,A);
-  m.box(0,4.557,-.872,7.333,9.811,12.016,red,7,joint);
+  m.box(0,4.557,-.872,7.333,9.811,12.016,red,ARMORY,joint);
   m.box(0,9.486,0,7.515,.205,13.942,basalt,CUT_STONE);
   m.box(0,9.317,0,7.426,.179,13.875,0x9f553d,TERRACOTTA);
   if(m.buildingLod===2){
-    m.box(0,4.541,5.904,7.367,9.712,1.937,red,7,joint);return
+    m.box(0,4.541,5.904,7.367,9.712,1.937,red,ARMORY,joint);return
   }
   const D=6.886,r=1.862,b=.045;
   gate(m,.372,b,D,r,false);
@@ -411,18 +481,37 @@ function tower(m,u,v,r,top,base,kind){
   const R=r+(small?.167:.287);
   const rise=small?.767:kind==='stair'?.992:1.242;
   const start=top-rise*2.244;
-  const wrap=(a,b,h,k,color,mat=7,repeat=0,rows=0)=>{
-    const count=repeat||Math.round(TAU*h/joint);
+  const wrap=(a,b,h,k,color,mat=TOWER_BOND,repeat=0,rows=0)=>{
+    // An integer number of stretcher lengths closes each circular course.
+    const count=repeat||Math.round(TAU*h/.211)*.211;
     const p=(j,y,d)=>[d*Math.sin(TAU*j/n),y,d*Math.cos(TAU*j/n)];
     for(let i=0;i<n;i++){
       const t=TAU*(i+.5)/n;
       m.quad(p(i,a,h),p(i+1,a,h),p(i+1,b,k),p(i,b,k),color,mat,
-        count/n,rows||(b-a)/joint,i*count/n,rows?0:a/joint,[Math.sin(t),0,Math.cos(t)])
+        count/n,rows||(b-a),i*count/n,rows?0:a+Y,[Math.sin(t),0,Math.cos(t)])
     }
   };
   m.at(x,Y,z);
   if(kind==='finial'){
-    if(near)for(let i=0;i<12;i++){
+    if(near&&v> -15){
+      // Twenty-three concentric brick courses project from the south
+      // gable. The dark horizontal undersides remain visible from Langdon.
+      m.at(x,Y,z,A);
+      const N=23,K=12,rise=2.146/N,small=.204;
+      const P=(j,R,y)=>[R*Math.sin(PI*(j/K-.5)),y,R*Math.cos(PI*(j/K-.5))];
+      for(let i=0;i<N;i++){
+        const a=small+(r-small)*i/N,R=small+(r-small)*(i+1)/N;
+        const y=base-(N-i)*rise,co=shade(0xbe7658,.972+.051*Math.sin(i*4.3));
+        for(let j=0;j<K;j++){
+          const l=P(j,R,y),q=P(j+1,R,y);
+          // From across the street one step subtends less than a pixel.
+          // Share a beveled edge normal to prevent strobing while walking.
+          const radial=P(j+.5,.96,-.28),below=P(j+.5,.8,-.6);
+          m.quad(l,q,P(j+1,R,y+rise),P(j,R,y+rise),co,TERRACOTTA,1,1,0,0,radial);
+          m.quad(P(j,a,y),P(j+1,a,y),q,l,0xb96c54,TERRACOTTA,1,1,0,0,below)
+        }
+      }
+    }else if(near)for(let i=0;i<12;i++){
       m.cyl(0,base-(11.5-i)*.172,0,r*(i+1)/12,.181,0x98462f,12,r*(i+1)/12,TERRACOTTA,false)
     }
     else m.cyl(0,base-1.011,0,.031,2.088,0x98462f,8,r,TERRACOTTA,false);
@@ -434,7 +523,7 @@ function tower(m,u,v,r,top,base,kind){
   m.cyl(0,top-.34,0,R,.189,0x82432c,n);
   if(lod===2)return;
   if(base<0){
-    wrap(-1.224,1.451,r+.083,r+.083,0xb98c74,46,Math.round(TAU*r/1.167),2.284);
+    wrap(-1.224,1.451,r+.083,r+.083,0xa38272,SPLIT_STONE,Math.round(TAU*r/1.167),6.636);
     m.cyl(0,1.538,0,r+.121,.169,basalt,n,r+.134,CUT_STONE,false)
   }
   if(kind==='south'||kind==='north'){
@@ -501,7 +590,7 @@ export function redGym(m,b,w,lod){
     tower(m,-21.106,-34.579+s*6.245,1.987,12.756,-1.224,'stair');
     const v=s<0?-6.599:-58.186;
     for(const end of [-1,1])tower(m,end*9.313,v,1.067,25.928,s<0?12.053:3.114,'pinnacle');
-    tower(m,0,v+.497*s,1.129,30.166,21.961,'finial')
+    tower(m,0,s<0?v:v+.497*s,1.129,30.166,21.961,'finial')
   }
   m.at()
 }

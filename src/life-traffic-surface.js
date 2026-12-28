@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {facadeMaterial} from './landmark-surfaces.js';
 import {reflectedFacadeShader} from './landmark-reflections.js';
+import {specular} from './ray-shader.js';
 import {common,material} from './light.js';
 
 // Local route board and painted name panels share one small atlas. The
@@ -31,13 +32,13 @@ export function coachSigns(){
   return map
 }
 
-const motion=`
+export const trafficMotion=`
 uniform vec4 ride; // wheel rotation, brake strength, opacity, door opening
 uniform vec4 shape; // wheel radius, detail level, mapped reflections, is bus
 varying vec3 vP,normalWS,base;
 varying vec2 st;
 varying float code;`;
-const vertex=motion+`
+const vertex=trafficMotion+`
 attribute float axis;
 attribute float tile;
 attribute vec3 tint;
@@ -97,7 +98,7 @@ vec3 roadTree(vec3 backdrop,vec3 ray,vec2 heading,float depth){
   return mix(backdrop,canopy*(.458+uv.y*.643),.867*smoothstep(.071,.649,texel.a));
 }
 `;
-const fragment=common+motion+reflectedFacadeShader+reflectedTrees+`
+const fragment=common+trafficMotion+specular+reflectedFacadeShader+reflectedTrees+`
 uniform sampler2D wisconsin;
 uniform vec3 bodyColor;
 uniform sampler2D signs;
@@ -231,14 +232,24 @@ void main(){
     b*=.918+.13*tex(31.,uv).r;
   }
   vec3 color=mix(litAt(b,n,sh,p),b,emission);
-  if(clearcoat>.001)color=mix(color,reflections(R,sh),clearcoat);
+  if(clearcoat>.001){
+    vec3 surroundings=reflections(R,sh);
+    if(shape.y>.5){
+      float radius=1.-smoothstep(12.,20.,distance(p,cameraPosition));
+      float weight=rayInfluence(p,1.)*radius*smoothstep(.038,.211,clearcoat);
+      surroundings=traceReflection(surroundings,p,faceforward(n,-V,n),R,weight,.109,30.);
+    }
+    color=mix(color,surroundings,clearcoat);
+  }
   color+=spec*pow(glint,power)*sh*mix(vec3(1.,.932,.82),vec3(1.077,.827,.587),lowSun());
   gl_FragColor=vec4(fogged(color,p),opacity);
 }`;
 
 export function trafficFinish(uniforms){
+  const body=material(uniforms,vertex,fragment);
+  body.userData.raySurface='traffic';
   return [
-    material(uniforms,vertex,fragment),
+    body,
     material(uniforms,vertex,fragment,{transparent:true,depthWrite:false,forceSinglePass:true})
   ]
 }

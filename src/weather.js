@@ -1,7 +1,9 @@
 import {slopes,rings as nearRings,waveMotion} from './ripples.js';
 import * as T from 'three';
+import {PaddleWake,wakeSurface} from './paddle-wake.js';
 import {FloatingLeaves} from './shallows-leaves.js';
 import {gravel,convergence,shallowWater} from './shallows.js';
+import {specular,raySurface} from './ray-shader.js';
 import {common,material} from './light.js';
 import {buildHorizon,shoreField} from './horizon.js';
 import {waterline} from './waterfront.js';
@@ -66,7 +68,8 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   reflectionPoint=mirrorVP*vec4(p.x,0.,p.z,1.);
 }`;
-const waterFrag=common+shallowWater+`
+// The reflection pass evaluates exactly the same wind and gravity waves.
+export const shoreLookup=wakeSurface+`
 varying vec3 p;
 varying vec4 reflectionPoint;
 varying vec2 swell;
@@ -76,6 +79,18 @@ uniform sampler2D slopes;
 uniform sampler2D shore;
 uniform sampler2D seating;
 uniform vec4 shoreUV;
+uniform vec4 nearSails[2];
+float sailRadius(vec2 q){
+  float visible=0.;
+  for(int i=0;i<2;i++){
+    vec4 vessel=nearSails[i];
+    if(vessel.w>.5){
+      float gap=length(q-vessel.xy)-vessel.z;
+      visible=max(visible,1.-smoothstep(7.,16.,gap));
+    }
+  }
+  return visible;
+}
 
 // Distance to a mapped water's edge in metres, capped at 41.5 m. Use
 // the sharp modeled edge at the Terrace where a two-metre raster cannot
@@ -93,14 +108,8 @@ float shoal(vec2 q){
   }
   return max(.0,measured);
 }
-void main(){
-  vec3 delta=cameraPosition-p;
-  float d=length(delta);
-  vec3 view=delta/max(.001,d);
-  float t=time;
-  float shoreLate=lowSun();
-  vec2 q=p.xz;
-  float bank=shoal(q);
+`;
+export const waterSlope=`
   // Wind chop travels across longer, slower swells. Rotate the secondary
   // slope sample back into world coordinates before adding the normals.
   mat2 turn=mat2(.743,.669,-.669,.743);
@@ -111,7 +120,20 @@ void main(){
   vec2 ripple=texture2D(slopes,q*.337+vec2(.053,-.081)*t+crossWind*.026).gr-.5;
   vec2 slope=wind*.16+wave*.69+transpose(turn)*crossWind*.54+ripple*.36;
   vec2 micro=slope*(.305+.113*smoothstep(.1,7.,bank));
+  vec4 wake=paddleSurface(q,ripple+crossWind+wave,t);
+  micro+=wake.xy;
   vec3 n=normalize(vec3(micro.x-swell.x,1.,micro.y-swell.y));
+`;
+const waterFrag=common+specular+shallowWater+shoreLookup+`
+void main(){
+  vec3 delta=cameraPosition-p;
+  float d=length(delta);
+  vec3 view=delta/max(.001,d);
+  float t=time;
+  float shoreLate=lowSun();
+  vec2 q=p.xz;
+  float bank=shoal(q);
+  ${waterSlope}
   vec3 R=reflect(-view,n);
   vec3 sky=skybox(R);
   vec3 env=sky;
@@ -126,6 +148,15 @@ void main(){
     env=mix(env,texture2D(reflection,uv).rgb,usable*hasMirror);
   }
 
+  // At the waterline, follow the actual facet normal to nearby masonry,
+  // hulls and landing posts. The planar camera retains its view of the
+  // distant shore and objects beyond this small static field.
+  float hull=boatState.x*(1.-smoothstep(2.91,5.1,d));
+  float boat=max(hull,d<19.?sailRadius(q)*(1.-smoothstep(13.,19.,d)):0.);
+  if(d<19.&&(bank<12.||boat>.0)&&R.y>-.023){
+    float local=max(boat,(1.-smoothstep(10.,19.,d))*(1.-smoothstep(6.,12.,bank)));
+    env=traceReflection(env,p,n,R,rayInfluence(p,1.)*local,.024,24.);
+  }
   float incidence=sat(dot(n,view));
   float grazing=pow(1.-incidence,4.57);
   float horizon=smoothstep(-.11,.113,R.y);
@@ -184,6 +215,8 @@ void main(){
   vec3 foam=mix(vec3(.81,.885,.936),vec3(.927,.756,.546)*(.47+.97*sat(dot(n,sun))),shoreLate);
   crest*=(.59+.41*smoothstep(.22,5.,bank))*(1.-down*.683);
   color+=direct*foam*(.249+.51*glitter)*crest*(.158+sparkle);
+  color*=1.-.389*wake.w;
+  color=mix(color,foam*(.742+.163*wet),clamp(wake.z,.0,.746));
   float air=1.-exp(-max(.0,d-85.)*.00057);
   vec3 distanceTint=mix(vec3(.379,.532,.658),vec3(.127,.172,.213)+sky*.458,shoreLate);
   color=mix(color,distanceTint,air);
@@ -236,11 +269,13 @@ export class Weather{
     this.rt=new T.WebGLRenderTarget(576,320,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
     this.mirrorCam=new T.PerspectiveCamera();
     const waves=slopes();
-    this.waterUniforms={...light.u,...shoreField(world),seating:{value:stepsEdge()},
+    this.wake=new PaddleWake();
+    this.waterUniforms={...light.u,...this.wake.u,nearSails:{value:[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)]},...shoreField(world),seating:{value:stepsEdge()},
       slopes:{value:waves},lakeBed:{value:gravel(light.compact)},focusField:{value:convergence(waves)},
       mirrorVP:{value:new T.Matrix4()},reflection:{value:this.rt.texture},hasMirror:{value:0}};
     this.area=new ReflectionArea(world,this.waterUniforms.shore.value);
     const wMat=material(this.waterUniforms,waterVert,waterFrag);
+    raySurface(light,wMat,'water');
     this.water=new T.Mesh(lakeSurface(),wMat);
     this.water.name='Lake Mendota';
     this.water.frustumCulled=false;

@@ -4,34 +4,18 @@ import {Batch} from './mesh.js';
 import {common,objVert,material,relief} from './light.js';
 import {physicallyBased} from './surface.js';
 
-// Lance-shaped holes narrow at both ends. A signed distance field keeps
-// them in the shadow pass, without adding thousands of triangles per set.
-const perforation=`
+import {specular,raySurface} from './ray-shader.js';
+import {stampProfile} from './stamp.js';
+const perforation=stampProfile+`
 float sunburst(float id,vec2 uv){
-  vec2 q=uv-.5;
-  float radius=length(q);
-  if(id>31.5){
-    vec2 net=abs(fract(vec2(q.x+q.y,q.x-q.y)*34.)-.5);
-    float mesh=max(net.x,net.y)-.357;
-    float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
-    mesh+=smoothstep(.0032,.0088,footprint)*.373;
-    if(radius>.454)mesh=1.;
-    return min(mesh,.5-radius);
-  }
-  float count=id>30.5?16.:22.;
-  float rays=atan(q.y,q.x+.000001)*.15915494*count;
-  float d=abs(fract(rays+.5)-.5)*6.28318531/count*radius;
-  float lo=id>30.5?.164:.151,hi=id>30.5?.427:.463;
-  float t=sat((radius-lo)/(hi-lo));
-  float cut=(.016+.009*t)*pow(max(0.,4.*t*(1.-t)),.708);
-  float mask=max(d-cut,max(lo-radius,radius-hi));
-  return min(min(.499-radius,radius-.006),mask);
-}`;
+  return stampEdge(id,uv,max(length(dFdx(uv)),length(dFdy(uv))));
+}
+`;
 
 // Reflect the real sky, with a broad specular lobe for baked enamel and a
 // restrained edge reflection on the rolled lips of the seats and tables.
 export function furniture(light){
-  const paint=material(light.u,objVert,common+perforation+relief+physicallyBased+`
+  const paint=material(light.u,objVert,common+specular+perforation+relief+physicallyBased+`
     varying vec3 vP,vN,vColor;
     varying vec2 vUv;
     varying float vTile;
@@ -73,7 +57,13 @@ export function furniture(light){
         float fleck=tex(37.,mark*3.27).r;
         result=mix(result,vec3(.294,.211,.127),smoothstep(.231,.364,.5-dust+.114*(.5-fleck))*lf);
         vec3 sky=mix(vec3(.315,.244,.154),skybox(r),smoothstep(-.08,.33,r.y));
-        result+=sky*(.025+.149*fres)*(.72+sh*.28)*lf;
+        // Powder-coated steel has a broad highlight over its pigment.
+        // Reflected tables and greenery are strongest at grazing angles.
+        float local=lf*rayInfluence(vP,1.);
+        sky=traceReflection(sky,vP,N,r,local*.819,.047,16.);
+        vec3 radiance=sky*(.037+.211*fres)*(.72+sh*.28)*lf;
+        result=mix(result,result*(.974-.149*fres)+radiance,local)+
+          sky*(.025+.149*fres)*(.72+sh*.28)*lf*(1.-local);
       }
       result+=vec3(1.,.939,.841)*sh*(.224*pow(gloss,112.)+.036*pow(gloss,13.));
       result+=vec3(.069,.051,.034)*(.42+.58*N.y)*color;
@@ -87,6 +77,7 @@ export function furniture(light){
       if(vTile>29.5&&vTile<32.5&&sunburst(vTile,vUv)<0.)discard;
       gl_FragColor=blockerDepth(0.);
     }`);
+  raySurface(light,paint,'enamel');
   return {paint,depth}
 }
 

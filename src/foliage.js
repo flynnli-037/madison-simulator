@@ -1,11 +1,16 @@
 import {writeBlocker} from './penumbra.js';
 import * as T from 'three';
 import {treetop,loadCrowns} from './treeline.js';
-import {registerTree} from './near-canopy.js';
-import {hardwood} from './botany.js';
+import {registerTree,enrollLaterals} from './near-canopy.js';
+import {twigDistance} from './leaf-range.js';
+import {shootField} from './tree-field.js';
+import {fitProjections,shootSlope} from './shoot.js';
+import {leafOptics,leafModel} from './leaf-optics.js';
+import {physicallyBased} from './surface.js';
+import {hardwood,bough} from './botany.js';
 import { Batch,rgb,shade,unit,vec,plus,cross } from './mesh.js';
-import { common,material,cutoutMaterial,relief,getImage } from './light.js';
-import { PI,TAU,clamp,mix,random } from './geo.js';
+import { common,material,cutoutMaterial,getImage } from './light.js';
+import { closest,TAU,clamp,random } from './geo.js';
 
 const colors=[0xffbd25,0xf69413,0xffcc2d,0xe35517,0xdc4018,0xff9b15,0xd2ba24,0xe86d10,0xf88115,0xaa3216,0x90a137,0x859e36,0xaeb838,0x759138,0xfac030,0xdc6e16,0xf5a923,0xc3401e];
 const gold=[0xffc623,0xff9512,0xe64513,0xeb7611,0xffbd19,0xe2471d,0xeaa31d];
@@ -22,12 +27,16 @@ export function identity(t){
   const species=pine?3:a<.723&&b>.49?2:b<.426?1:0;
   return {co,wide,type,s,species};
 }
-const vert=`
+const vert=twigDistance+`
+#ifdef USE_INSTANCING
+  attribute vec3 hinge;
+#endif
 attribute vec3 tint;
 attribute float tile;
-varying vec3 vP,vN,vColor;
+varying vec3 vDelta,vN,vColor;
 varying vec2 vUv;
 varying float vTile,lens;
+varying vec2 flush;
 uniform float time;
 uniform float highQuality;
 void main(){
@@ -37,36 +46,71 @@ void main(){
   #ifdef USE_INSTANCING
     vec3 origin=instanceMatrix[3].xyz;
     bool paired=tile-floor(tile+.5)>.125;
-    float r=paired?2.+2.66*highQuality:11.+3.6*highQuality;
-    float distanceFade=paired?1.-smoothstep(r+.57,r+2.18,distance(origin,cameraPosition)):
+    float r=paired?twigRadius(highQuality,lens,fract(tile)>.3125):11.+3.6*highQuality;
+    float distanceFade=paired?1.-smoothstep(r-.481,r+1.897,distance(origin,cameraPosition)):
       1.-smoothstep(r-2.,r+2.,distance(origin,cameraPosition));
     if(distanceFade<.012){gl_Position=vec4(2.,2.,2.,1.);return;}
-    pos=(instanceMatrix*vec4(position*distanceFade,1.)).xyz;
-    vN=normalize(mat3(instanceMatrix)*normal);
+    vec3 rest=mix(hinge,position,distanceFade);
+    pos=(instanceMatrix*vec4(rest,1.)).xyz;
+    mat3 frame=mat3(instanceMatrix);
+    vec3 scales=vec3(dot(frame[0],frame[0]),dot(frame[1],frame[1]),dot(frame[2],frame[2]));
+    vN=normalize(frame*(normal/max(scales,vec3(.00001))));
     vColor*=instanceColor;
-    float flutter=sin(pos.x*6.873+time*3.84+pos.z*2.65)*.014;
-    pos+=flutter*uv.y*vN;
-    vN=normalize(vN+vec3(0.,flutter*11.,-.047)*uv.y);
+    // Only the free end of an individual blade flutters. Both segments
+    // of a stem must agree at the knuckle during a change of detail.
+    if(tile>.5){
+      vec3 attachment=(instanceMatrix*vec4(hinge,1.)).xyz;
+      float phase=dot(attachment,vec3(4.71,2.65,6.1));
+      float gust=.64+.36*sin(dot(attachment.xz,vec2(.832,.414))+time*1.51);
+      float bend=sin(phase+time*4.29)+.41*sin(phase*.61-time*6.35);
+      float flex=max(0.,(uv.y-.043)*1.045);
+      float twist=sin(phase*1.342+time*5.17)*(uv.x-.5);
+      float flutter=(bend*.0074+twist*.0091)*gust*flex*distanceFade;
+      pos+=vN*flutter;
+      vN=normalize(vN+vec3(-twist*8.,11.,-4.)*flutter);
+    }
   #endif
+  // Age follows the supporting limb and the elevation within the crown.
+  // Use the resting position, never the camera or the displaced tip.
+  flush=vec2(.6,0.);
+  if(tile>47.5&&tile<69.5){
+    #ifdef USE_INSTANCING
+      vec3 anchor=(instanceMatrix*vec4(hinge,1.)).xyz;
+      flush.x=clamp(.487+.31*rest.y+.48*rest.z,.17,.96);
+    #else
+      vec3 anchor=position;
+      flush.x=tile>60.5?.28+.62*uv.y:.72;
+    #endif
+    float state=dot(anchor,vec3(.93,.63,1.104));
+    flush.y=.701*sin(state)+.414*cos(dot(anchor,vec3(1.22,-1.78,-.63)));
+  }
   if(tile<29.5||tile>31.5){
     float phase=pos.x*.77+time*1.51+pos.z*.51;
     float sway=sin(phase)+.62*cos(pos.z*1.41+time*1.89);
     #ifdef USE_INSTANCING
-      float wind=clamp(position.y*1.47,0.,1.);
+      float wind=clamp(rest.y*(paired?1.:1.21),0.,1.);
     #else
-      float wind=uv.y;
+      float wind=tile>47.5&&tile<60.5&&abs(fract(tile)-.125)<.015?.165*max(0.,uv.y-.043):uv.y;
     #endif
     pos+=vec3(.042*sway,.016*sin(phase*1.59),.029*sway)*wind;
   }
-  vP=pos;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+  // At the west end of the path, neighbouring pixels on a magnified leaf
+  // can be less than a millimetre apart on a kilometre-scale coordinate.
+  // Interpolate relative to the camera for stable surface derivatives.
+  vDelta=pos-cameraPosition;
+  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
-const frag=common+relief+`
+const frag=common+physicallyBased+leafModel+twigDistance+`
 uniform sampler2D trees;
-varying vec3 vP,vN,vColor;
+uniform sampler2DArray shoots;
+varying vec3 vDelta,vN,vColor;
 varying vec2 vUv;
 varying float vTile,lens;
+varying vec2 flush;
 void main(){
   bool distant=vTile>29.5&&vTile<31.5;
+  bool spray=vTile>60.5&&vTile<69.5;
+  bool projected=spray&&fract(vTile+.0625)>.078125;
   vec4 sampleCol;
   if(distant){
     float index=floor(vUv.x*4.);
@@ -75,65 +119,112 @@ void main(){
     sampleCol=texture2D(trees,uv);
     sampleCol.a*=1.-smoothstep(.942,1.,max(abs(sub.x-.5),abs(sub.y-.5))*2.);
   }else if(vTile<.5)sampleCol=vec4(1.);
+  else if(projected)sampleCol=texture(palette,vec3(vUv,vTile),-.19);
   else sampleCol=tex(vTile,vUv);
-  float d=length(vP-cameraPosition);
+  float d=length(vDelta);
+  vec3 view=-vDelta/d;
   bool tree=vTile>47.5;
   float apparent=d/lens;
   float cut=distant?.33:(tree?.446-.212*smoothstep(5.,56.,apparent):.42);
-  // A flat projection viewed along its edge would look like a streak.
-  // Retire it while nearby individual blades take over that silhouette.
-  if(vTile>60.5&&vTile<70.&&apparent<51.){
-    vec3 surface=normalize(cross(dFdx(vP),dFdy(vP)));
-    float facing=abs(dot(surface,normalize(cameraPosition-vP)));
+  // Recover surface orientation and optical depth from the photographed
+  // blades composing the projection. A partially shed twig gets the same
+  // holes in both the camera and shadow passes.
+  vec3 normal=vN;
+  float thickness=.55;
+  bool blade=vTile>47.5&&vTile<60.5;
+  vec2 optical=vec2(.669,.491);
+  if(blade&&apparent<17.){
+    vec4 detail=texture(tissue,vec3(vUv,floor(vTile+.5)-48.));
+    float amount=1.-smoothstep(3.4,17.,apparent);
+    normal=texturedNormal(vDelta,normalize(normal),vUv,detail.rg,.892*amount);
+    optical=mix(optical,detail.ba,amount);
+  }
+  if(projected&&apparent<78.){
+    vec3 x=dFdx(vDelta),y=dFdy(vDelta);
+    vec2 u=dFdx(vUv),v=dFdy(vUv);
+    vec3 a=normalize(x*v.y-y*u.y),b=normalize(y*u.x-x*v.x);
+    float fade=1.-smoothstep(8.+lens*1.84,29.+lens*2.72,apparent);
+    float detail=1.-smoothstep(33.,78.,apparent);
+    vec4 effect=texture(shoots,vec3(vUv,floor(vTile+.5)-61.));
+    vec3 incline=a*(2.*effect.r-1.)+b*(2.*effect.g-1.);
+    cut+=detail*.041+fade*.018;
+    if(fade>0.){
+      // Undo the bend about the leader before measuring incidence. Both
+      // derivatives flip together on the back face. Both flanks then
+      // agree on the angle right up to the centre seam.
+      vec3 surface=normalize(cross(x,y));
+      const float bend=${shootSlope};
+      vec3 plane=surface+a*(vUv.x<.5?bend:-bend);
+      float facing=abs(dot(plane,view))*inversesqrt(1.+bend*bend);
+      // At grazing incidence, individual blades turn out of sight
+      // in the order of their slopes in the projected optical field.
+      float aperture=smoothstep(.169,.446,facing+.073*dot(incline,view));
+      // A bare petiole has a dark pigment and the neutral optical field
+      // left between blades. Keep thin stems down to the shadow cutoff,
+      // only while the texture footprint still resolves the little forks.
+      vec3 bare=effect.rgb-vec3(.502,.502,.537);
+      float wood=clamp(1.-79.*dot(bare,bare),0.,1.)*min(1.,4.*effect.a);
+      wood*=clamp(1.-13.*dot(sampleCol,vec4(.55,.40,.05,-.34)),0.,1.);
+      float resolve=clamp(1.25-325.*max(dot(u,u),dot(v,v)),0.,1.);
+      cut-=max(0.,cut-.31)*wood*resolve*fade;
+      sampleCol*=mix(1.,aperture,fade);
+    }
+    float sparse=fract(vTile*4.+.0625)>.3125?detail:0.;
+    if(vTile-floor(vTile+.5)>.125){
+      // The matching individual blades overlap for a short distance.
+      bool small=fract(vTile*32.+.0625)>.25;
+      float radius=twigRadius(highQuality,lens,small);
+      sampleCol*=smoothstep(radius-1.424,radius+1.272,d);
+    }
+    sampleCol*=mix(1.,.07+.93*effect.a,sparse);
+    // Keep the canopy's volume normal, but let individual blades turn
+    // toward and away from the sun as their orientation changes.
+    normal+=incline*(sign(u.x*v.y-u.y*v.x)*1.091*detail);
+    optical.x=mix(.661,.461+.313*effect.b,detail);
+    thickness=mix(thickness,effect.b,detail);
+  }else if(spray&&apparent<51.){
+    // Unmarked projections belong to the existing riverbank plantings.
+    vec3 surface=normalize(cross(dFdx(vDelta),dFdy(vDelta)));
+    float facing=abs(dot(surface,view));
     float fade=1.-smoothstep(8.+lens*1.84,29.+lens*2.72,apparent);
     sampleCol*=mix(1.,smoothstep(.092,.417,facing),fade);
-    // Exactly the same source shoot is instanced in 3D at arm's reach.
-    // Leave a short overlap so the change is gradual while cycling.
-    if(vTile-floor(vTile+.5)>.125){
-      float radius=2.+2.66*highQuality;
-      sampleCol*=smoothstep(radius-1.59,radius+.32,d);
-    }
     cut+=fade*.054;
+  }
+  if(vTile>34.5&&vTile<35.5){
+    // Suppress the pale matte on the fine outer needles.
+    sampleCol.rgb*=vec3(.831,.913,.853)+sampleCol.a*vec3(.168,.095,.138);
+    cut=.572-.159*smoothstep(11.,74.,apparent);
   }
   float alpha=maskEdge(sampleCol.a,cut);
   if(alpha<.018)discard;
+  vec3 vP=vDelta+cameraPosition;
   vec3 leaf=vColor*sampleCol.rgb;
   if(distant){
     leaf*=mix(vec3(.68,.75,.81),vec3(1.125,1.134,.998),vUv.y);
     if(vUv.y<.29&&sampleCol.r<.5)leaf=mix(leaf,sampleCol.rgb,.73);
   }else{
     leaf/=max(.104,sampleCol.a);
-    vec3 n=normalize(vN);
-    vec3 view=normalize(cameraPosition-vP);
-    #ifdef USE_INSTANCING
-      // Minute slope changes follow the specimen's vascular texture.
-      if(vTile>47.5&&vTile<60.5){
-        float ridge=exp(-abs(vUv.x-.5)*61.)*.377;
-        float height=dot(leaf,vec3(.437,.492,.071))+ridge;
-        n=surfaceNormal(vP,n,height,.00118*(1.-smoothstep(1.2,5.1,d)));
-      }
-    #endif
-    float direct=dot(n,sun);
-    float forward=max(0.,dot(-view,sun));
-    float sh=visibility(vP,n);
-    if(vTile<.5)leaf=litAt(leaf,n,sh,vP);
+    vec3 n=normalize(normal);
+    if(spray||blade){
+      // Bias the visibility sample toward the light on either side of a
+      // thin blade. A reversed back face must not self-shadow its own veins.
+      float sh=visibility(vP,n*(dot(n,sun)<0.?-1.:1.));
+      float clearPath=spray?thickness:clamp(.391+.537*flush.x,.26,.958);
+      leaf=leafLight(leaf,n,vP,view,sh,clearPath,optical.x,optical.y,flush.x,flush.y);
+      leaf*=1.-.063*smoothstep(32.,105.,d);
+    }else if(vTile<.5)leaf=litAt(leaf,n,visibility(vP,n),vP);
     else {
-      float front=direct;
+      // Keep the needle, grass and flower materials independent of the
+      // thin leaf treatment applied to broadleaf trees and woody shrubs.
+      float front=dot(n,sun);
+      float sh=visibility(vP,n);
+      float forward=max(0.,dot(-view,sun));
       float scatter=forward*forward;
       float fill=.879+.153*n.y;
-      #ifdef USE_INSTANCING
-        // Translucency through the underside is distinct from reflecting
-        // the sky or the sun off the waxy top surface.
-        front=dot(faceforward(n,-view,n),sun);
-        fill=.9+.16*abs(n.y);
-        scatter+=max(0.,-front)*.624;
-      #endif
       vec3 ambient=vec3(.541,.603,.713)*fill*sqrt(indirectLight(vP,n));
       vec3 sunlit=vec3(.769,.673,.493)*(.595+.405*front)*(.162+.838*sh);
       vec3 diffusion=vec3(.392,.306,.146)*scatter*mix(.29,1.,sh);
       float late=lowSun();
-      // Thin autumn blades pass considerably more red light than blue.
-      // The same sun direction drives the cast shadows and this backlight.
       ambient*=mix(vec3(1.),vec3(.838,.857,.877),late);
       sunlit*=mix(vec3(1.),vec3(1.143,.913,.669),late);
       diffusion*=mix(vec3(1.),vec3(1.43,1.133,.652),late);
@@ -154,10 +245,16 @@ void main(){
 const depthFrag=writeBlocker+`
 precision highp sampler2DArray;
 uniform sampler2DArray palette;
+uniform sampler2DArray shoots;
 varying vec2 vUv;
 varying float vTile;
 void main(){
-  if(texture(palette,vec3(vUv,vTile)).a<(vTile>60.?.31:.48))discard;
+  float alpha=texture(palette,vec3(vUv,vTile)).a;
+  if(vTile>60.5&&vTile<69.5&&fract(vTile*4.+.0625)>.3125){
+    float mask=texture(shoots,vec3(vUv,floor(vTile+.5)-61.)).a;
+    alpha*=.07+.93*mask;
+  }
+  if(alpha<(vTile>60.?.31:.48))discard;
   float moving=vTile>=61.||vTile>31.5&&vTile<36.?1.:0.;
   gl_FragColor=blockerDepth(moving);
 }`;
@@ -166,7 +263,8 @@ export async function initPlants(light,withTrees=true){
   const trees=new T.Texture(image);
   light.crowns=far;
   trees.needsUpdate=true;
-  const u={...light.u,trees:{value:trees}};
+  const palette=light.u.palette.value;
+  const u={...light.u,trees:{value:trees},shoots:{value:shootField(palette)},tissue:{value:leafOptics(palette)}};
   light.plants=cutoutMaterial(u,vert,frag);
   light.plantDepth=material(u,vert,depthFrag)
 }
@@ -178,15 +276,10 @@ export function spray(batch,center,N,w,h,color,tex,a=0,normal=N){
   const lo=plus(center,u,-1),hi=plus(center,u);
   batch.quad(plus(lo,v,-1),plus(hi,v,-1),plus(hi,v),plus(lo,v),color,tex,1,1,0,0,normal)
 }
-function fullTree(t,ground,lod,trunk,crown){
-  const [x,z,h,pine]=t,{co,wide,type,s,species}=identity(t),r=random(s),bark=0xc8c3bd;
+function conifer(t,ground,lod,trunk,crown,world){
+  const [x,z,h]=t,{wide,s}=identity(t),r=random(s),bark=0xc8c3bd;
   const near=lod===0;
-  const tint=random(47819+s),leafType=32+species;
-  const color=species===3?[.85,.953,.874]:species===2?[.9+tint()*.22,.96+tint()*.14,.809+tint()*.23]:
-    species===1?[1.04+tint()*.16,.8+tint()*.47,.73+tint()*.23]:
-    [.973+tint()*.193,.71+tint()*.47,.79+tint()*.28];
-  const radius=h*(pine?.011:.0169+.006*r()),lean=h*(r()-.5)*.073;
-  const trunkHeight=h*(pine?.89:.60);
+  const radius=h*.011,lean=h*(r()-.5)*.073,trunkHeight=h*.89;
   const root=[x,ground-.58,z],fork=[x+lean,ground+trunkHeight,z-.2*lean];
   const first=[x+.28*lean,ground+.72,z+.16*lean];
   const base=[x+.53*lean,ground+trunkHeight*.45,z-.28*lean];
@@ -199,59 +292,73 @@ function fullTree(t,ground,lod,trunk,crown){
       trunk.tube([x,ground+.64,z],[x+Math.cos(a)*radius*2.7,ground-.095,z+Math.sin(a)*radius*2.7],radius*.68,.028,bark,6,11)
     }
   }else trunk.tube(root,fork,radius*1.13,radius*.43,bark,6,11,trunkHeight*.47);
-  const n=near?(pine?31:20):(pine?18:14);
-  for(let i=0;i<n;i++){
-    const angle=i*2.399+x*z*.01+(r()-.5)*.78;
-    let f=(i+.32)/n;
-    let dh=pine?.19+.774*f:.433+f*.488+(r()-.5)*.143;
-    if(h<7)dh=Math.max(.52,dh);
-    let width=(pine?1.-f*.92:Math.sqrt(1.-Math.pow(1.41*f-.43,2)))*wide*(.57+.35*r());
-    let ax=Math.cos(angle),az=Math.sin(angle);
-    const end=[x+lean+width*ax,ground+dh*h,z+width*az];
-    const start=plus(base,vec(base,fork),pine?f:Math.pow(f,1.82)*.93);
-    const mid=[mix(start[0],end[0],.51)+(r()-.5)*.94,mix(start[1],end[1],.53),mix(start[2],end[2],.51)+(r()-.5)*.82];
-    if(near){
-      const w=radius*(.35+r()*.15)*(pine?.38:1);
-      trunk.tube(start,mid,w,w*.62,bark,6,11,1.6);
-      trunk.tube(mid,end,w*.62,.018,bark,5,11,2.2)
-    }else if(i<9&&!pine)trunk.tube(start,end,radius*.41,.031,bark,4,11,2.);
-    const count=near?(pine?4:9):(pine?2:5);
-    for(let j=0;j<count;j++){
-      const a=j*2.399+angle;
-      const ext=wide*(pine?.29:.43)*(j===0?0:Math.sqrt(r()));
-      const P=[end[0]+Math.cos(a)*ext,end[1]+(r()-.425)*h*(pine?.12:.16),end[2]+Math.sin(a)*ext];
-      const N=unit([P[0]-x,(P[1]-ground-h*.63)*1.26,P[2]-z]);
-      const side=unit([N[0]+(r()-.5)*3.7,N[1]+(r()-.5)*3.4,N[2]+(r()-.5)*3.7]);
-      const w=wide*(near?(.355+r()*.283):(.656+r()*.319))*(pine?1.129:1.);
-      if(near&&j%3===2){
-        const stem=plus(mid,vec(mid,end),r()*.82);
-        trunk.tube(stem,P,radius*.103,.006,bark,4,11,1)
-      }
-      const exposure=clamp(.919+N[1]*.122+(r()-.4)*.28,.62,1.21);
-      const k=color.map((v,j)=>v*exposure*(j===1?.91+r()*.19:1));
-      const tex=species===1&&tint()<.108?32:species===0&&tint()<.137?33:leafType;
-      spray(crown,P,side,w,w*(pine?.74:.94),k,tex,pine?(r()-.5)*.88+PI:(r()-.5)*2.69,N)
+  // Whorls around the trunk, with long low branches bending under
+  // their own weight. Each fan of needles has a physical attachment.
+  let start=Math.min(.235*h,3.81);
+  const levels=h<8?6:9;
+  const size=Math.min(1.51,.184+.405*wide);
+  // On the edge of the Temin path the low whorls are pruned. Allow
+  // room for drooping needle fans above the grade of the lane itself.
+  if(world.street&&x< -224&&z<32){
+    for(const road of world.street.near(x,z,10)){
+      if(road[3]!=='Howard Temin Lakeshore Path')continue;
+      const c=closest(road[4],x,z);
+      if(c.dist>wide+1.9*size+1.64)continue;
+      const floor=world.altitude(c.x,c.z)-ground;
+      start=Math.max(start,Math.min(.56*h,floor+2.79+.218*wide+1.38*size))
     }
   }
-  if(!pine){
-    // Interior branches soften holes when looking up from beneath.
-    for(let j=0;j<5;j++){
-      let a=j*PI/5;
-      spray(crown,[x+lean,ground+.631*h,z],[Math.cos(a),.1,Math.sin(a)],1.27*wide,.495*h,shade(co,.82),25,j*.67-1.345)
+  const at=(a,b,f)=>plus(a,vec(a,b),f);
+  for(let i=0;i<levels;i++){
+    const f=i/(levels-1),azimuth=s+i*2.399;
+    const count=near?6:4;
+    for(let j=0;j<count;j++){
+      const bud=random(s+9311+i*351+j*67);
+      const u=clamp(f+(bud()-.5)*.061),a=azimuth+(j+.53*bud())*TAU/count;
+      const y=ground+start+(trunkHeight-start)*u;
+      const [lo,hi]=near?(y<base[1]?[first,base]:[base,fork]):[root,fork];
+      const origin=at(lo,hi,(y-lo[1])/(hi[1]-lo[1]||1));
+      const len=wide*(1.-.809*u)*(.618+.417*bud());
+      const fall=len*(.47*u-.116+(bud()-.5)*.233);
+      const tip=plus(origin,[Math.cos(a)*len,fall,Math.sin(a)*len]);
+      const mid=plus(at(origin,tip,.479),[-Math.sin(a),-.718,Math.cos(a)],len*.119);
+      const w=radius*(.14+.086*bud())*(1.-.548*u);
+      if(near){
+        trunk.tube(origin,mid,w,w*.64,bark,4,11,1.);
+        trunk.tube(mid,tip,w*.66,w*.21,bark,3,11,1.)
+      }else trunk.tube(origin,tip,w,w*.237,bark,3,11,1.);
+      const sprays=near?4:2;
+      for(let k=0;k<sprays;k++){
+        const t=k===0?1.:1.-k*.213-.06*bud();
+        const root=near?(t>.5?at(mid,tip,t*2-1):at(origin,mid,t*2)):at(origin,tip,t);
+        const dir=a+(k===0?0:(k%2?1:-1)*(.623+.81*bud()));
+        const rise=(u-.46)*1.12+(bud()-.43)*.787+(i===levels-1?.629:0);
+        const axis=unit([Math.cos(dir),rise,Math.sin(dir)]);
+        const d=size*(.843+.361*bud())*(near?1:1.316)*(1.-.256*u);
+        const color=shade([.869,1.026,.936],.793+.18*u+.292*bud());
+        const n=unit(plus(axis,[0,1,0],.52));
+        bough(crown,root,axis.map(v=>v*d),d*(.788+.338*bud()),(bud()-.5)*1.379,color,35,n,.17)
+      }
     }
   }
 }
-export function stand(trees,world,light,lod){
+export function stand(trees,world,light,lod,collect=null){
   const g=new T.Group(),crown=new Batch(),trunk=new Batch();
   let maxWidth=0;
   for(const t of trees){
     const [x,z,h]=t,ground=world.altitude(x,z);
     if(lod<2){
-      if(t[3])fullTree(t,ground,lod,trunk,crown);
+      if(t[3])conifer(t,ground,lod,trunk,crown,world);
       else {
-        const tips=[],traits=identity(t);
-        hardwood(t,ground,lod,trunk,crown,traits,tips,world,light.u?.highQuality?.value>.5);
-        if(lod===0)registerTree(g,t,traits.species,tips,light)
+        const tips=[],traits=identity(t),first=crown.tile.length;
+        const quality=light.u?.highQuality?.value??0;
+        hardwood(t,ground,lod,trunk,crown,traits,tips,world,quality>.5);
+        fitProjections(crown,first);
+        if(lod===0){
+          if(quality>.5)enrollLaterals(crown,tips,first,ground);
+          if(collect)collect(t,traits.species,tips);
+          else registerTree(g,t,traits.species,tips,light)
+        }
       }
       continue
     }

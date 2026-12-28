@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-rooms/
 __pycache__/
 *.py[cod]
 *.log

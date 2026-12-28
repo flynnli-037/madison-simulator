@@ -1,9 +1,12 @@
+import {onStateMall} from './state-street.js';
 import {unionFloor,unionWall,summitGrade} from './landmark-floor.js';
+import {gradePorticoes,porticoRings} from './portico-floor.js';
 import {libraryId,prepareLibrary,registerArcade} from './library-site.js';
 import {creekLevel,reserveSpans,restoreSurfaces} from './campus-surfaces.js';
 import groves from './groves.json' with {type:'json'};
 import {restoreLinks} from './overpasses.js';
 import {crossingTreatment} from './crossings.js';
+import {hillWalks} from './hill-paths.js';
 import {preparePiers,pierLayout,waterfrontHeight,swim,isShore} from './waterfront.js';
 import {WaterAccess,berthRadius,paddleRadius} from './water-access.js';
 /** Local coordinates are meters east (x) and south (z) of 43.077 N, 89.4 W.
@@ -90,7 +93,13 @@ export class Campus {
     // its lane count. Match both adjoining one-way carriageways before
     // constructing the spatial indices, including for older world packs.
     for(const road of this.roads)if(road[3]==='Observatory Drive'&&road[1]===78.8)road[1]=8;
+    // The detected peak above the Pyle Center falls on the entrance
+    // canopy. Place its estimated trunk on the lawn beside the doors,
+    // before indexing the tree for walking, shadows and reflections.
+    const pyle=this.trees.find(t=>t[0]===165&&t[1]===110&&t[2]===15.2);
+    if(pyle){pyle[0]=168.8;pyle[1]=112}
     restoreLinks(this);
+    this.hillWalks=hillWalks(this.roads);
     prepareLibrary(this);
     const [a,b,c,d]=this.bounds,cols=this.cols=(c-a)/2+1;
     for(let i=0;i<elevation.length;i+=cols)for(let j=i+1;j<i+cols;j++)elevation[j]+=elevation[j-1];
@@ -123,6 +132,7 @@ export class Campus {
     for (const r of this.roads)this.street.extent(r,r[4],r[1]/2+2);
     for (const p of this.areas)if([1,2,3,4,7,9].includes(p[0]))this.paved.extent(p,p[1][0]);
     reserveSpans(this.paved);
+    gradePorticoes(this);
     // OSM plaza outlines may contain landscaped traffic islands as separate
     // features. Preserve those islands without painting over smaller footpaths.
     this.islands=new Map();
@@ -142,7 +152,7 @@ export class Campus {
     for (const b of this.buildings) {
       const [x,z,X,Z]=bbox(b[6][0]);
       b.x=(x+X)/2;b.z=(z+Z)/2;b.r=Math.hypot(X-x,Z-z)*.5;
-      this.solid.extent({type:'building',rings:b.groundRings??b[6],b},b[6][0],.6);
+      this.solid.extent({type:'building',rings:b.groundRings??porticoRings(b),b},b[6][0],.6);
       if(b[0]===libraryId&&b.groundRings)registerArcade(this,b);
     }
     for (let i=0;i<this.trees.length;i++){
@@ -243,7 +253,7 @@ export class Campus {
     for(const r of this.street.get(x,z))if(r[0]!==5&&closest(r[4],x,z).dist<=r[1]*.5+.06)return r;
   }
   onLawn(x,z){
-    if(isShore(x,z)||this.altitude(x,z)<.42||this.roadway(x,z)||this.collide(x,z,.06))return false;
+    if(onStateMall(x,z)||isShore(x,z)||this.altitude(x,z)<.42||this.roadway(x,z)||this.collide(x,z,.06))return false;
     for(const a of this.paved.get(x,z))if(inPolygon(a[1],x,z)){
       if(!this.islands.get(a)?.some(p=>inPolygon(p,x,z)))return false
     }

@@ -1,3 +1,5 @@
+import {UNION_STONE,TILE_ROOF} from './building-masonry.js';
+import {cappedHip} from './building-roof.js';
 /**
  * Memorial Union. The two Renaissance pavilions bracket a real loggia on
  * Langdon Street. The lake front has a rotunda over a wider curved balcony,
@@ -6,19 +8,20 @@
  */
 import {PI} from './geo.js';
 import {rotunda} from './union-rotunda.js';
-import {commonsFront,monitor,galleryEave} from './union-commons.js';
+import {commonsFront,monitor,galleryEave,galleryGlazing} from './union-commons.js';
 import {shade} from './mesh.js';
-import {unionBase} from './landmark-floor.js';
-import {hipRoof,colonnade,arch,leafDoor,steps,handrail,plaque,inscription,ivory,limestone} from './landmark-kit.js';
+import {unionBase,unionAxis as center} from './portico-floor.js';
+import {pavilionFoot,approach,vault} from './portico-union.js';
+import {colonnade,arch,leafDoor,steps,plaque,ivory,limestone} from './landmark-kit.js';
 import {sash,sconce,leader} from './landmark-openings.js';
 import {balustrade,casement,halfLight,metal,paint,green,pots,quoins,shelf} from './landmark-masonry.js';
 import {GLASS,ENAMEL,BRONZE,CUT_STONE,PAVING,MILK_GLASS,IRON_SASH,
-  COLUMN,CREST,TYMPANUM,SCROLL,GRILLE,BALUSTER} from './landmark-surfaces.js';
+  COLUMN,CREST,TYMPANUM,GRILLE,BALUSTER} from './landmark-surfaces.js';
 import {theater,glazedBay} from './landmark-theater.js';
 
 const {x:X,y:Y,z:Z,a:A}=unionBase;
 const wall=0xf5e3c6,trim=0xe3d4b9,base=0xcbbaa0,slate=0x849489,light=0xf3e9d9;
-const center=-.24,terrace=-1.24,platform=3.114;
+const terrace=-1.24,platform=3.114;
 
 export function union(m,b,w,lod){
   const local=(a=0)=>m.at(X,Y,Z,A+a);
@@ -37,21 +40,21 @@ export function union(m,b,w,lod){
   m.flat([p],cap,0xd4c3a9,PAVING,1.667);
   local();
   // Main block, green tiled roofs, paired chimney pots.
-  m.box(center,10.216,-18.873,34.27,14.89,26.826,wall,9,3.518);
+  m.box(center,10.216,-18.873,34.27,14.89,26.826,wall,UNION_STONE,3.518);
   m.box(center,17.751,-18.89,35.211,.537,27.57,trim,CUT_STONE);
-  hipRoof(m,center,18.018,-18.897,35.473,27.926,4.842,slate,13,.99);
+  cappedHip(m,center,18.018,-18.897,35.473,27.926,4.842,slate,TILE_ROOF,.99);
   for(const s of [-1,1]){
-    m.box(center+s*12.585,8.635,-3.689,9.02,11.815,7.073,wall,9,3.529);
-    m.box(center+s*12.585,8.615,-32.385,9.048,11.779,5.207,wall,9,3.535);
+    m.box(center+s*12.585,8.635,-3.689,9.02,11.815,7.073,wall,UNION_STONE,3.529);
+    m.box(center+s*12.585,8.615,-32.385,9.048,11.779,5.207,wall,UNION_STONE,3.535);
     if(lod<2){
       pots(m,center+s*5.632,19.793,-10.176);
       pots(m,center+s*5.703,20.081,-27.102)
     }
   }
   // East pavilion and recessed connector to the main block.
-  m.box(36.86,8.616,-26.48,19.772,11.733,43.875,wall,9,3.529);
-  m.box(23.481,8.603,-19.881,13.814,11.73,29.081,wall,9,3.529);
-  hipRoof(m,36.843,14.42,-26.491,20.799,44.845,3.376,slate,13,.949);
+  m.box(36.86,8.616,-26.48,19.772,11.733,43.875,wall,UNION_STONE,3.529);
+  m.box(23.481,8.603,-19.881,13.814,11.73,29.081,wall,UNION_STONE,3.529);
+  cappedHip(m,36.843,14.42,-26.491,20.799,44.845,3.376,slate,TILE_ROOF,.949);
   if(lod<2)monitor(m,lod);
   m.box(22.146,12.54,-11.846,10.31,3.65,12.978,0xe6decf,PAVING,1.141);
   theater(m,local,lod,w);
@@ -69,7 +72,7 @@ export function union(m,b,w,lod){
     m.at();
     return
   }
-  streetFront(m,local,lod);
+  streetFront(m,local,lod,w);
   lakeFront(m,local,lod);
   commons(m,local,lod);
   m.at()
@@ -77,12 +80,12 @@ export function union(m,b,w,lod){
 
 function endPavilion(m,x,z,lod,north=false){
   const bottom=north?2.988:3.108;
-  shelf(m,x,bottom,z,9.087,.471,trim);
+  shelf(m,x,bottom,north?z:-.006,9.087,.471,trim);
+  if(!north)pavilionFoot(m,x);
   for(const s of [-1,1])quoins(m,x+s*3.876,bottom,z,10.916,1.169);
   for(const s of [-1,1]){
     const u=x+s*1.519;
     portrait(m,u,z);
-    if(!north)casement(m,u,-.769,z,1.339,2.466,3,5,green)
   }
   shelf(m,x,10.179,z,7.044,.395,trim,1);
   if(!lod){
@@ -116,6 +119,11 @@ function portrait(m,x,z){
     m.box(u,5.314,z+.09,.177,4.209,.189,trim,CUT_STONE);
     m.box(u,7.378,z+.107,.346,.138,.281,light,CUT_STONE)
   }
+  // The staff and wings stand in shallow relief against the same stone.
+  // A flush backing prevents the free-standing carving casting a second
+  // silhouette on a wall ten centimetres behind it.
+  const backing=i=>[x+1.216*Math.cos(i*PI/13),spring+1.216*Math.sin(i*PI/13),z+.086];
+  for(let i=0;i<13;i++)m.tri([x,spring,z+.086],backing(i),backing(i+1),base,CUT_STONE);
   m.panel(x,8.008,z+.094,2.287,1.314,trim,TYMPANUM);
   arch(m,x,spring,z+.072,1.213,.211,trim,13);
   m.box(x,8.818,z+.195,.352,.413,.247,light,CUT_STONE);
@@ -123,7 +131,7 @@ function portrait(m,x,z){
   m.box(x,4.04,z+.06,2.22,.108,.224,trim,CUT_STONE)
 }
 
-function streetFront(m,local,lod){
+function streetFront(m,local,lod,w){
   local();
   for(const s of [-1,1])endPavilion(m,center+s*12.585,-.148,lod);
   // The shaded recess below the second-floor balcony.
@@ -139,19 +147,23 @@ function streetFront(m,local,lod){
     }else casement(m,x,3.483,wallZ+.238,2.096,3.051,5,7,green,true);
     halfLight(m,x,6.55,wallZ+.292,1.07,0xb8a686,green,6);
     loggiaArch(m,x,spring,z,pitch,lod);
+    if(!lod)vault(m,x,spring,z,pitch,i);
     if(!lod&&(i%2===0)){
       const p=z-1.446;
       m.cyl(x,7.72,p,.021,1.601,metal,6);
-      m.cyl(x,6.786,p,.215,.513,0xffd78d,8,.276,MILK_GLASS);
-      m.cyl(x,7.137,p,.326,.207,metal,8,.145,BRONZE);
-      m.cyl(x,6.444,p,.055,.182,metal,8,.248,BRONZE);
+      m.cyl(x,6.768,p,.161,.581,0xffe4a1,8,.201,MILK_GLASS);
+      m.cyl(x,7.157,p,.246,.207,metal,8,.116,BRONZE);
+      m.cyl(x,6.397,p,.046,.177,metal,8,.196,BRONZE);
       for(let k=0;k<8;k++){
         const a=k*PI/4,u=Math.sin(a),v=Math.cos(a);
-        m.tube([x+u*.226,6.482,p+v*.226],[x+u*.289,7.063,p+v*.289],.016,.019,metal,4)
+        m.tube([x+u*.164,6.472,p+v*.164],[x+u*.207,7.063,p+v*.207],.014,.016,metal,4)
       }
     }
   }
+  // Smooth limestone shafts on this balcony, with no deep flutes.
+  const start=m.tile.length;
   colonnade(m,center,platform+.037,z,pitch*5,6,spring-platform,.244,trim,lod);
+  for(let i=start;i<m.tile.length;i++)if(m.tile[i]===COLUMN)m.tile[i]=CUT_STONE;
   m.box(center,8.542,z,16.17,.458,.711,limestone,CUT_STONE);
   shelf(m,center,8.831,z,16.398,.907,trim,1);
   balustrade(m,center,8.949,z+.144,15.749,5,true);
@@ -160,7 +172,7 @@ function streetFront(m,local,lod){
       const u=center+i*pitch;
       m.cyl(u,6.67,z,.263,.11,trim,12,.318,CUT_STONE);
       m.box(u,5.245,wallZ+.391,.306,3.938,.327,base,CUT_STONE);
-      for(const [r,d,co] of [[.341,.024,base],[.299,.045,trim],[.11,.073,ivory]]){
+      for(const [r,d,co] of [[.327,.043,trim],[.275,.052,0x9d8a73],[.261,.056,base],[.049,.081,ivory]]){
         m.tube([u,7.981,z+.289],[u,7.981,z+.381+d],r,r,co,14,CUT_STONE,1,true)
       }
     }
@@ -184,82 +196,46 @@ function streetFront(m,local,lod){
     shelf(m,s*2.964,3.1,outward,5.697,.474,trim)
   }
   local();
-  approach(m,lod)
+  approach(m,w)
 }
 
 function loggiaArch(m,x,spring,z,pitch,lod){
-  const n=lod?7:15,r=pitch*.5-.221;
+  // The soffit, face and moulding have a common angular subdivision so
+  // their meeting edge remains clean looking up from the stair.
+  const n=lod?7:16,r=pitch*.5-.221;
   const P=(a,d,h)=>[x+Math.cos(a)*r,spring+(h===undefined?Math.sin(a)*r:h),z+d];
+  const edge=(a,w,d)=>[x+Math.cos(a)*(r+w),spring+Math.sin(a)*(r+w),z+d];
   for(let i=0;i<n;i++){
     const a=i*PI/n,b=(i+1)*PI/n;
     m.quad(P(a,.347),P(a,.347,1.538),P(b,.347,1.538),P(b,.347),trim,CUT_STONE);
-    m.quad(P(a,-.344),P(a,.347),P(b,.347),P(b,-.344),base,CUT_STONE);
+    const depth=lod?.347:.425;
+    m.quad(P(a,-.344),P(a,depth),P(b,depth),P(b,-.344),base,CUT_STONE);
     if(!lod){
-      const p=P(a,-.344),q=P(b,-.344);
-      m.quad([p[0],p[1],-5.034],p,q,[q[0],q[1],-5.034],0x877852,CUT_STONE);
-      // The gilded foliage on the vaulted soffit is intentionally sparse.
-      m.quad([p[0],p[1]-.022,-4.939],[p[0],p[1]-.022,z-.41],
-        [q[0],q[1]-.022,z-.41],[q[0],q[1]-.022,-4.939],0xf1d9a3,SCROLL,4,.266,0,i*.266)
+      m.quad(P(a,depth),edge(a,.156,depth),edge(b,.156,depth),P(b,depth),
+        shade(light,1-.048*(i%2)),CUT_STONE);
+      m.quad(edge(a,.156,depth),edge(a,.177,.347),edge(b,.177,.347),edge(b,.156,depth),base,CUT_STONE);
+      m.quad(edge(a,.031,.429),edge(a,.047,.429),edge(b,.047,.429),edge(b,.031,.429),0x978566,CUT_STONE)
     }
   }
   for(const s of [-1,1])m.box(x+s*(pitch*.5-.111),spring+.723,z,.224,1.474,.688,trim,CUT_STONE);
-  if(!lod){
-    arch(m,x,spring,z+.319,r,.145,light,17);
-    m.box(x,spring+r+.065,z+.463,.29,.442,.254,trim,CUT_STONE);
-    m.box(x,spring+r+.217,z+.498,.35,.096,.297,ivory,CUT_STONE);
-    for(const s of [-1,1])m.panel(x+s*.072,spring+r+.042,z+.594,.019,.316,0x948369)
-  }
-}
-
-
-function approach(m,lod){
-  const x=center;
-  // Two short flights rise to a cross landing, where either route turns
-  // toward the central flight and the five sheltered openings.
-  m.box(x,.322,6.324,29.491,2.294,3.141,trim,PAVING,1.387);
-  steps(m,x,platform,.384,16.012,10,4.466,1.712,false,trim);
-  if(!lod)for(const u of [x-7.788,x,x+7.788])handrail(m,u,platform,.384,10,4.466,1.712);
-  for(const s of [-1,1]){
-    const u=x+12.095*s;
-    steps(m,u,1.407,7.849,5.015,12,4.305,2.113,false,trim);
-    m.box(u,.516,4.692,5.582,3.246,.382,base,PAVING,1.266);
-    m.box(u,2.144,4.678,5.769,.138,.473,trim,CUT_STONE);
-    m.box(x+s*14.721,.311,6.295,.412,3.496,3.592,base,PAVING,1.334);
-    m.box(x+s*14.721,2.103,6.241,.535,.138,3.634,trim,CUT_STONE);
-    if(lod)continue;
-    for(const [U,y,z,L,h] of [[s*8.051,3.836,.119,4.759,1.682],[s*14.727,2.117,7.923,4.14,2.114],
-      [s*9.454,2.117,7.923,4.056,2.095]]){
-      const u=x+U;
-      for(const t of [-1,1]){
-        const a=u+t*.185;
-        m.quad([a,-1.39,z],[a,-1.39,z+L],[a,y-h,z+L],[a,y,z],base,PAVING,L/1.332,2.763,0,0,[t,0,0])
-      }
-      m.panel(u,(y-h-1.39)/2,z+L,.37,y-h+1.39,base,PAVING,.347,2.065);
-      m.quad([u-.236,y-h,z+L],[u+.236,y-h,z+L],[u+.236,y,z],[u-.236,y,z],light,CUT_STONE);
-      m.tube([u,y,z],[u,y-h,z+L],.139,.139,trim,6,CUT_STONE)
-    }
-    handrail(m,u+s*2.174,1.407,7.849,12,4.305,2.113);
-    sconce(m,u-s*3.537,3.788,.117,1.149)
-  }
-  m.box(x,.574,7.932,19.251,3.311,.601,base,PAVING,1.641);
-  m.box(x,2.279,7.938,19.391,.138,.757,light,CUT_STONE);
-  m.box(x,.334,8.289,19.158,.263,.327,trim,CUT_STONE);
   if(lod)return;
-  const motto="ERECTED AND DEDICATED TO THE MEMORY OF THE MEN AND WOMEN OF THE UNIVERSITY OF WISCONSIN WHO SERVED IN OUR COUNTRY'S WARS";
-  inscription(m,motto,x,1.958,8.249,18.039,.145,0x766551);
-  m.box(x,-.102,8.918,18.628,1.489,1.213,0x755f48,6,1.57);
-  m.box(x,-.128,9.484,18.798,1.648,.227,base,PAVING,1.333);
-  m.box(x,.724,9.519,18.934,.111,.292,trim,CUT_STONE);
-  for(let i=0;i<49;i++){
-    const u=x+.375*(i-24),size=1.03+.226*Math.sin(i*137.1);
-    const tile=i%3===0?42:i%7===0?43:41;
-    for(let t=0;t<2;t++){
-      const a=i*.773+t*PI*.5,c=Math.cos(a)*.617*size,d=Math.sin(a)*.39*size;
-      const z=8.951+.118*Math.sin(i*86.21),h=.558+size*(Math.abs(i-24)>22?1.605:1.026);
-      const co=tile===42?[1.166,.384,.601]:tile===41?[1.236,1.094,.869]:[1.139,1.018,.807];
-      m.quad([u-c,.516,z-d],[u+c,.516,z+d],[u+c,h,z+d],[u-c,h,z-d],co,tile,1,1,0,0,[0,.61,.77])
+  // Flared consoles at the crown of each opening carry three rounded
+  // lobes. Draw the two receding channels down the curved face.
+  const profile=[[-.026,.137,.536],[.062,.136,.576],[.123,.144,.541],
+    [.284,.182,.637],[.431,.197,.648],[.489,.191,.589]];
+  for(let i=1;i<profile.length;i++){
+    const [y,u,d]=profile[i-1],[h,v,t]=profile[i];
+    const a=s=>[x+s*u,spring+r+y,z+d],b=s=>[x+s*v,spring+r+h,z+t];
+    m.quad(a(-1),a(1),b(1),b(-1),i===2?base:trim,CUT_STONE);
+    for(const s of [-1,1]){
+      const c=[x+s*u,spring+r+y,z+.346],f=[x+s*v,spring+r+h,z+.346];
+      m.quad(...(s>0?[a(s),c,f,b(s)]:[c,a(s),b(s),f]),base,CUT_STONE);
+      const lo=s*.333-.078,hi=s*.333+.078;
+      const channel=([x,y,z])=>[x,y,z+.006];
+      m.quad(...[a(lo),a(hi),b(hi),b(lo)].map(channel),0x8f8169,CUT_STONE)
     }
   }
+  m.box(x,spring+r-.053,z+.462,.287,.088,.192,light,CUT_STONE)
 }
 
 // The three long gallery walls deviate slightly from a right angle. Place
@@ -278,22 +254,22 @@ function lakeFront(m,local,lod){
   for(const s of [-1,1]){
     endPavilion(m,x+s*12.585,34.997,lod,true);
     const u=x+s*6.518;
-    m.box(u,8.694,33.682,3.285,11.577,2.653,wall,9,3.518);
+    m.box(u,8.694,33.682,3.285,11.577,2.653,wall,UNION_STONE,3.518);
     leafDoor(m,u,2.988,35.044,1.523,2.448,2,green);
     casement(m,u,5.526,35.064,1.536,1.807,4,4,paint);
     casement(m,u,10.154,35.076,1.526,2.728,4,6,paint);
     shelf(m,u,9.239,35.064,3.396,.286,trim);
-    m.box(u,15.507,33.435,3.44,4.911,3.465,wall,9,3.31);
+    m.box(u,15.507,33.435,3.44,4.911,3.465,wall,UNION_STONE,3.31);
     m.box(u,17.978,33.54,3.612,.173,3.403,base,CUT_STONE);
     quoins(m,u+s*1.319,3.037,35.177,14.892,.732)
   }
-  m.box(x,16.972,33.613,10.633,2.713,3.467,wall,9,3.438);
+  m.box(x,16.972,33.613,10.633,2.713,3.467,wall,UNION_STONE,3.438);
   m.box(x,18.351,33.631,10.816,.238,3.61,trim,CUT_STONE);
   m.box(x,2.776,36.158,20.543,.398,3.676,trim,PAVING,1.289);
   rotunda(m,local,lod);
   local(PI);
   // The glazed entrance in the east connector leads down to the terrace.
-  m.box(-20.174,8.569,32.311,6.531,11.722,5.289,wall,9,3.484);
+  m.box(-20.174,8.569,32.311,6.531,11.722,5.289,wall,UNION_STONE,3.484);
   for(let j=-1;j<=1;j++){
     casement(m,-20.189+j*1.809,4.127,34.961,1.204,5.776,3,9,green);
     casement(m,-20.189+j*1.809,11.738,34.961,1.233,1.872,3,4)
@@ -401,7 +377,15 @@ function commons(m,local,lod){
   m.box(-18.635,2.966,43.328,9.731,.321,10.162,0x847d6f,10,2.115);
   m.box(-50.523,2.965,26.794,7.946,.322,43.147,0x897f6f,10,2.122);
   const nw=[-13.78,58.848],ne=[-54.586,58.801];
-  lowGallery(m,local,ne,nw,11,[1,5,9],lod,true,true);
+  const sw=[-13.911,38.147],se=[-54.442,5.292];
+  // The two corners use the actual exterior angle of the three walls.
+  // Even a half-degree difference exposes sky through an open mitre.
+  const mitre=(a,b,c)=>{
+    const x=b[0]-a[0],z=b[1]-a[1],u=c[0]-b[0],v=c[1]-b[1];
+    return (z*u-x*v)/(Math.hypot(x,z)*Math.hypot(u,v)+x*u+z*v)
+  };
+  const right=mitre(ne,nw,sw),left=mitre(se,ne,nw);
+  lowGallery(m,local,ne,nw,11,[1,7,9],lod,left,right);
   local(PI);
   // Slim poles on the upper deck carry terrace sunburst banners.
   if(!lod){
@@ -413,14 +397,14 @@ function commons(m,local,lod){
   canopy(m,-19.736,53.189,lod);
   // Long west wall in the courtyard, facing the stage.
   local(PI/2);
-  m.box(-41.512,8.577,-25.423,13.624,11.696,4.686,wall,9,3.528);
+  m.box(-41.512,8.577,-25.423,13.624,11.696,4.686,wall,UNION_STONE,3.528);
   shelf(m,-41.534,14.262,-23.061,14.304,.787,trim,1);
   for(let i=-1;i<=1;i++){
     casement(m,-41.499+i*3.426,3.825,-23.069,1.551,2.148);
     casement(m,-41.499+i*3.426,7.19,-23.069,1.544,2.163);
     for(const d of [-1,1])casement(m,-41.499+i*3.426+d*.718,11.116,-23.065,1.09,2.137,3,5)
   }
-  lowGallery(m,local,nw,[-13.911,38.147],6,[1,4],lod,true,false);
+  lowGallery(m,local,nw,sw,6,[1,4],lod,right,0);
   // Alumni Park and Lake Lane. Eleven bays and a central balcony.
   local(-PI/2);
   const face=46.759;
@@ -436,46 +420,13 @@ function commons(m,local,lod){
   m.box(26.469,6.918,face+.313,11.483,.251,1.459,base,CUT_STONE);
   shelf(m,26.469,7.139,face+.971,11.809,.568,limestone,1);
   balustrade(m,26.469,7.259,face+.963,11.726,3);
-  lowGallery(m,local,[-54.442,5.292],ne,14,[1,5,8,12],lod,false,true)
-}
-
-function foldedPost(m,x,z,frame){
-  // The backs meet the wall and both ends disappear into the sill and
-  // soffit. Keep just the three folds, plus the top of the overshoe.
-  for(const [l,h,w,d,c] of [[-.979,2.35,.077,.15,frame],[-1.276,-.921,.102,.217,0x6c7068]]){
-    m.panel(x,(h+l)*.5,z+d,w*2,h-l,c,ENAMEL);
-    for(const s of [-1,1]){
-      const u=x+s*w;
-      m.quad([u,l,z+d],[u,l,z],[u,h,z],[u,h,z+d],c,ENAMEL,1,1,0,0,[s,0,0])
-    }
-  }
-  m.quad([x-.102,-.921,z+.217],[x+.102,-.921,z+.217],[x+.102,-.921,z],
-    [x-.102,-.921,z],0x969b94,ENAMEL)
+  lowGallery(m,local,se,ne,14,[1,5,8,12],lod,0,left)
 }
 
 function lowGallery(m,local,start,end,n,doors,lod,left,right){
-  const x=0,z=.004,w=faceSegment(m,local,start,end);
-  const frame=0xb5bab3,bay=w/n;
-  galleryEave(m,x,z,w,n,left,right,lod);
-  for(let j=0;j<n;j++){
-    const u=x+(j-(n-1)*.5)*bay;
-    glazedBay(m,u,terrace,z,bay-.116,3.493,3,doors.includes(j),frame);
-    if(lod)continue;
-    const a=u-bay*.5;
-    foldedPost(m,a,z,frame);
-    m.panel(a-.051,.743,z+.156,.023,3.113,0xe0e5df,ENAMEL);
-    m.panel(a+.062,.743,z+.157,.014,3.113,0x5d6961,ENAMEL);
-    if(!doors.includes(j)){
-      // Short folded metal spandrels shield the kick plate below each light.
-      for(let k=-1;k<=1;k++){
-        const step=(bay-.121)/3,t=u+k*step;
-        m.panel(t,-.971,z+.163,step-.04,.419,0xb2b5a8,ENAMEL);
-        m.panel(t,-.782,z+.172,step-.047,.019,0x6d746a,ENAMEL)
-      }
-      m.panel(u,-1.171,z+.171,bay-.121,.068,0x565954,ENAMEL)
-    }
-  }
-  if(!lod)foldedPost(m,x+w*.5,z,frame)
+  const w=faceSegment(m,local,start,end);
+  galleryEave(m,0,.004,w,n,left,right,lod);
+  galleryGlazing(m,0,.004,w,n,doors,lod)
 }
 
 function pennant(m,x,y,z,color){
@@ -540,4 +491,3 @@ function canopy(m,x,z,lod){
     }
   }
 }
-

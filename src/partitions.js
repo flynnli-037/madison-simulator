@@ -6,6 +6,13 @@ export function subdivide(mesh,size=25){
   if(!mesh)return mesh;
   const g=mesh.geometry;
   if(!g.index||g.index.count<25500||g.boundingSphere.radius<size*.72)return mesh;
+  // Line up the partitions with 128 m city blocks. Small cells for
+  // individual shops can multiply draw calls even on a short street.
+  // Split progressively finer as the number of triangles grows.
+  const faces=g.index.count/3;
+  if(faces<24400)size=64;
+  else if(faces<42000)size=128/3;
+  else size=Math.max(size,32);
   const cells=new Map(),p=g.attributes.position.array,ind=g.index.array;
   for(let k=0;k<ind.length;k+=3){
     const a=ind[k]*3,b=ind[k+1]*3,c=ind[k+2]*3;

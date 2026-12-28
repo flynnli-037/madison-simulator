@@ -60,7 +60,45 @@ function sew(m,sections,n,dye,tile,phase=0,fold=0,power=.91){
     return {p,tint:shade(alternate??dye,t*ao)}
   },tile)
 }
-function straps(m,s,bag,high){
+// Follow the measured garment with a rounded, padded cross section. The
+// width axis turns from the shoulder across the chest and under the arm.
+function webbing(m,s,bag,high,{path,buckle:clip}){
+  const curve=[];
+  for(let i=0;i<path.length;i++){
+    const a=path[i],b=path[i+1];
+    curve.push(a);
+    if(high&&i<7){
+      const prev=path[i-1]||a,after=path[i+2];
+      curve.push(a.map((v,j)=>(9*(v+b[j])-prev[j]-after[j])*.0625))
+    }
+  }
+  const centers=curve.map(([x,y,z])=>[s*x,y,z]);
+  const sections=curve.map(([,,,radius,nx,ny,nz],i)=>{
+    const axis=unit(vec(centers[Math.max(0,i-1)],centers[Math.min(curve.length-1,i+1)]));
+    const side=unit(cross(axis,[s*nx,ny,nz]));
+    const normal=cross(side,axis);
+    return {side,normal,radius}
+  });
+  surface(m,curve.length,high?8:4,(i,u)=>{
+    const {side,normal,radius}=sections[i];
+    const a=u+(high?0:PI*.25),dx=round(Math.sin(a),.46),dn=round(Math.cos(a),.52);
+    const w=radius*dx*(high?1:1.13),h=(radius>.018?.0065:.0038)*dn;
+    const p=centers[i].map((v,j)=>v+w*side[j]+h*normal[j]);
+    const edge=Math.abs(dx)>.97;
+    return {p,tint:shade(bag,(edge?.71:dn>0?1.09:.83)*(radius>.018?1:.79))}
+  },nylon);
+  // Tip the buckle to lie flush with the curved webbing.
+  const [x,y,z]=clip;
+  m.at(s*x,y,z,-.239*s);
+  m.box(0,0,0,.051,.038,.014,buckle,rubber);
+  if(high){
+    m.box(0,0,.007,.037,.029,.005,shade(bag,.88),nylon);
+    m.box(0,0,.011,.045,.005,.005,0x565956,metal)
+  }
+  m.at()
+}
+function straps(m,s,bag,high,fit){
+  if(fit)return webbing(m,s,bag,high,fit);
   // Flat, padded canvas follows the tops of the shoulders and then
   // narrows to flexible webbing where it wraps around the waist.
   const path=[
@@ -87,13 +125,14 @@ function straps(m,s,bag,high){
       if(high)cord(m,[a.v,b.v],.0035,shade(bag,.73),nylon,4)
     }
   }
-  m.box(s*.122,.395,.135,.053,.046,.021,buckle,nylon);
+  const x=.122,y=.395,z=.135;
+  m.box(s*x,y,z,.053,.046,.021,buckle,nylon);
   if(high){
-    m.box(s*.122,.395,.149,.036,.027,.008,shade(bag,.79),nylon);
-    m.box(s*.122,.395,.156,.047,.006,.006,0x535755,nylon)
+    m.box(s*x,y,z+.014,.036,.027,.008,shade(bag,.79),nylon);
+    m.box(s*x,y,z+.021,.047,.006,.006,0x535755,nylon)
   }
 }
-function backpack(m,bag,high,style){
+export function backpack(m,bag,high,style,fit){
   const n=high?15:9;
   const trim=shade(bag,.67),lit=shade(bag,1.21);
   const sec=[[.077,.102,.056,-.174,.59],[.099,.142,.081,-.179,.82],[.145,.153,.094,-.185,.95],
@@ -102,7 +141,7 @@ function backpack(m,bag,high,style){
   sew(m,sec,n,bag,nylon,style,.005,.674);
   sew(m,[[.103,.091,.034,-.257,.65],[.126,.111,.037,-.264,.94],[.178,.12,.042,-.268],
     [.245,.119,.037,-.265],[.279,.106,.037,-.261,1.06],[.294,.064,.029,-.253]],n,lit,nylon,3,.003,.63);
-  for(const s of sides)straps(m,s,bag,high);
+  for(const s of sides)straps(m,s,bag,high,fit);
   if(!high)return;
   for(const s of sides){
     cord(m,[[s*.146,.135,-.206],[s*.156,.287,-.216],[s*.146,.42,-.214],[s*.129,.492,-.2],[s*.087,.537,-.189],[0,.551,-.187]],.006,trim,nylon,4);

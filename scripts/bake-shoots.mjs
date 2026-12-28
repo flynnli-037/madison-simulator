@@ -68,7 +68,7 @@ try{
        ctx.strokeStyle='#452c1a';ctx.lineWidth=radius*2.3;ctx.stroke();
        ctx.strokeStyle='#9b6235';ctx.lineWidth=radius*.85;ctx.stroke()
      }
-     for(const {p,blade,half,tile,color,normal} of leaves.sort((a,b)=>a.blade[2]-b.blade[2])){
+     for(const {origin:p,blade,half,tile,color,normal} of leaves.sort((a,b)=>a.blade[2]-b.blade[2])){
        const extra=.917+.141*normal[1]+.344*blade[2];
        const k=color.map(v=>v*extra);
        lay(ctx,p,blade,half,specimen(tile,k))

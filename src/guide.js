@@ -34,13 +34,16 @@ function bend(world,p,q,r,bike,water) {
     const b={x:q.x+t*Math.sin(out),z:q.z-t*Math.cos(out)};
     const arc={a,b,yaw,radius:Math.sign(turn)*R,length:R*Math.abs(turn)};
     let clear=true;
-    const n=Math.ceil(arc.length/.18);
+    // The widest wheels need 33 cm of clearance. Keep half a probe
+    // step in reserve at the square ends of walls and stair railings.
+    const clearance=bike?.385:.34;
+    const n=Math.ceil(arc.length/(bike?.1:.18));
     for (let j=0;j<=n;j++) {
       const spot=point(arc,arc.length*j/n);
       // Keep the bow outside the bank on rounded corners, including the
       // inside of a bend around a pierhead. Otherwise turn in place.
       if (water ? world.collideWater(spot.x,spot.z,2.4) :
-        world.collide(spot.x,spot.z,.34) || bridgeBlocked(spot.x,spot.z,.34)) {
+        world.collide(spot.x,spot.z,clearance) || bridgeBlocked(spot.x,spot.z,clearance)) {
         clear=false; break;
       }
     }
