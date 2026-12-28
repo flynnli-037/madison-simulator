@@ -27,6 +27,7 @@ for(const [name,x,z] of [['State Street Brats',324.8,244.5],["RAISING CANE'S",36
   assert(d[0].facing[1]<-.9,name+' should face State Street');
   // A visitor can stand in front of it.
   const X=d[0].x+d[0].facing[0]*1.6,Z=d[0].z+d[0].facing[1]*1.6;
-  assert(!world.solid.get(X,Z).some(o=>o.type==='building'&&o.b[0]===d[0].building&&Math.abs(o.b.z-Z)<0),name);
+  assert.notEqual(world.collide(X,Z,.32),'building',name+' is blocked');
+  assert.equal(world.collide(d[0].x-d[0].facing[0]*.6,d[0].z-d[0].facing[1]*.6,.1),'building',name+' is not on its wall');
   assert(Math.abs(world.floor(X,Z)-d[0].y)<.5,name+' is off the sidewalk')
 }

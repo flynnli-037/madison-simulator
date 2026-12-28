@@ -85,4 +85,4 @@ The number is the OpenStreetMap way or relation used in the game.
 
 ## Doors
 
-`node tests/street-doors.mjs` lists the street doors of the named shops in world coordinates. The doors of State Street Brats and Raising Cane's follow the photographs, to within about 1.5 meters. The others stand at a regular place in each storefront.
+`node tests/street-doors.mjs` lists the street doors of the named shops in world coordinates. The doors of State Street Brats and Raising Cane's were placed by counting windows and brick bays in the photographs, then matching those to the building outline. Expect an error of about a meter. The others are approximate: they stand at a regular place in each storefront, and can be several meters off.
