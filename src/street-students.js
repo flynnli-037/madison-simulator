@@ -368,6 +368,51 @@ const lark={
   }
 };
 
+/* ---- Park Regent --------------------------------------------------------
+ * Brick and pale panels over a brick arcade, with ribbed metal at the top.
+ * The Regent Street corner is a glass curve under a slatted sunshade. */
+const brickred=0x8c4a35,zinc=0xaab1b6,ribbed=0x9ea5a9;
+const prWindow=(p,w=1.6)=>bay(p,w,1.6,.75,{c:2,r:2,sash:W,glass:0x9db4bc});
+const prArcade={h:4.1,n:1,wall:[B,brickred],margin:.2,bays:[bay(4.7,3.7,3.1,.02,{c:3,glass:0x3b3531,depth:1.3,blind:false})],belt:0x8f9496,beltTile:ENAMEL,beltDepth:.55};
+const prWall=(wall,...bays)=>[prArcade,{h:12.3,n:4,wall,margin:.4,bays},{h:3.1,n:1,wall:[SIDING,zinc],margin:.4,bays}];
+const parkRegent={
+  split:e=>{
+    if(e.index!==5&&e.index!==4&&e.index!==0)return null;
+    // South to north on Park Street: brick and pale bays take turns.
+    const cuts=e.index===5?[[2.4,3],[10.6,0],[16.6,1],[20.2,2],[26.8,1],[30.6,2],[e.len,4]]:
+      e.index===4?[[7,4],[e.len,0]]:[[7,1],[14,0],[e.len,1]];
+    let x=0;
+    return cuts.map(([to,z])=>{const q=part(e,x,to,z);x=to;return q})
+  },
+  pick:e=>e.part??(e.index>5&&e.index<11?6:5),
+  zones:[
+    prWall([B,brickred],prWindow(2.5),prWindow(3.1)),
+    prWall([P,zinc],prWindow(3,1.8),prWindow(2.6,1.3)),
+    prWall([B,brickred],prWindow(3.6)),
+    [{h:4.1,wall:[S,0xcbbfa6]},{wall:[P,zinc]}],
+    [{h:4.1,n:1,wall:[S,0xa9a498],bays:[bay(4.4,3.2,3,.05,{c:2,glass:0x3b3531,depth:1.3,blind:false})]},{n:5,wall:[SIDING,ribbed],bays:[bay(2.4,.8,1.5,.8,{c:1,sash:W}),bay(4.6,3,1.9,.6,{c:3,r:2,sash:W,glass:0x9db4bc})]}],
+    [{h:4.1,wall:[B,0x6f5a4d]},{n:5,wall:[SIDING,0xa4aaae],bays:[prWindow(3.4),prWindow(3.4),bay(2.2,.9,1.5,.8,{c:1,sash:W})]}],
+    [{h:4.1,n:1,wall:[S,0xcbbfa6],margin:.3,bays:[bay(2.8,2.2,3,.1,{c:2,r:2,glass:0x5d686b,blind:false})],belt:0x8f9496,beltTile:ENAMEL,beltDepth:.7},
+      {n:5,wall:[P,zinc],margin:.02,bays:[bay(1.7,1.7,1.95,.62,{c:1,r:1,tight:true,sash:W,glass:0x8fa9ac,blind:false})]}]],
+  crown:{type:'coping',tint:0xb9bec0,h:.4},plant:0xb9bec0,
+  extra(m,b,plan,lod){
+    if(lod===2)return;
+    const street=wallOf(plan,5);
+    m.at(street.x,b[3],street.z,street.angle);
+    m.box(9.2,10.4,.75,.22,7.6,1.2,0x4d4f50,ENAMEL);
+    lettering(m,'QDOBA',5.4,4.75,.12,2.6,.62,0xe0a32e);
+    // The sunshade follows the curve on thin brackets.
+    const q=offset(b[6][0],1.5),p=offset(b[6][0],.1),y=b[3]+b[4]+.1;
+    m.at();
+    for(const i of [7,8,9,10]){
+      const [A,B2,C,D]=[[p,i],[p,i-1],[q,i-1],[q,i]].map(([r,j])=>[r[2*j],y,r[2*j+1]]);
+      const n=Math.max(4,Math.round(wallOf(plan,i).len/.3));
+      m.quad(D,C,B2,A,0xc3c8ca,PICKETS,n,1);m.quad(A,B2,C,D,0x8f9698,PICKETS,n,1);
+      m.quad([D[0],y-.12,D[2]],[C[0],y-.12,C[2]],[C[0],y+.12,C[2]],[D[0],y+.12,D[2]],0xb9bec0,ENAMEL)
+    }
+  }
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
@@ -378,4 +423,5 @@ export const students=[
   [159530353,humbucker],
   [295320000,vantage],
   [245021126,lark],
+  [163535154,parkRegent],
 ];
