@@ -29,6 +29,8 @@ The number is the OpenStreetMap way or relation used in the game.
 | 1000383053 | Nicholas Recreation Center | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=e04a9c9d-404d-4395-9258-2c7bca42d66e), [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=096c89ff-d947-4556-a398-e6ca8069c020) |
 | 103242253 | Southeast Campus Ramp | [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=9df7d139-c488-4293-8dda-0fa5edbfbc63) |
 | 103242254 | Fluno Center | [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=43ddd06b-4609-4062-9d52-95ef3c214dc6), [2025-10-27](https://api.panoramax.xyz/#focus=pic&pic=40c954aa-a52d-4f58-a6e3-15792c3ed9ef) |
+| 670996462 | The Lux | [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=290d92a2-a4ab-466b-8956-911ae19d60f4), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=aeb58ba9-251a-4558-a8b5-508cdaf65a1a), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=94be5ead-8293-4dd3-9499-8bcd6c5292b7) |
+| 102737840 | City View | [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=3fb42437-ae43-4296-904c-64d3a90081fa), [2026-04-28](https://api.panoramax.xyz/#focus=pic&pic=7e6eb90e-a6b7-4e78-84e3-5112705c68c2), [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=1c0752b6-c580-404b-95c7-1fc492dd8884) |
 | 1531128913 | Hub Madison Bassett | [2025-10-01](https://api.panoramax.xyz/#focus=pic&pic=92b37a59-51b3-4831-b2d3-1842d66acbf8), [2026-04-21](https://api.panoramax.xyz/#focus=pic&pic=fb09ad6b-9864-4dc6-9f43-876253668121) |
 | 102316965 | apartments | [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=428a9e7a-337b-473c-b99b-42d37e89e5f2), [2025-10-20](https://api.panoramax.xyz/#focus=pic&pic=810cc4c7-0d03-4dec-84ee-e5634fab35de) |
 | 102757593 | Ambassador West Apartments | [2025-10-10](https://api.panoramax.xyz/#focus=pic&pic=0362d710-d8f8-4fce-a3c2-f651d6a1d4e8) |
@@ -79,7 +81,9 @@ The number is the OpenStreetMap way or relation used in the game.
 
 ## Buildings without a clear view
 
-- **The Lux (670996462)** and **Equinox (102386702)**: the available photographs show construction sites in front of or on the lot. **City View (102737840)** is hidden from the street. All three use a general apartment tower.
+- **Equinox (102386702)**: the photographs show a construction site on the lot, so it uses a general apartment tower.
+- **The Lux (670996462)**: the curved front, the street side and part of the north side follow the photographs. A building site hides the south and east sides, which continue the gray metal walls.
+- **City View (102737840)**: the east side is only visible from far away.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
 - Every other apartment building, shop, hotel and ramp uses one of the general types at the end of `src/street-specs.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Houses, and small apartment lots that are likely frame houses, keep the original generator.
 
