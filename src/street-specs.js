@@ -11,6 +11,7 @@ import {shade} from './mesh.js';
 import {ENAMEL,CUT_STONE,PAINTED_SASH,IRON_SASH,STREET_BRICK,PANELS,SIDING,GRANITE,OAK,LOUVRES} from './landmark-surfaces.js';
 import {offset,course,lettering,entrance} from './street-kit.js';
 import {face} from './landmark-corridor-kit.js';
+import {houseSpec,lot} from './street-house.js';
 
 const B=STREET_BRICK,P=PANELS,S=CUT_STONE,W=PAINTED_SASH,I=IRON_SASH;
 // A bay: pitch, window width, height and sill, in metres.
@@ -496,13 +497,6 @@ function shopRow(r,n){
   return {zones:[front,{wall:[B,brick],sash:W,sill:stone,lintel:r()<.4?trim:0,bays:r()<.5?[bay(3,1.15,1.75,.75)]:[bay(3.9,2.3,1.7,.75,{c:3}),bay(2.8,1.1,1.7,.75)]}],
     crown:r()<.6?{type:'cornice',tint:trim,d:.4+.3*r()}:{type:'coping',tint:trim,h:.5,d:.14}}
 }
-// Small lots with up to three floors are frame houses let as flats. Leave
-// them to the original generator.
-function frameHouse(b){
-  const p=b[6][0];let area=0;
-  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=(p[j]*p[i+1]-p[i]*p[j+1])/2;
-  return b[5]<=3&&b[4]<14&&Math.abs(area)<300
-}
 // Low blocks on State Street have shops below, whatever their map tag says.
 function onStateStreet(b,w){
   if(!/^(apartments|yes|commercial)$/.test(b[2]))return false;
@@ -513,19 +507,40 @@ function onStateStreet(b,w){
   }
   return false
 }
+// Houses and flats that are plain to see in the photographs.
+const frameHouses=new Map([
+  [102371708,{tint:0xb9cbe0,brick:false,hip:false,two:true}],
+  [102746075,{tint:0x8a4a3c,brick:false,hip:true,two:false}],
+  [878041888,{tint:0xe6dcb4,brick:false,hip:true,two:false,dormer:true}],
+  [102737844,{tint:0xe4dcc4,brick:false,hip:false,dormer:true,two:false}],
+  [102726292,{tint:0xeae6da,brick:false,hip:false,dormer:true}],
+  [102316443,{tint:0xeeede8,brick:false,hip:false,dormer:true}],
+  [102746065,{tint:0xdccfa6,brick:false,hip:false,two:true}],
+  [102737841,{tint:0xe9e8e2,brick:false,hip:false}],
+]);
+const homes=new Set(['house','detached','semidetached_house','residential','garage','garages','shed']);
+// Untagged outlines are houses in the neighborhoods, but sheds and plant
+// rooms on the campus itself. Leave those to the original generator.
+const onCampus=b=>b.x>-2300&&b.x<60&&b.z>-560&&b.z<560;
 const chosen=new Map();
 /** Description of a street building, or null for the original generator. */
 export function streetSpec(b,w){
   const id=b[0];
   if(chosen.has(id))return chosen.get(id);
-  let spec=streetSpecs.get(id)||null;
+  let spec=streetSpecs.get(id)||(frameHouses.has(id)?houseSpec(b,w,frameHouses.get(id)):null);
   if(!spec){
     const [,name,kind,,h,n]=b,r=random(id^0x1f35);
     for(let i=0;i<3;i++)r();
     if(kind==='parking'&&h>5)spec={zones:[{type:'deck',wall:[S,pickOne(r,[0xc1b395,0xb9b2a4,0xaba392])]}],crown:{type:'coping',tint:0xa9a08e,tile:S}};
     else if(kind==='retail'||kind==='mixed_use'||h>3.4&&n<5&&onStateStreet(b,w))spec=shopRow(r,n);
     else if(kind==='hotel'||kind==='apartments'&&h>19)spec=h>9?tower(r):null;
-    else if(kind==='apartments'&&h>6.4&&b.r>8&&!frameHouse(b))spec=apartments(r)
+    // Most of the old frame houses downtown are let as flats and mapped as
+    // apartments. Tell them from walk-ups by the size of the lot.
+    else if(kind==='apartments'&&n<=3&&h<14&&(lot(b[6][0])?.size??0)<340&&(spec=houseSpec(b,w)));
+    else if(kind==='apartments'&&h>6.4&&b.r>8)spec=apartments(r);
+    else if(homes.has(kind)||kind==='yes'&&!name&&!onCampus(b)||kind==='apartments'){
+      if(h<13.5&&n<=3&&b.r<17)spec=houseSpec(b,w)
+    }
   }
   chosen.set(id,spec);
   return spec

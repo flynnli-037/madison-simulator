@@ -40,6 +40,7 @@ export function survey(b,w){
       if(ring===0&&party<2&&len>3&&score>best){best=score;front=wall}
     }
   });
+  if(front)front.main=true;
   plan={walls,front};
   plans.set(b,plan);
   return plan
@@ -207,7 +208,11 @@ function windows(m,wall,zone,y0,y1,blind,rand,from,to){
         const trim=bay.trim??zone.trim??shade(scol,.92);
         shelf(m,L,R,a,-depth,skin+.001,shade(trim,.94));
         shelf(m,L,R,b,-depth,skin+.001,shade(trim,.55),false);
-        if(rand()<.38){
+        if(bay.step){
+          // Two stone steps, kept off the sidewalk.
+          const d=Math.min(.8,wall.path-.35);
+          if(d>.3)for(const [out,y] of [[d*.55,a-.1],[d,a-.28]])m.box(cx,(y-1)/2,out/2,2*ww+.5,y+1,out,0xa8a397,CUT_STONE)
+        }else if(rand()<.38){
           const drop=(b-a)*(.18+.5*rand());
           m.panel(cx,b-drop/2,-depth+.012,2*ww-.09,drop,rand()<.5?0xcfc8b8:0xb9b7ae)
         }
@@ -359,10 +364,11 @@ function penthouse(m,b,plan,top,tint){
 
 /** Build one ordinary street building from its description. */
 export function streetBuilding(m,b,w,lod,spec){
-  const plan=survey(b,w),base=b[3],h=b[4],top=base+h,rand=random(b[0]^0x5bd1);
+  const plan=survey(b,w),base=b[3],h=spec.eave||b[4],top=base+h,rand=random(b[0]^0x5bd1);
   m.buildingLod=lod;
   const roof=spec.mansard?Math.min(3.6,h*.3):0;
-  if(spec.mansard)m.at().flat(b[6].map(p=>offset(p,-1.5)),top,0x7f7a74,10,4);
+  if(spec.covered);
+  else if(spec.mansard)m.at().flat(b[6].map(p=>offset(p,-1.5)),top,0x7f7a74,10,4);
   else m.at().flat(b[6],top,spec.roof??0xa9a49b,10,4.25);
   for(const e of plan.walls){
     const {len}=e,blind=e.party>1.5?e.party+.4:-9;
@@ -411,7 +417,8 @@ export function streetBuilding(m,b,w,lod,spec){
     if(z.belt&&lod<2)course(m,b[6][0],base+y-(z.beltHeight||.32),base+y+.04,z.beltDepth||.13,z.belt,z.beltTile??CUT_STONE)
   });
   const c=spec.crown||{type:'coping',tint:0x8a857c};
-  if(c.type==='cornice'){
+  if(c.type==='none');
+  else if(c.type==='cornice'){
     course(m,b[6][0],top-.62,top-.34,.2,shade(c.tint,.86),ENAMEL);
     course(m,b[6][0],top-.34,top+.2,c.d||.58,c.tint,ENAMEL);
     if(lod===0)for(const e of plan.walls)if(!e.ring&&e.len>2&&e.party<h-1){
@@ -430,7 +437,7 @@ export function streetBuilding(m,b,w,lod,spec){
       railing(m,.3,e.len-.3,h+.12,-.35,-.35,spec.deckRail,0x5a5f62)
     }
   }
-  if(h>15&&!spec.mansard)penthouse(m,b,plan,top,spec.plant??0x85827c);
-  spec.extra?.(m,b,plan,lod);
+  if(h>15&&!spec.mansard&&!spec.eave)penthouse(m,b,plan,top,spec.plant??0x85827c);
+  spec.extra?.(m,b,plan,lod,w);
   m.at()
 }
