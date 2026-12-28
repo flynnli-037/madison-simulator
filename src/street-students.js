@@ -149,7 +149,44 @@ const roundBlock={
   crown:{type:'coping',tint:0x57504a},plant:0x8b7a6a
 };
 
+/* ---- Grand Central ------------------------------------------------------
+ * Red brick between a tan four-floor base and two yellow top floors, with a
+ * wide eave over both. The Mills Street corner has a clock over two arches. */
+const rust=0x8e4a3c,honey=0xdcbc80,ashlar=0xd6b98a;
+const gcWindow=p=>bay(p,1.75,1.85,.7,{c:2,r:2,glass:0xa8bac2,blind:false});
+const gcBalcony=p=>loggia(p,2.3,0x54585a,{strip:[B,0x6d382f],balcony:{d:.75,w:2.7,rail:'picket',tint:0x76767a,slab:0xb7ac98}});
+const gcWall=(...bays)=>[
+  {h:3.7,n:1,wall:[S,ashlar],bays:[bay(3.3,1.4,1.6,1.1,{c:2,glass:0x6d7a80})]},
+  {h:6.7,n:1,wall:[S,ashlar],bays:[bay(3.3,1.6,5.6,.6,{c:2,r:4,glass:0x7f9098,blind:false,strip:[P,0x6f5f4b]})],belt:0xc9aa78},
+  {h:3.6,n:1,wall:[P,honey],pier:.3,bays:[bay(3.3,1.8,1.9,.8,{c:2,glass:0x93a5ad})],belt:honey,beltTile:ENAMEL,beltHeight:.32,beltDepth:1.15},
+  {h:21.7,n:7,wall:[B,rust],bays},
+  {h:6.3,n:1,wall:[P,honey],pier:.42,bays:[bay(3.3,2,5.1,.4,{c:2,r:4,glass:0x93a5ad,blind:false,strip:[P,0xc3a56e]})]}];
+const gcCorner=(...bays)=>[{h:9.8,n:1,wall:[S,ashlar],margin:.8,bays:[bay(4.6,3,4.6,.2,{c:3,r:3,glass:0x4a5357,blind:false,arch:0xc2a678})],belt:0xc9aa78},
+  {h:28,n:9,wall:[B,rust],margin:.6,bays},{h:4.2,n:1,wall:[P,honey],margin:.6,bays:[bay(6,4,2.7,.7,{c:4,r:2,glass:0x7f9098,blind:false})]}];
+const grandCentral={
+  pick:e=>e.index>=9&&e.index<=12?1:e.index===26||e.index===27||e.index===28?2:e.index===0||e.index===3||e.index===7?3:0,
+  zones:[
+    gcWall(gcWindow(3.3)),
+    gcCorner(bay(6,3.9,1.95,.75,{c:4,glass:0xa8bac2,blind:false,strip:[P,0x8d7f70]})),
+    gcWall(gcBalcony(3.3)),
+    gcWall(gcWindow(3.1),gcBalcony(3.4),gcWindow(3.1))],
+  crown:{type:'eave',tint:honey,d:1.6,soffit:0xb29664},plant:0xb9a27c,
+  extra(m,b,plan,lod){
+    // A square clock hangs on the corner, with a face to each street.
+    const e=wallOf(plan,11);
+    m.at(e.x,b[3],e.z,e.angle);
+    m.box(-.1,8.6,.1,1.9,2.2,1.9,0x3b3d3f,ENAMEL);
+    if(lod===2)return;
+    m.oval(-.1,8.7,1.07,.66,.66,.03,0xf1eee2,16,4,ENAMEL);
+    m.box(-.1,8.95,1.12,.06,.5,.03,0x222426,ENAMEL);m.box(.08,8.7,1.12,.36,.06,.03,0x222426,ENAMEL);
+    const w=wallOf(plan,12);
+    m.at(w.x,b[3],w.z,w.angle);
+    m.oval(w.len+.1,8.7,1.07,.66,.66,.03,0xf1eee2,16,4,ENAMEL)
+  }
+};
+
 export const students=[
   [360724943,x01],
   [880849782,roundHouse],
+  [153640727,grandCentral],
 ];
