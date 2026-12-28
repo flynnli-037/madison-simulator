@@ -6,7 +6,7 @@
  * treatment and signs. No photograph is included in the game, and
  * dimensions are estimates. Outlines and roof heights remain those of the
  * surveyed database, so the baked daylight still matches. */
-import {random} from './geo.js';
+import {closest,random} from './geo.js';
 import {shade} from './mesh.js';
 import {ENAMEL,CUT_STONE,PAINTED_SASH,IRON_SASH,STREET_BRICK,PANELS,SIDING,GRANITE,OAK,LOUVRES} from './landmark-surfaces.js';
 import {offset,course,lettering} from './street-kit.js';
@@ -388,9 +388,26 @@ function shopRow(r,n){
   return {zones:[front,{wall:[B,brick],sash:W,sill:stone,lintel:r()<.4?trim:0,bays:r()<.5?[bay(3,1.15,1.75,.75)]:[bay(3.9,2.3,1.7,.75,{c:3}),bay(2.8,1.1,1.7,.75)]}],
     crown:r()<.6?{type:'cornice',tint:trim,d:.4+.3*r()}:{type:'coping',tint:trim,h:.5,d:.14}}
 }
+// Small lots with up to three floors are frame houses let as flats. Leave
+// them to the original generator.
+function frameHouse(b){
+  const p=b[6][0];let area=0;
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=(p[j]*p[i+1]-p[i]*p[j+1])/2;
+  return b[5]<=3&&b[4]<14&&Math.abs(area)<300
+}
+// Low blocks on State Street have shops below, whatever their map tag says.
+function onStateStreet(b,w){
+  if(!/^(apartments|yes|commercial)$/.test(b[2]))return false;
+  const p=b[6][0];
+  for(const road of w.street.near(b.x,b.z,b.r+14)){
+    if(road[3]!=='State Street')continue;
+    for(let i=0;i<p.length;i+=2)if(closest(road[4],p[i],p[i+1]).dist<13)return true
+  }
+  return false
+}
 const chosen=new Map();
 /** Description of a street building, or null for the original generator. */
-export function streetSpec(b){
+export function streetSpec(b,w){
   const id=b[0];
   if(chosen.has(id))return chosen.get(id);
   let spec=streetSpecs.get(id)||null;
@@ -398,9 +415,9 @@ export function streetSpec(b){
     const [,name,kind,,h,n]=b,r=random(id^0x1f35);
     for(let i=0;i<3;i++)r();
     if(kind==='parking'&&h>5)spec={zones:[{type:'deck',wall:[S,pickOne(r,[0xc1b395,0xb9b2a4,0xaba392])]}],crown:{type:'coping',tint:0xa9a08e,tile:S}};
-    else if(kind==='retail'||kind==='mixed_use')spec=shopRow(r,n);
+    else if(kind==='retail'||kind==='mixed_use'||h>3.4&&n<5&&onStateStreet(b,w))spec=shopRow(r,n);
     else if(kind==='hotel'||kind==='apartments'&&h>19)spec=h>9?tower(r):null;
-    else if(kind==='apartments'&&h>6.4&&b.r>8)spec=apartments(r)
+    else if(kind==='apartments'&&h>6.4&&b.r>8&&!frameHouse(b))spec=apartments(r)
   }
   chosen.set(id,spec);
   return spec

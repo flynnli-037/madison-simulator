@@ -116,7 +116,7 @@ export function building(m,b,w,lod){
     specialBuilding(m,b,w,lod);
     m.at();return
   }
-  const spec=hasLandmark(id)||historicIds(id)?null:streetSpec(b);
+  const spec=hasLandmark(id)||historicIds(id)?null:streetSpec(b,w);
   if(spec){
     dressed(m,b,w,lod,spec);
     m.at();return
