@@ -247,6 +247,12 @@ function awning(m,l,r,y,colors,name,ink){
     if(s>0)m.tri(c,q,p,shade(a,.8),ENAMEL);else m.tri(q,c,p,shade(a,.8),ENAMEL)
   }
 }
+/** Report a street door to a caller that collects them, in world coordinates. */
+export function entrance(m,name,u,y,d){
+  if(!m.doors)return;
+  const [x,Y,z]=m.point(u,y,d),[fx,,fz]=m.point(u,y,d+1);
+  m.doors.push({name:name||'',x,y:Y,z,facing:[fx-x,fz-z]})
+}
 /** Glazed ground floor split into tenancies, with a sign band and awnings. */
 function shopfront(m,wall,zone,y0,y1,level,foot,main){
   const near=m.buildingLod===0&&wall.path<30,len=wall.len,[tile,tint]=zone.wall;
@@ -257,8 +263,9 @@ function shopfront(m,wall,zone,y0,y1,level,foot,main){
     const l=j*U+post/2,r=(j+1)*U-post/2,x=(l+r)/2,shop=units[(j+(zone.first||0))%units.length];
     const g=Math.min(1.4,level(x)),top=Math.max(g+2.35,y1-band),sill=g+(shop.sill??.46);
     face(m,l,r,foot,sill,shop.base??shade(tint,.7),tile);
-    const wide=r-l>3.3,entry=wide?1.924:0,side=j%2?1:-1;
-    const dl=side<0?l+.12:r-.12-entry,dr=dl+entry;
+    const wide=r-l>3.3&&shop.entry!=='none',entry=wide?1.924:0,side=j%2?1:-1;
+    const dl=shop.entry==='mid'?x-entry/2:side<0?l+.12:r-.12-entry,dr=dl+entry;
+    if(wide&&main)entrance(m,j<units.length&&shop.name,(dl+dr)/2,g,back);
     const glaze=(a,b)=>b-a>.25&&m.panel((a+b)/2,(sill+top)/2,back,b-a,top-sill,0xcfd8d6,shop.sash||IRON_SASH,Math.max(1,Math.round((b-a)/1.35)),1);
     if(wide&&near){
       glaze(l,dl);glaze(dr,r);
@@ -374,7 +381,7 @@ export function streetBuilding(m,b,w,lod,spec){
       const shops=zone.type==='shop'&&(e.street<24||e.path<7||zone.always)&&e.party<1.5&&len>2.1;
       if(len<1.35||blind>=y1||zone.type==='shop'&&!shops&&(len<4||blind>0)){
         face(m,0,len,y0,y1,tint,tile)
-      }else if(shops)shopfront(m,e,zone,y,y1,level,foot,e===plan.front);
+      }else if(shops)shopfront(m,e,zone,y,y1,level,foot,e===plan.front||!!zone.always);
       else if(zone.type==='deck')deck(m,e,zone,Math.max(y0,y-.6),y1);
       else{
         if(i===0)face(m,0,len,foot,0,shade(zone.plinth??tint,zone.plinth?1:.82),zone.plinth?CUT_STONE:tile);

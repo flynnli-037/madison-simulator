@@ -9,7 +9,7 @@
 import {closest,random} from './geo.js';
 import {shade} from './mesh.js';
 import {ENAMEL,CUT_STONE,PAINTED_SASH,IRON_SASH,STREET_BRICK,PANELS,SIDING,GRANITE,OAK,LOUVRES} from './landmark-surfaces.js';
-import {offset,course,lettering} from './street-kit.js';
+import {offset,course,lettering,entrance} from './street-kit.js';
 import {face} from './landmark-corridor-kit.js';
 
 const B=STREET_BRICK,P=PANELS,S=CUT_STONE,W=PAINTED_SASH,I=IRON_SASH;
@@ -93,17 +93,94 @@ function mosaic(m,b,plan){
   for(let i=0;i<5;i++)m.panel(x+(i-2)*1.25,b[4]-1.75,.08,1.02,1.9,0xded2ba,19);
   m.box(x,b[4]+.95,-.3,.16,1.75,.16,0x66665e,ENAMEL);m.box(x,b[4]+1.2,-.3,.95,.16,.16,0x66665e,ENAMEL)
 }
-function halfTimber(m,b,plan){
-  // Exposed timbers across the upper storey of State Street Brats.
+const patch=(m,p,tint,tile=ENAMEL)=>{for(let i=1;i<p.length-1;i++)m.tri(p[0],p[i],p[i+1],tint,tile)};
+function stateStreetBrats(m,b,plan){
+  // 603 State: a gabled bay between two shingled skirts, with the red door
+  // tucked against the west side of the brick block below it.
+  const e=plan.front,h=b[4],L=e.len,brick=0x6d352b,timber=0x3a2620,cream=0xe9e5da,slate=0x59645f;
+  m.at(e.x,b[3],e.z,e.angle);
+  const l=3.25,r=7.85,c=(l+r)/2,box=(x,y,z,w,H,d,t,k=OAK)=>m.box(x,y,z,w,H,d,t,k);
+  const door=r+.62;
+  entrance(m,b[1],door,0,.04);
   if(m.buildingLod===2)return;
-  for(const e of plan.walls){
-    if(e.ring||e.len<3||e.party>3)continue;
-    m.at(e.x,b[3],e.z,e.angle);
-    const y=4.1,h=b[4]-.5,n=Math.max(1,Math.round(e.len/2.6)),u=e.len/n;
-    for(let i=0;i<=n;i++)m.box(Math.min(e.len-.1,Math.max(.1,i*u)),(y+h)/2,.05,.2,h-y,.12,0x3a1d18,OAK);
-    for(const v of [y,h])m.box(e.len/2,v,.055,e.len,.24,.13,0x3a1d18,OAK);
-    for(let i=0;i<n;i++)m.tube([i*u+.1,y+.1,.06],[i*u+u*.48,h-.1,.06],.07,.07,0x3a1d18,4,OAK)
+  const near=m.buildingLod===0;
+  // Ground floor: windows, the blind brick block, and the door.
+  for(const [a,z] of [[.35,2.95],[9.35,13.3]]){
+    m.panel((a+z)/2,1.62,.03,z-a,1.35,0xb7c2c2,IRON_SASH,Math.round((z-a)/1.3),1);
+    box((a+z)/2,.9,.08,z-a+.2,.12,.18,timber)
   }
+  box(c,1.05,.21,r-l,3.3,.42,brick,STREET_BRICK);
+  box(c,2.3,.25,r-l,.72,.44,timber);
+  if(near)for(let i=0;i<7;i++){
+    const x=l+.36+i*(r-l-.72)/6;
+    for(const s of [-1,1])patch(m,[[x-s*.2-.04,2.06,.475],[x-s*.2+.04,2.06,.475],[x+s*.2+.04,2.54,.475],[x+s*.2-.04,2.54,.475]],cream)
+  }
+  box(door,1.13,.03,1.18,2.36,.1,0x5a1518,ENAMEL);
+  box(door,1.08,.07,.94,2.16,.08,0x7d2024,ENAMEL);
+  m.panel(door,1.45,.115,.3,.95,0x9fa9a8,IRON_SASH,1,1);
+  if(near)box(door-.34,1.05,.14,.05,.36,.05,0xb9b2a2,ENAMEL);
+  // Shingled skirt with a small half-timbered gablet over each side.
+  box(L/2,2.88,.45,L,.22,.9,timber);box(L/2,2.72,.8,L,.12,.06,cream,ENAMEL);
+  m.quad([0,2.98,.98],[L,2.98,.98],[L,3.95,.04],[0,3.95,.04],slate,13,L/3,.5);
+  for(const x of [1.75,11.2]){
+    m.tri([x-.85,3.05,1],[x+.85,3.05,1],[x,4.4,1],timber,OAK);
+    m.tri([x-.5,3.2,1.02],[x+.5,3.2,1.02],[x,4.05,1.02],cream,ENAMEL);
+    for(const s of [-1,1]){
+      const p=[[x+s*.95,3,1.06],[x,4.5,1.06],[x,4.5,.02],[x+s*.95,3.9,.02]];
+      m.quad(...(s>0?p:[p[1],p[0],p[3],p[2]]),slate,13,.6,.4)
+    }
+    if(near)m.tube([x,3.2,1.03],[x,3.62,1.03],.045,.045,timber,4,OAK)
+  }
+  // Upper floor: windows under a band of white panels.
+  const lo=h-1.2,hi=h-.3,band=(a,z,d)=>{
+    m.panel((a+z)/2,(lo+hi)/2,d,z-a,hi-lo,cream,ENAMEL);
+    for(const y of [lo,hi])box((a+z)/2,y,d+.03,z-a,.17,.1,timber);
+    const n=Math.max(2,Math.round((z-a)/1.5)),u=(z-a)/n;
+    for(let i=0;i<=n;i++)box(a+i*u,(lo+hi)/2,d+.03,.16,hi-lo,.1,timber);
+    if(near)for(let i=0;i<n;i++){const s=i%2?1:-1,x=a+(i+.5)*u;m.tube([x-s*u*.42,lo+.08,d+.05],[x+s*u*.42,hi-.08,d+.05],.05,.05,timber,4,OAK)}
+  };
+  const panes=(a,z,d,n)=>{const u=(z-a)/n;for(let i=0;i<n;i++)m.panel(a+(i+.5)*u,5.45,d,u-.22,1.75,0xaab6bd,IRON_SASH,1,1)};
+  band(0,l,.04);band(r,L,.04);panes(.3,l-.1,.04,2);panes(r+1.1,L-.3,.04,4);
+  box(c,(3.1+h)/2,.28,r-l,h-3.1,.56,brick,STREET_BRICK);
+  m.panel(c,3.68,.575,r-l-.3,.95,cream,ENAMEL);
+  for(const x of [l+.1,c,r-.1])box(x,3.68,.58,.17,1.05,.08,timber);
+  if(near)for(const s of [-1,1])m.tube([c+s*.1,4.05,.61],[c+s*1.5,3.24,.61],.06,.06,timber,4,OAK);
+  panes(l+.2,r-.2,.57,3);band(l,r,.575);
+  // The gable carries on back over the main roof.
+  const top=h+1.75;
+  m.tri([l-.25,h-.2,.62],[r+.25,h-.2,.62],[c,top,.62],cream,ENAMEL);
+  for(const s of [-1,1]){
+    const x=s>0?r+.45:l-.45,p=[[x,h-.35,.95],[c,top+.12,.95],[c,top+.12,-3.4],[x,h-.35,-3.4]];
+    m.quad(...(s>0?p:[p[1],p[0],p[3],p[2]]),slate,13,1.2,1.2);
+    m.tube([x,h-.35,.9],[c,top+.1,.9],.1,.1,timber,4,OAK);
+    m.tube([c,h-.1,.66],[c+s*1.25,h+.62,.66],.07,.07,timber,4,OAK)
+  }
+  box(c,h+.7,.64,.17,1.9,.08,timber);
+  // Neon in the windows and the vertical blade sign.
+  lettering(m,'STATE',1.6,5.55,.09,1.1,.3,0xf0452f);
+  lettering(m,'STREET',10.95,5.55,.09,1.1,.3,0xf0452f);
+  lettering(m,'BRATS',12.35,5.55,.09,1,.3,0xf0452f);
+  const sx=r-.75;
+  box(sx,6.2,1.12,.24,4.1,.75,0xb3261f,ENAMEL);
+  for(const s of [-1,1]){
+    const [X,,Z]=m.point(sx+s*.13,0,1.12);
+    const {x,y,z,cos,sin}=m;
+    m.at(X,b[3],Z,e.angle-s*Math.PI/2);
+    [...'TAVERN'].forEach((t,i)=>lettering(m,t,0,7.85-i*.6,.012,.42,.42,0xf6efe0));
+    Object.assign(m,{x,y,z,cos,sin})
+  }
+}
+function raisingCanes(m,b){
+  // 579 State: the door is in the third recess from the west end.
+  m.at(364.2,b[3],245.3,Math.PI);
+  const w=1.6,u=w/2;
+  entrance(m,"RAISING CANE'S",u,.02,.05);
+  if(m.buildingLod===2)return;
+  m.box(u,1.15,.03,w-.08,2.4,.1,0x8d9092,ENAMEL);
+  for(const s of [-1,1])m.panel(u+s*.36,1.17,.09,.6,2.1,0xb5c0c0,IRON_SASH,1,1);
+  // A steel canopy joins the piers and carries the sign.
+  m.box(u,3.5,.72,3.7,.75,.95,0x25282a,ENAMEL);
+  lettering(m,"RAISING CANE'S",u,3.5,1.21,3.4,.42,0xf3f1ea)
 }
 function turret(m,b){
   // The green, two-storey oriel at the corner of State and Gorham.
@@ -136,6 +213,9 @@ function visor(depth,tint,soffit){
   return (m,b)=>course(m,b[6][0],b[3]+b[4]+.1,b[3]+b[4]+.62,depth,tint,ENAMEL,soffit)
 }
 
+const hubTower={wall:[P,0xcab692],strip:[P,0x5f8197],bays:[bay(2.9,1.1,2.3,.4,{c:1}),bay(2.9,1.1,2.3,.4,{c:1}),bay(4.2,3,2.5,.3,{c:3})]};
+const hubBrick={h:11.8,n:3,margin:.12,wall:[B,0x4b4745],bays:[bay(1.55,1.12,2.5,.6,{c:1})]};
+const hub=(ground,...upper)=>[{h:4.7,...ground},...upper,hubTower];
 const paulBase={h:5.6,wall:[S,0xc6b79a],n:1,bays:[bay(4.4,1.7,3.3,.9,{c:2,r:4,arch:0xd8caad})],belt:0xd4c6a9,beltDepth:.3};
 export const streetSpecs=new Map(Object.entries({
   // The James: black podium, red brick piers above, grey panels to the north.
@@ -199,10 +279,19 @@ export const streetSpecs=new Map(Object.entries({
     crown:{type:'coping',tint:0x33363a},deckRail:'glass',plant:0x5a5f63},
   // Hub: limestone and bronze portal on State Street, tan tower behind.
   245018515:{
-    zones:[{h:4.7,type:'shop',wall:[S,0x9a8a76],unit:7.5,shops:[{sign:0x30302f},{sign:0x363433},{sign:0x2c2c2c}],belt:0x3a3430,beltTile:ENAMEL,beltDepth:.4},
-      {h:4.2,wall:[S,0xa29280],strip:[ENAMEL,0x3a3532],bays:[bay(7.5,6.2,2.7,.6,{c:5,r:2})],belt:0x6b5f54,beltTile:ENAMEL,beltDepth:.22},
-      {wall:[P,0xcab692],strip:[P,0x5f8197],bays:[bay(2.9,1.1,2.3,.4,{c:1}),bay(2.9,1.1,2.3,.4,{c:1}),bay(4.2,3,2.5,.3,{c:3})]}],
-    crown:{type:'eave',tint:0x4c4744,d:1.25}},
+    // The State Street side reads as six buildings, each with its own front.
+    pick:e=>e.ring||e.z>247.2||e.mz>247.2?0:e.mx<359?1:e.mx<373.71?2:e.mx<410.39?3:e.mx<420.41?4:5,
+    zones:[hub({type:'shop',wall:[S,0x9a8a76],unit:7.5,shops:[{sign:0x30302f},{sign:0x363433},{sign:0x2c2c2c}],belt:0x3a3430,beltTile:ENAMEL,beltDepth:.4,beltHeight:.05},
+      {h:4.2,wall:[S,0xa29280],strip:[ENAMEL,0x3a3532],bays:[bay(7.5,6.2,2.7,.6,{c:5,r:2})]}),
+    hub({type:'shop',always:true,wall:[B,0x4b4745],unit:9,shops:[{name:'COLECTIVO',entry:'mid',sign:0x2a3231,ink:0x58b7a8}]},hubBrick),
+    hub({wall:[B,0x4b4745],n:1,margin:.12,bays:[bay(1.5,1.2,2.5,.6,{c:1,r:2})]},hubBrick),
+    hub({type:'shop',always:true,wall:[P,0x74787a],unit:6.1,shops:[{name:'SO GONG DONG',entry:'mid',sign:0x26282a},{name:"CONRAD'S GRILL",entry:'mid',sign:0x26282a},{entry:'none',sign:0x3a3d3f},{sign:0x222425},{sign:0x222425},{sign:0x222425}]},
+      {h:4.6,wall:[P,0x74787a],bays:[bay(6.1,4.6,3.1,.6,{c:4,r:1})]}),
+    hub({type:'shop',always:true,wall:[B,0xd2c8b4],unit:11,shops:[{name:'NAF NAF',entry:'mid',sign:0x2b2b2b,ink:0xf07a3c}]},
+      {h:7.6,n:2,wall:[B,0xd2c8b4],bays:[bay(3.2,2.35,2.5,.7,{c:2})]},{h:2.9,n:1,wall:[B,0xd2c8b4],bays:[bay(1.6,.75,1.6,.7,{c:1})]}),
+    hub({type:'shop',always:true,wall:[S,0xcfc3a8],unit:10,shops:[{name:'EUROPEAN WAX CENTER',sign:0x34383b}]},
+      {h:4.2,wall:[S,0xcfc3a8],bays:[bay(4.4,2.9,1.8,1,{c:3})]})],
+    crown:{type:'eave',tint:0x4c4744,d:1.25},extra:raisingCanes},
   // Domain: tan stucco, oxide-red infill and white hung balconies.
   670996463:{
     zones:[{h:4.2,type:'shop',wall:[B,0x6b5648],unit:6.4,shops:[{sign:black},{sign:black}],belt:0x54483f},
@@ -314,7 +403,7 @@ export const streetSpecs=new Map(Object.entries({
   415152478:{zones:[{h:4.3,type:'shop',wall:[ENAMEL,0x23473c],shops:[{sign:0x1d3a31},{sign:0xb32834}]},{wall:[B,0xa65e4a],bays:[bay(3.6,2.4,1.6,.7,{c:3,frame:0x2a4a3f})]}],crown:{type:'cornice',tint:0xd7cbb4,d:.4}},
   415152481:{zones:[{h:4.2,type:'shop',wall:[B,0x6a4b3d],unit:5.5,shops:[{sign:0x33221d},{sign:0x2b2b2c},{sign:0x5d1f24}]},{wall:[S,0xcdbb9b]}],crown:{type:'cornice',tint:0x43332c,d:.45}},
   886357869:{ // State Street Brats
-    zones:[{h:3.9,type:'shop',wall:[B,0x54211f],shops:[{sign:0x3a1d18,base:0x3d1b19},{sign:0x3a1d18}]},{wall:[S,0xd9cfba],glass:0x9b9384,bays:[bay(5.2,2.1,1.6,.9,{c:4,r:2}),blank(1)]}],crown:{type:'eave',tint:0x3b2a26,d:.7},extra:halfTimber},
+    zones:[{h:3.1,wall:[B,0x6d352b]},{wall:[B,0x6d352b],bays:[bay(3.4,2,1.7,1.2,{c:2}),blank(1)]}],crown:{type:'eave',tint:0x3a2620,d:.45},extra:stateStreetBrats},
   886357871:{zones:[{h:4.2,type:'shop',wall:[B,0x4c3a33],unit:5,shops:[{sign:0x24332c,awning:[0x24523f]},{sign:0x7a3327}]},{wall:[B,0xb8956b],sash:W,sill:0xcdbb98,bays:[bay(4,2.6,1.6,.85,{c:3})]}],crown:{type:'coping',tint:0xa48863}},
   102378263:{zones:[{h:4.2,type:'shop',wall:[B,0x4c3a33],unit:5,shops:[{name:'FASHION SALON',sign:0x231f1f,ink:0xd9453a},{name:'STUDS',sign:0x1d1d1f}]},{wall:[B,0xb18f6a],pier:.12,sash:W,sill:0xcdbb98,bays:[bay(4.2,2.7,1.8,.75,{c:3})]}],crown:{type:'coping',tint:0xa48863}},
   1304263832:{ // Whiskey Jacks
