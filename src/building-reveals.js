@@ -5,12 +5,13 @@ import {CUT_STONE,ENAMEL} from './landmark-surfaces.js';
 // Find the public side before cutting holes. The original door selection
 // used this same street-facing score, but ran after the wall was complete,
 // so windows and sills could extend through the installed entrance.
-export function streetFrontages(p,w){
+export function streetFrontages(p,w,portal){
   let front,entry=-1,score=-Infinity;
   const near=new Set();
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
     const x=p[i],z=p[i+1],X=p[j],Z=p[j+1],a=dist(x,z,X,Z);
-    if(a<=4.5)continue;
+    const preferred=portal&&portal[2]*2===i&&a>=3.15;
+    if(a<=4.5&&!preferred)continue;
     const dx=(X-x)/a,dz=(Z-z)/a,mx=(x+X)*.5,mz=(z+Z)*.5;
     let value=Math.min(a,16)*.45;
     for(const road of w.street.get(mx,mz)){
@@ -19,6 +20,17 @@ export function streetFrontages(p,w){
       if((s.z-mz)*dx-(s.x-mx)*dz<=0)continue;
       value=Math.max(value,13+Math.min(a,28)*.27-s.dist*.69);
       if(s.dist<12.6&&(road[0]<=2||road[1]>=5.5))near.add(i)
+    }
+    // Directory entrances are projected on this exact low-poly wall.
+    // A future survey may subdivide the edge, so reject stale indices
+    // instead of moving a door to another wing of the building.
+    if(preferred){
+      const t=(portal[0]-x)*dx+(portal[1]-z)*dz,u=x+dx*t,v=z+dz*t;
+      if(t>=1.55&&t<=a-1.55&&dist(u,v,portal[0],portal[1])<.12){
+        front=[u,v,Math.atan2(dz,dx),a,t];
+        score=Infinity;entry=i;
+        continue
+      }
     }
     if(value>score){score=value;entry=i;front=[mx,mz,Math.atan2(dz,dx),a]}
   }
@@ -39,6 +51,7 @@ export function streetWindows(m,x,z,angle,length,base,top,co,tile,style,count,le
   const [left,low,dw,dh]=sash[style];
   const modern=style===2;
   const width=length/count,h=(top-base)/levels;
+  const door=typeof entry==='object'&&entry;
   const depth=modern?.219:tile===7?.186:.164;
   const sill=tile===7?0xb9a086:modern?0xa9acaa:0xc5b69e;
   const trim=modern?ENAMEL:CUT_STONE;
@@ -57,7 +70,11 @@ export function streetWindows(m,x,z,angle,length,base,top,co,tile,style,count,le
     let last=0;
     for(let i=0;i<count;i++){
       const l=(i+left)*width,r=l+dw*width;
-      if(!j&&entry&&Math.abs(.5*(l+r-length))<dw*width*.5+Math.min(1.88,.265*length))continue;
+      if(door){
+        // Streets climb as much as two floors along a single elevation.
+        // Keep sill ends clear even on an uphill or off-centre entrance.
+        if(b<door.y+3.48&&t>door.y-.17&&l<door.t+door.pad&&r>door.t-door.pad)continue
+      }else if(!j&&entry&&Math.abs(.5*(l+r-length))<dw*width*.5+Math.min(1.88,.265*length))continue;
       socket(last,l,b,t);last=r;
       const far=-depth;
       // This quarter step survives interpolation and is rounded away by

@@ -1,6 +1,8 @@
 // Local datums shared by campus landmarks and their approach stairs.
 // Keep movement smooth across treads, especially in bicycle mode.
 import {unionBase,unionAxis,frontFloor,frontWall,pyleFloor,pyleWall} from './portico-floor.js';
+import {farmApproach,farmRail,lathropApproach,lathropRail,plazaFloor} from './district-climbs.js';
+import {labSlab,labRailing} from './district-arcade.js';
 export {unionBase};
 import {libraryFloor,libraryWall} from './library-steps.js';
 const bc=Math.cos(-1.423),bs=Math.sin(-1.423);
@@ -69,6 +71,10 @@ function societyWall(x,z,r){
 }
 export function unionFloor(x,z,ground){
   if(x>110&&x<125&&z>169&&z<192)return libraryFloor(x,z,ground);
+  if(x> -911&&x< -866&&z>846&&z<885)return plazaFloor(x,z,ground);
+  if(x> -848&&x< -827&&z>159&&z<171)return farmApproach(x,z,ground);
+  if(x> -258&&x< -234&&z>377&&z<398)return lathropApproach(x,z,ground);
+  if(x> -262&&x< -220&&z> -40&&z< -31)return labSlab(x,z,ground);
   if(x> -320&&x< -292&&z>171&&z<203)return summitFloor(x,z,ground);
   if(x>99&&x<106&&z>66&&z<76)return westStair(x,z,ground);
   if(z>141&&z<214&&x>26&&x<44)return societyFloor(x,z,ground);
@@ -84,6 +90,9 @@ export function unionFloor(x,z,ground){
 
 export function unionWall(x,z,r=.26){
   if(x>110&&x<125&&z>169&&z<192)return libraryWall(x,z,r);
+  if(x> -848&&x< -827&&z>159&&z<171)return farmRail(x,z,r);
+  if(x> -258&&x< -234&&z>377&&z<398)return lathropRail(x,z,r);
+  if(x> -262&&x< -220&&z> -41&&z< -33)return labRailing(x,z,r);
   if(x> -320&&x< -292&&z>171&&z<203)return summitWall(x,z,r);
   if(z>141&&z<214&&x>26&&x<44)return societyWall(x,z,r);
   if(x>146&&x<170&&z>108&&z<122)return pyleWall(x,z,r);

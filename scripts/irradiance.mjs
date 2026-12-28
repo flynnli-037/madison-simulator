@@ -7,6 +7,15 @@
  */
 import {readFileSync,writeFileSync} from 'node:fs';
 import {gunzipSync,gzipSync} from 'node:zlib';
+import {building} from '../src/architecture.js';
+import {streetSpec} from '../src/street-specs.js';
+import {libraryId} from '../src/library-site.js';
+import {Batch} from '../src/mesh.js';
+import {districtStyles} from '../src/district-materials.js';
+import {decks} from '../src/district-parking.js';
+import {rises} from '../src/district-roofs.js';
+import {porticoRings} from '../src/portico-floor.js';
+import {arcade} from '../src/district-arcade.js';
 import {roofVolumes} from '../src/library-roof.js';
 import {Campus,bbox,inPolygon,clamp} from '../src/geo.js';
 const raw=name=>gunzipSync(readFileSync('public/world/'+name+'.gz'));
@@ -31,8 +40,47 @@ function area(x,z,X,Z,cb){
 // Keep a sky path along the covered walk. The entrance recess and
 // the roof above the arcade have different ground-level outlines.
 const undercroft=new Float32Array(W*H);
+// Use the actual stepped roofs of the academic and residence districts.
+// Vertical surfaces contribute no area to this projection. The horizontal
+// and sloped surfaces already contain the separate wings and setbacks.
+function projectBuilding(b,type){
+  const m=new Batch(),ground=porticoRings(b);
+  building(m,b,world,2);
+  const {pos,idx}=m;
+  for(let j=0;j<idx.length;j+=3){
+    const a=idx[j]*3,B=idx[j+1]*3,C=idx[j+2]*3;
+    const x=pos[a],z=pos[a+2],y=pos[a+1];
+    const u=pos[B]-x,v=pos[B+2]-z,U=pos[C]-x,V=pos[C+2]-z;
+    const det=u*V-U*v;
+    if(Math.abs(det)<.049)continue;
+    area(x+Math.min(0,u,U),z+Math.min(0,v,V),x+Math.max(0,u,U),z+Math.max(0,v,V),(X,Z,n)=>{
+      const p=((X-x)*V-(Z-z)*U)/det,q=((Z-z)*u-(X-x)*v)/det;
+      if(p< -1e-6||q< -1e-6||p+q>1.000001)return;
+      const h=y+p*(pos[B+1]-y)+q*(pos[C+1]-y);
+      if(h<=roof[n])return;
+      // Allow sky and bounce light under the four principal passages.
+      let lo=0;
+      if(!inPolygon(ground,X,Z)){
+        if(b[0]===37749302)lo=arcade.ceiling;
+        if(b[0]===295708135)lo=b[3]+7.127;
+        if(b[0]===1391651477)lo=X> -519?17.844:13.938;
+        if(b[0]===1531310168)lo=X< -163.5?12.388:17.7
+      }
+      if(!wall[n]||undercroft[n])undercroft[n]=lo>land[n]+1&&lo<=h?lo:0;
+      roof[n]=h;wall[n]=type
+    })
+  }
+}
+const additional=new Set([295708135,-18849422,1391651477,1531310168]);
 for(const b of world.buildings){
   const type=brick.has(b[0])||/brick|red/.test(b[7])?2:/glass|concrete/.test(b[7])?3:1;
+  const finish=districtStyles.get(b[0]);
+  // Retain the measured walk-through and stack profile for Memorial
+  // Library. Use the modeled slopes on houses and city retail blocks too.
+  if(b[0]!==libraryId&&(finish||rises[b[0]]||decks[b[0]]||additional.has(b[0])||streetSpec(b,world))){
+    projectBuilding(b,finish?.tile===7?2:finish?.tile===10?3:type);
+    continue
+  }
   roofVolumes(b,(rings,base,end)=>{
     area(...bbox(rings[0]),(x,z,n)=>{
       if(!inPolygon(rings,x,z))return;

@@ -1,3 +1,7 @@
+import {farmBase,gradeClimbs,fitnessRings} from './district-climbs.js';
+import {labBase} from './district-arcade.js';
+import {gradeDistrict,galleryGrade} from './district-ground.js';
+
 // Local grades at the two Langdon entries. A 2 m terrain cell spans
 // several treads. Use the 2017 Dane County 3DEP returns at the landings,
 // then interpolate from flight to flight for both riding and walking.
@@ -123,6 +127,10 @@ export function pyleWall(x,z,r){
 // the original outline intact for the map, roofs and upper wall faces.
 export function porticoRings(b){
   const rings=b[6];
+  if(b[0]===1543013592&&rings[0].length===50)return [fitnessRings(rings[0])];
+  if(b[0]===38953076)return [farmBase(rings[0])];
+  if(b[0]===37749302)return [labBase];
+  if(b[0]===295708135&&rings[0].length===46)return [galleryGrade(rings[0])];
   if(b[0]!==-19355831)return rings;
   const p=rings[0].slice();
   for(let i=0;i<p.length-3;i+=2){
@@ -134,6 +142,8 @@ export function porticoRings(b){
 }
 
 export function gradePorticoes(w){
+  gradeDistrict(w);
+  gradeClimbs(w);
   const [x0,z0,x1,z1]=w.bounds;
   if(x0> -4||z0>96||x1<170||z1<122)return;
   // Trim only the DEM samples underneath the explicit decks. This leaves

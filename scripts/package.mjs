@@ -18,10 +18,10 @@ export function sourceManifest(){
     }
   }
   collect('public',/\.(?:gz|webp|png|jpe?g|avif|svg|woff2?|mp3|ogg|wav|txt|json|bin)$/i);
-  collect('docs/screenshots',/\.jpe?g$/i);
+  collect('docs',/\.(?:jpe?g|md)$/i);
   collect('art-source',/\.(?:png|webp|svg)$/i);
   collect('src',/\.(?:m?js|css|glsl|json)$/i);
-  collect('scripts',/\.(?:m?js|py)$/i);
+  collect('scripts',/\.(?:m?js|py|json)$/i);
   collect('server',/\.m?js$/i);
   collect('drizzle',/\.sql$/i);
   collect('tests',/\.(?:mjs|md)$/i);

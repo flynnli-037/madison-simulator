@@ -95,11 +95,21 @@ vec3 masonryLight(float id,vec2 p,vec3 n,vec3 tint){
   bool concrete=id==10.;
   bool plain=concrete||id==-40.||id==-36.&&vP.y<8.61;
   bool historic=id==-35.||id==-36.;
+  // Smaller courses in the Lakeshore residence halls. Keep the upper
+  // quarter-tile bit free for the physical window recesses.
+  float bond=fract(vTile*4.+.0625);
+  bool rubble=id==9.&&abs(bond-.3125)<.072;
+  bool mosaic=id==9.&&abs(bond-.5625)<.072;
   vec2 dx=dFdx(p),dy=dFdy(p);
   vec2 d=clamp(abs(dx)+abs(dy),vec2(.000001),vec2(6.));
   float pixel=max(d.x,d.y);
   float h=id==-9.?.423:id==-40.?.691:armory?.0687:brick?.0758:concrete?1.21:id==-35.?.386:id==-36.?.431:id==8.?.361:.512;
   float width=id==-9.?.916:id==-40.?1.27:brick?.211:concrete?2.43:id==-35.?.773:id==-36.?.933:id==8.?.884:1.134;
+  if(rubble){h=.203;width=.463;}
+  // McArdle's broad grey fields span a third of a window bay.
+  // Small dark flecks sit in aligned courses on the white panels.
+  bool matrixPanel=mosaic&&hash12(floor(vUv)+vec2(331.37,24.513))>.738;
+  if(mosaic){h=.138;width=.294;albedo*=matrixPanel?.75:1.01;}
   float resolved=1.-smoothstep(.28*h,1.34*h,d.y);
   float height=0.,cavity=.984,roughness=concrete?.766:.854;
   float detail=1.-smoothstep(.016,.106,pixel);
@@ -118,8 +128,8 @@ vec3 masonryLight(float id,vec2 p,vec3 n,vec3 tint){
     // occur only on the Armory. Bascom's interrupted joints have no fixed
     // vertical rhythm and follow the varying stone lengths of its walls.
     if(armory&&!radial&&mod(row,6.)==0.)width*=.5;
-    if(!brick&&!plain)width*=.773+.46*course;
-    float shift=plain||radial?0.:brick?.5*mod(row,2.):fract(course*8.639);
+    if(!brick&&!plain&&!mosaic)width*=.773+.46*course;
+    float shift=plain||radial?0.:brick||mosaic?.5*mod(row,2.):fract(course*8.639);
     vec2 cell=vec2(q.x/width+shift,q.y/h);
     vec2 local=fract(cell),gap=min(local,1.-local)*vec2(width,h);
     float radius=armory?.0066:brick?.008:plain?.0038:.018;
@@ -133,7 +143,19 @@ vec3 masonryLight(float id,vec2 p,vec3 n,vec3 tint){
     float band=(course-.5)*(brick?.021:plain?.014:.039);
     vec3 fired=albedo*(1.+varyingTone+band);
     fired+=age*count*grainScale*(brick?vec3(.039,.091,.071):vec3(.012,.033,.074));
-    if(detail>.007&&!plain&&(highQuality>.5||pixel<.017)){
+    if(rubble){
+      // Paired beds with occasional longer pale or dark blocks. A
+      // broader stain ties multiple blocks together beneath a sill.
+      float stained=smoothstep(-.149,.112,weather.x+.68*weather.z);
+      float dark=1.-smoothstep(-.21,.062,block+.166*age+.31*stained);
+      vec3 tone=mix(vec3(1.14,1.102,1.048),vec3(.604,.643,.689),dark);
+      fired*=mix(vec3(1.),tone*(.878+.24*stained),count);
+    }
+    if(mosaic){
+      float flake=1.-smoothstep(-.423,-.308,block);
+      fired*=matrixPanel?1.:1.1-.62*flake*count;
+    }
+    if(detail>.007&&!plain&&!mosaic&&(highQuality>.5||pixel<.017)){
       vec2 scale=vec2(width,h);
       float variant=fract((age+.5)*1.717),off=fract((block+.5)*3.147);
       vec2 field=mix(local,1.-local,step(vec2(0.),vec2(age,block)));
@@ -152,7 +174,7 @@ vec3 masonryLight(float id,vec2 p,vec3 n,vec3 tint){
     }
     // The open joints around rusticated sandstone are paler than the
     // scored, recessed seams in dressed limestone.
-    float seam=armory?.0027:brick?.0041:plain?.0047:id==-35.?.0079:.0064;
+    float seam=mosaic?.0029:armory?.0027:brick?.0041:plain?.0047:rubble?.0092:id==-35.?.0079:.0064;
     seam*=1.+detail*(plain?.361:1.237)*(salt.b+.181*pore);
     float edge=armory?.0019:brick?.0028:plain?.0043:.011;
     float bed=jointLine(gap.y,seam,d.y);
@@ -161,7 +183,7 @@ vec3 masonryLight(float id,vec2 p,vec3 n,vec3 tint){
     float rim=max(jointLine(gap.x,seam+edge,d.x)*count,jointLine(gap.y,seam+edge,d.y));
     float face=1.-rim;
     vec3 cement=id==-31.?vec3(.876):armory?albedo*vec3(.811,.831,.886):
-      brick?vec3(.705,.602,.501):id==-35.?vec3(.871,.848,.79):
+      brick?vec3(.705,.602,.501):rubble?vec3(.932,.919,.891):id==-35.?vec3(.871,.848,.79):
       albedo*(plain?.546:historic?.767:.72);
     fired*=1.-(rim-mortar)*(brick?.116:plain?.161:.103);
     if(brick){

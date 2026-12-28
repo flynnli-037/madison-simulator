@@ -30,6 +30,10 @@ These frames come from the live WebGL game. The links open the corresponding sta
 | --- | --- |
 | ![Backlit red and gold leaves against the blue sky](docs/screenshots/canopy.jpg) | ![View from a red touring kayak with a yellow paddle](docs/screenshots/kayak.jpg) |
 
+| [Levy Hall on N. Park Street](https://odysa.github.io/madison-simulator/?start=uw-740&mode=walk&light=afternoon) | [Morgridge Hall on University Avenue](https://odysa.github.io/madison-simulator/?start=uw-729&mode=walk&light=afternoon) |
+| --- | --- |
+| ![Glazed corner and deeply recessed entrance of Irving and Dorothy Levy Hall](docs/screenshots/levy.jpg) | ![Columns beneath the cantilevered floors at the east entrance to Morgridge Hall](docs/screenshots/morgridge.jpg) |
+
 ## Find a class
 
 Press **M** and choose **Buildings**. Search by name, department, address or room number. Try [Van Hise 104](https://odysa.github.io/madison-simulator/?start=uw-481-r104&mode=walk) or [Chemistry 1311](https://odysa.github.io/madison-simulator/?start=uw-363-r1311&mode=walk). Turn on **In scene** to see nearby names as you walk. Tapping a friend on the map lets you meet them.
@@ -121,6 +125,8 @@ The second command uses the existing production build. It writes **Autumn-in-Mad
 
 ```sh
 node tests/landmarks.mjs
+node tests/district-geometry.mjs
+node scripts/campus-buildings.mjs --check
 node tests/library.mjs
 node tests/waterfront.mjs
 node tests/guide.mjs --all
@@ -171,6 +177,10 @@ The [wooded bicycle trail](https://news.wisc.edu/content/uploads/2021/11/09Campu
 The first few metres of open water use an estimated submerged slope. Gravel, sand and silt are informed by the [Wisconsin DNR lake facts](https://apps.dnr.wi.gov/lakes/lakepages/LakeDetail.aspx?wbic=805400&page=facts) and UW photographs of [the fall shoreline](https://news.wisc.edu/content/uploads/2022/10/11Fall_campus_rainy_JM22_5133.jpg) and [Goodspeed Family Pier](https://news.wisc.edu/content/uploads/2021/07/Goodspeed_sunset21_4085.jpg). The shallows, moving light and drifting leaves are visual effects. They supply no depth or swimming safety information.
 
 ## Architectural references
+
+The [building survey](docs/campus-buildings.md) compares 471 campus-area footprints with UW maps, aerial photographs and laser elevation measurements where available. It lists missing references and uncertain finishes. Across 5,939 samples on 162 roofs, the modeled heights average 1.67 m from the 2017 measurements, down from 5.52 m with a single height per footprint. Those measurements also helped shape the models. New buildings rely on other references.
+
+The three detail levels cover all 6,540 building records. Look for the raised galleries at the Chazen, a covered lakeside path beneath the Hasler Lab and stepped roofs in the Lakeshore residence halls. Morning and afternoon light maps use the modeled roofs and pass light under the principal arcades.
 
 The game combines surveyed building outlines and heights with original models. These plans and photographs informed the models. The reference photographs remain with their publishers. Some show earlier renovations, summer planting or temporary banners. The fall scene combines observations from different dates.
 
