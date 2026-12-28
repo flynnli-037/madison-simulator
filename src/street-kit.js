@@ -334,10 +334,10 @@ function mansard(m,b,plan,y,top,style){
     const q=offset(p,-1.5);m.at();
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
       const len=Math.hypot(p[j]-p[i],p[j+1]-p[i+1]);
-      if(len>.05)m.quad([p[i],base+y,p[i+1]],[p[j],base+y,p[j+1]],[q[j],top,q[j+1]],[q[i],top,q[i+1]],style.tint,13,len/3,1.2)
+      if(len>.05)m.quad([p[i],base+y,p[i+1]],[p[j],base+y,p[j+1]],[q[j],top,q[j+1]],[q[i],top,q[i+1]],style.tint,style.tile??13,len/3,1.2)
     }
   });
-  if(m.buildingLod===2)return;
+  if(m.buildingLod===2||style.dormers===false)return;
   for(const e of plan.walls){
     if(e.len<4.2||e.ring)continue;
     m.at(e.x,base,e.z,e.angle);
@@ -372,8 +372,30 @@ export function part(e,l,r,zones){
   const len=r-l,mid=(l+r)/2;
   return {...e,part:zones,len,x:e.x+e.dx*l,z:e.z+e.dz*l,mx:e.x+e.dx*mid,mz:e.z+e.dz*mid}
 }
+const volumes=new WeakMap();
+/** One surveyed outline can hold blocks of different heights. Each block is
+ * [ring, height, spec] and keeps the building's identity and centre. */
+function blocks(b,w,spec){
+  let list=volumes.get(b);
+  if(list)return list;
+  list=spec.masses(b).map(([ring,h,own])=>{
+    const part=b.slice();
+    part[4]=h;part[6]=[ring];
+    part.x=b.x;part.z=b.z;part.r=b.r;
+    return {part,spec:own}
+  });
+  // Where two blocks touch, nothing shows below the roof of the other one.
+  for(const {part} of list)for(const e of survey(part,w).walls)for(const o of list)
+    if(o.part!==part&&inPolygon(o.part[6],e.mx+e.nx*.4,e.mz+e.nz*.4))e.party=Math.max(e.party,o.part[4]);
+  volumes.set(b,list);
+  return list
+}
 /** Build one ordinary street building from its description. */
 export function streetBuilding(m,b,w,lod,spec){
+  if(spec.masses){
+    for(const o of blocks(b,w,spec))streetBuilding(m,o.part,w,lod,o.spec);
+    return
+  }
   const plan=survey(b,w),base=b[3],h=spec.eave||b[4],top=base+h,rand=random(b[0]^0x5bd1);
   m.buildingLod=lod;
   const roof=spec.mansard?Math.min(3.6,h*.3):0;
@@ -394,6 +416,8 @@ export function streetBuilding(m,b,w,lod,spec){
     for(let i=0;i<zones.length;i++){
       const zone=zones[i],y1=i===zones.length-1?avail:y+(zone.h?zone.h*squeeze:rest);
       const [tile,tint]=zone.wall,y0=i?y:foot;
+      // An upper block starts at the roof of the block that carries it.
+      if(spec.from&&y1<spec.from+.3){y=y1;continue}
       const shops=zone.type==='shop'&&(e.street<24||e.path<7||zone.always)&&e.party<1.5&&len>2.1;
       if(len<1.35||blind>=y1||zone.type==='shop'&&!shops&&(len<4||blind>0)){
         face(m,0,len,y0,y1,tint,tile)
@@ -447,7 +471,7 @@ export function streetBuilding(m,b,w,lod,spec){
       railing(m,.3,e.len-.3,h+.12,-.35,-.35,spec.deckRail,0x5a5f62)
     }
   }
-  if(h>15&&!spec.mansard&&!spec.eave)penthouse(m,b,plan,top,spec.plant??0x85827c);
+  if(h>15&&!spec.mansard&&!spec.eave&&spec.plant!==null)penthouse(m,b,plan,top,spec.plant??0x85827c);
   spec.extra?.(m,b,plan,lod,w);
   m.at()
 }
