@@ -1,3 +1,4 @@
+import {nearPoint,pointDeck} from './progress-point.js';
 import {Takeoff} from './drone-launch.js';
 import {ReturnFlight} from './drone-return.js';
 import {bbox,clamp,closest,inPolygon,mix,RAD} from './geo.js';
@@ -45,7 +46,8 @@ export class Drone{
   get height(){return this.y-this.ground(this.x,this.z)}
   ground(x,z){return Math.max(0,this.world.floor(x,z))}
   roof(x,z){
-    let top=-Infinity;
+    const deck=nearPoint(x,z)?pointDeck(x,z,BODY_RADIUS):null;
+    let top=deck===null?-Infinity:deck+1.08;
     for(const b of this.world.buildingsGrid.get(x,z)){
       const height=b[3]+b[4],rings=b[6];
       if(height<=top)continue;

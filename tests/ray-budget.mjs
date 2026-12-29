@@ -16,6 +16,13 @@ assert.equal(budget.level,0);
 assert(budget.reflection(1,false,false,false)<initial);
 move(104,.016);
 assert.equal(budget.level,2);
+// Three frames a second is load. One long frame now and then is not.
+move(52,.3);
+assert.equal(budget.level,1);
+move(52,.48);
+assert.equal(budget.level,0);
+move(104,.016);
+for(let i=0;i<8;i++){move(1,.48);move(51,.016);assert.equal(budget.level,2)}
 for(let i=0;i<12;i++)budget.update(c,0,true,true,false);
 assert(budget.cameraStill);
 assert(budget.reflection(1,false,false,false)>initial);
@@ -32,4 +39,4 @@ for(const k of ['reflection','diffuse'])for(const compact of [true,false])for(co
     assert(hi>budget[k](q,compact,sw,false)&&hi<=1430000)
   }
 }
-console.log('Automatic ray budget, settling, recovery, manual and photo modes pass.');
+console.log('Automatic ray budget, very slow frames, settling, recovery, manual and photo modes pass.');

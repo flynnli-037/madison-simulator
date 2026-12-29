@@ -171,7 +171,7 @@ function retainingWall(m,x,z,y,width,depth,base){
 
 // A small crease under a caught leaf lifts a single tip. All four original
 // atlas species keep their cutout in both the colour and the depth pass.
-function litter(b,x,y,z,s,r){
+export function litter(b,x,y,z,s,r){
   const a=r()*TAU,dx=Math.cos(a)*s,dz=Math.sin(a)*s,start=b.tile.length;
   const kind=48+Math.floor(r()*4),c=shade(0xdcc9aa,.714+.361*r());
   for(let j=0;j<2;j++){

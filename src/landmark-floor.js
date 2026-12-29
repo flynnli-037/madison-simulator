@@ -5,6 +5,8 @@ import {farmApproach,farmRail,lathropApproach,lathropRail,plazaFloor} from './di
 import {labSlab,labRailing} from './district-arcade.js';
 export {unionBase};
 import {libraryFloor,libraryWall} from './library-steps.js';
+import {alumniFloor} from './alumni-steps.js';
+import {hallFloor,hallWall} from './hall-steps.js';
 const bc=Math.cos(-1.423),bs=Math.sin(-1.423);
 // Survey cells are larger than the curved retaining wall and average
 // the upper lawn into the brick forecourt. Recover the lower terrace
@@ -39,13 +41,6 @@ function summitWall(x,z,r){
   if(U>6.331+r||v< -4.991-r||v>.08+r)return false;
   return U>3.483-r&&v> -3.841-r||Math.hypot(U,v-.528)>3.341-r
 }
-function westStair(x,z,ground){
-  const d=(108.962-x)*.999872+(70.6-z)*.016;
-  const u=(z-70.6)*.999872+(108.962-x)*.016;
-  if(Math.abs(u)<3.627&&d>3.69&&d<8.659)
-    return Math.max(ground,3.284+Math.max(0,d-5.178)*.403);
-  return ground
-}
 const C=Math.cos(unionBase.a),S=Math.sin(unionBase.a);
 const whsA=-Math.PI*.5+.01547,cs=Math.cos(whsA),sn=Math.sin(whsA);
 function societyFloor(x,z,ground){
@@ -70,22 +65,19 @@ function societyWall(x,z,r){
   return v>9.167-r&&v<14.203+r&&Math.min(Math.abs(u-2.083),Math.abs(u-5.923))<.066+r
 }
 export function unionFloor(x,z,ground){
+  if(x>116&&x<124&&z>17&&z<24)return alumniFloor(x,z,ground);
   if(x>110&&x<125&&z>169&&z<192)return libraryFloor(x,z,ground);
   if(x> -911&&x< -866&&z>846&&z<885)return plazaFloor(x,z,ground);
   if(x> -848&&x< -827&&z>159&&z<171)return farmApproach(x,z,ground);
   if(x> -258&&x< -234&&z>377&&z<398)return lathropApproach(x,z,ground);
   if(x> -262&&x< -220&&z> -40&&z< -31)return labSlab(x,z,ground);
   if(x> -320&&x< -292&&z>171&&z<203)return summitFloor(x,z,ground);
-  if(x>99&&x<106&&z>66&&z<76)return westStair(x,z,ground);
   if(z>141&&z<214&&x>26&&x<44)return societyFloor(x,z,ground);
   if(x>146&&x<170&&z>108&&z<122)return pyleFloor(x,z,ground);
-  if(x< -3||x>57||z<94||z>114)return ground;
+  if(x< -3||x>57||z<94||z>114)return hallFloor(x,z,ground);
   const X=(x-unionBase.x)*C+(z-unionBase.z)*S;
   const Z=(z-unionBase.z)*C-(x-unionBase.x)*S;
-  const top=unionBase.y;
-  if(Math.abs(X-36.85)<5.78&&Z> -4.65&&Z<1.89)
-    return Math.max(ground,top-.302-Math.max(0,Z+1.897)*.389);
-  return frontFloor(X,Z,ground)
+  return X>30?hallFloor(x,z,ground):frontFloor(X,Z,ground)
 }
 
 export function unionWall(x,z,r=.26){
@@ -96,7 +88,7 @@ export function unionWall(x,z,r=.26){
   if(x> -320&&x< -292&&z>171&&z<203)return summitWall(x,z,r);
   if(z>141&&z<214&&x>26&&x<44)return societyWall(x,z,r);
   if(x>146&&x<170&&z>108&&z<122)return pyleWall(x,z,r);
-  if(x< -6||x>31||z<94||z>114)return false;
+  if(x< -6||x>31||z<94||z>114)return hallWall(x,z,r);
   const u=(x-unionBase.x)*C+(z-unionBase.z)*S-unionAxis;
   const v=(z-unionBase.z)*C-(x-unionBase.x)*S;
   return frontWall(u,v,r)

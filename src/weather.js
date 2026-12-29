@@ -135,6 +135,7 @@ export const waterSlope=`
   vec3 n=normalize(vec3(micro.x-swell.x,1.,micro.y-swell.y));
 `;
 const waterFrag=common+specular+shallowWater+shoreLookup+`
+uniform mat4 mirrorVP;
 uniform sampler2D soundings;
 uniform vec4 soundingsUV;
 // Same depth scale, cell centres and bank adjustment as lakeDepth(). At
@@ -157,14 +158,24 @@ void main(){
   float bank=shoal(q);
   ${waterSlope}
   vec3 R=reflect(-view,n);
-  vec3 sky=skybox(R);
+  // A screen row can span several wavelets at grazing angles. Mipmaps
+  // average their slopes, but applying a sharp sky/horizon response to
+  // just that average produces alternating bright and dark rows. Broaden
+  // the response as the pixel covers more water, keeping the actual
+  // normal for nearby objects, wakes, the lake bed and solar highlights.
+  vec2 dx=dFdx(q),dz=dFdy(q);
+  float footprint=max(length(dx),length(dz));
+  float rough=smoothstep(.038,.201,footprint);
+  vec3 flatRay=vec3(-view.x,view.y,-view.z);
+  vec3 sky=skybox(normalize(mix(R,flatRay,.29*rough)));
   vec3 env=sky;
   if(hasMirror>.01 && d<165. && reflectionPoint.w>.01){
-    vec2 uv=reflectionPoint.xy/reflectionPoint.w*.5+.5;
-    // Offset in the *camera* basis. A turn on the pier should rotate
-    // the ripples relative to the reflected boats, never the opposite.
-    vec3 tilt=mat3(viewMatrix)*vec3(n.x,0.,n.z);
-    uv+=vec2(-tilt.x,tilt.z)*vec2(.174,.29)*(.51+.56*exp(-d*.018));
+    // Project a short stretch of the reflected ray with the same inverted
+    // camera that drew the mirror. The mirror has no depth to trace, so
+    // bound the reach to a nearby boat or pier and keep w positive.
+    float reach=min(8.,.236*reflectionPoint.w);
+    vec4 point=reflectionPoint+(mirrorVP*vec4(R,0.))*reach;
+    vec2 uv=point.xy/point.w*.5+.5;
     vec2 border=min(uv,1.-uv);
     float usable=smoothstep(.006,.075,min(border.x,border.y))*(1.-smoothstep(72.,165.,d));
     env=mix(env,texture2D(reflection,uv).rgb,usable*hasMirror);
@@ -180,8 +191,9 @@ void main(){
     env=traceReflection(env,p,n,R,rayInfluence(p,1.)*local,.024,24.);
   }
   float incidence=sat(dot(n,view));
-  float grazing=pow(1.-incidence,4.57);
-  float horizon=smoothstep(-.11,.113,R.y);
+  float grazing=pow(1.-mix(incidence,sat(view.y),.245*rough),4.57);
+  float spread=.22*rough;
+  float horizon=smoothstep(-.11-spread,.113+spread,R.y);
   // Looking down from a dock, the liquid reflects broad areas of sky
   // between the darker troughs. Keep the grazing-angle horizon response.
   float down=smoothstep(.16,.65,view.y);
@@ -193,7 +205,6 @@ void main(){
   float wet=visibility(p,vec3(0.,1.,0.));
   // Keep the expensive part on the near shelf. The same average colour
   // carries through to the distant bank without shimmering on small texels.
-  vec2 dx=dFdx(q),dz=dFdy(q);
   if(bank<14.){
     vec3 bed=vec3(.401,.382,.288);
     float detail=(1.-smoothstep(8.,18.,d))*(1.-smoothstep(5.,12.,bank));

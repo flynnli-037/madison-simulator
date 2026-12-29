@@ -1,15 +1,18 @@
 import {
-  Search, X, ChevronRight, ChevronDown, MapPin, Map as MapIcon, Eye,
+  Search, Gamepad2, X, ChevronRight, ChevronDown, MapPin, Map as MapIcon, Eye,
   GraduationCap, Palette, Users, Hospital, Utensils, ShoppingBag, Store,
   IceCreamBowl, Pizza, Sandwich, ShoppingBasket, Croissant, CupSoda,
   Soup, CakeSlice, Milk, Beer, ChefHat, Coffee, Check, ArrowUpRight,
   createElement,
 } from 'lucide';
 import {
-  DirectoryIndex, TEACHING, destinationGroup, resolveDestination, roomDestination,
+  DirectoryIndex, TEACHING, green, destinationGroup, resolveDestination, roomDestination,
 } from './destinations.js';
 
+import { campusGames, gamesAt } from './activities.js';
+
 export const directoryIcons={
+  Gamepad2,
   GraduationCap, Palette, Users, Hospital, Utensils, ShoppingBag, Store,
   IceCreamBowl, Pizza, Sandwich, ShoppingBasket, Croissant, CupSoda, Soup,
   CakeSlice, Milk, Beer, ChefHat, Coffee, MapPin,
@@ -32,8 +35,8 @@ export function searchControls() {
     <div class="atlas-directory">
       <div role="search" class="atlas-input">
         ${icon(Search,18)}
-        <input type="search" aria-label="Find a building, room or place" aria-controls="atlas-results"
-          placeholder="Building, room or place" title="Try a building, department or room such as Van Hise 104" maxlength="120" enterkeyhint="search"
+        <input type="search" aria-label="Find a building, room, game or place" aria-controls="atlas-results"
+          placeholder="Building, game or room" title="Try Bowling, Chemistry or Van Hise 104" maxlength="120" enterkeyhint="search"
           spellcheck="false" autocomplete="off" autocapitalize="off">
         <kbd aria-hidden="true">/</kbd>
         <button type="button" data-action="clear-search" hidden aria-label="Clear search">${icon(X)}</button>
@@ -41,6 +44,7 @@ export function searchControls() {
       <div class="atlas-tabs" role="group" aria-label="Browse destinations">
         <button type="button" data-action="group-places" aria-pressed="true">${icon(MapPin,15)}Places</button>
         <button type="button" data-action="group-academic" aria-pressed="false">${icon(GraduationCap,17)}Buildings</button>
+        <button type="button" data-action="group-games" aria-pressed="false">${icon(Gamepad2,16)}Games</button>
         <button type="button" data-action="group-food" aria-pressed="false" hidden>${icon(Utensils,15)}Food</button>
       </div>
       <div class="atlas-summary" hidden>
@@ -134,7 +138,8 @@ export class AtlasDirectory {
     const extras=this.index.extras;
     this.atlas.action('group-food').hidden=!extras.length;
     if (!extras.length&&this.group==='food') this.group='places';
-    this.sites=[...TEACHING,...extras];
+    this.atlas.action('group-games').hidden=!this.atlas.onGame;
+    this.sites=[...TEACHING,green,...extras];
     this.show();
   }
 
@@ -165,7 +170,8 @@ export class AtlasDirectory {
     const selected=a.selected;
     const id=(selected?.building||selected)?.id;
     for (const b of this.results.querySelectorAll('[data-destination]')) {
-      const on=[selected?.id,id].includes(b.dataset.destination);
+      const on=[selected?.id,id].includes(b.dataset.destination)&&
+        (!b.dataset.game||a.gameChoice===b.dataset.game);
       b.classList.toggle('atlas-active',on);
       b.setAttribute('aria-pressed',String(on));
     }
@@ -196,6 +202,10 @@ export class AtlasDirectory {
         this.rows=this.index.search(query);
         status=count(this.rows.length,'result');
         this.matches=new Set(this.rows.map(({place})=>(place.building||place).id));
+      } else if (group==='games') {
+        this.rows=campusGames.map(game=>({place:this.resolve(game.start),game})).filter(r=>r.place);
+        this.matches=new Set(this.rows.map(r=>r.place.id));
+        status=count(this.rows.length,'game')+' · Choose a location';
       } else if (group==='academic') {
         const buildings=this.classrooms?classroomBuildings:TEACHING;
         this.rows=buildings.map(place=>({place}));
@@ -211,7 +221,7 @@ export class AtlasDirectory {
     }
     const fit=atlas.action('fit');
     fit.title=!this.rows.length?'Show all landmarks':query?'Fit search results':
-      group==='academic'?'Show all listed buildings':'Show all food and shops';
+      group==='games'?'Show all games':group==='academic'?'Show all listed buildings':'Show all food and shops';
     fit.setAttribute('aria-label',fit.title);
     this.status();
     atlas.request();
@@ -248,17 +258,21 @@ export class AtlasDirectory {
     }
   }
 
-  result({place:p,match}) {
+  result({place:p,match,game}) {
     const group=destinationGroup(p);
-    const b=node('button','atlas-entry atlas-result '+group);
+    const b=node('button','atlas-entry atlas-result '+(game?'games':group));
     b.type='button';
     b.dataset.destination=p.id;
     const emblem=node('span','atlas-emblem');
-    emblem.append(svg(Object.hasOwn(this.icons,p.icon)?this.icons[p.icon]:MapPin,17));
+    emblem.append(svg(game?Gamepad2:Object.hasOwn(this.icons,p.icon)?this.icons[p.icon]:MapPin,17));
     const copy=node('span','atlas-result-copy');
     const title=node('strong','',p.shortName||p.name);
     let sub,tag;
-    if (p.room) {
+    if (game) {
+      b.dataset.game=game.id;
+      title.textContent=game.name;
+      sub=p.shortName||p.name;
+    } else if (p.room) {
       // A long building name may truncate. Keep the room number legible.
       title.className='atlas-room-title';
       title.replaceChildren(node('span','',p.shortName),node('b','',' · '+p.room.number));
@@ -272,15 +286,17 @@ export class AtlasDirectory {
         sub=roomCount(p)+' · '+terms;
       }
     } else if (group==='places') {
-      sub='Landmark';
+      sub=match||'Landmark';
+    } else if (group==='games') {
+      sub=match||'Lakefront Green';
     } else {
-      sub=p.address||(p.category==='shop'?'Shop':'Food & drink');
+      sub=match||p.address||(p.category==='shop'?'Shop':'Food & drink');
     }
     copy.append(title,node('small','',sub));
     b.append(emblem,copy);
     if (tag) b.append(node('span','atlas-offline',tag));
     else b.append(svg(ChevronRight,15));
-    b.title=[p.name,sub,tag].filter(Boolean).join(' · ');
+    b.title=[game?.name||p.name,sub,tag].filter(Boolean).join(' · ');
     return b;
   }
 
@@ -289,6 +305,21 @@ export class AtlasDirectory {
     const {atlas,roomBar,select}=this;
     const base=place.building||place;
     const room=place.room;
+    const box=atlas.card.querySelector('.atlas-games');
+    const choices=atlas.onGame?gamesAt(place.id):[];
+    // Two races share the Terrace. Put the requested one first.
+    const chosen=choices.findIndex(game=>game.id===atlas.gameChoice);
+    if (chosen>0) choices.unshift(...choices.splice(chosen,1));
+    box.hidden=!choices.length;
+    box.replaceChildren(...choices.map(game=>{
+      const b=node('button','');
+      b.type='button';
+      b.dataset.play=game.id;
+      b.append(svg(Gamepad2,18),node('span','',game.name));
+      b.title=game.hint;
+      b.setAttribute('aria-label','Start '+game.name+' · '+game.hint);
+      return b;
+    }));
     const action=atlas.action('extra');
     action.hidden=!place.action?.label||typeof place.action.run!=='function';
     if (!action.hidden) action.querySelector('span').textContent=place.action.label;

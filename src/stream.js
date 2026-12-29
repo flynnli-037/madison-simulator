@@ -13,6 +13,18 @@ import {stand} from './foliage.js';
 import {subdivide} from './partitions.js';
 import {drawDistrict,standGroups,groupStands} from './district-packets.js';
 
+// The software renderer's distance switch runs after Three has selected
+// the material for this draw. Seed the first draw from the new eye, even
+// for partitions last seen at a different stop or behind the camera.
+function placeFacades(node,eye){
+  node?.traverse(m=>{
+    const pair=m.userData.facades;
+    if(!pair||!m.geometry)return;
+    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+    m.material=m.geometry.boundingBox.distanceToPoint(eye)>58?pair.far:pair.close
+  })
+}
+
 /** Ground, buildings and trees have independent chunk sizes. The nearest
  * detail is always built first. Subsequent changes are spread over frames. */
 export class WorldStream{
@@ -47,14 +59,15 @@ export class WorldStream{
     if(this.reach===reach)return;
     this.reach=reach;this.lastX=Infinity;this.queued=false
   }
-  schedule(px,pz,camera=null){
+  schedule(px,pz,camera=null,arriving=false){
     this.walk.update(this.w,px,pz);
     // A long lens resolves foliage, paths and buildings far outside the
     // walker's normal detail rings. Grow those rings only inside a cone
     // around the lens. Reuse this selection for small changes in aim.
     const level=!camera||camera.fov>=36?0:camera.fov<13?3:camera.fov<21?2:1;
     const forward=level?camera.getWorldDirection(new T.Vector3()):null;
-    if(dist(px,pz,this.lastX,this.lastZ)<(level?6:15)&&level===(this.level||0)&&
+    // Travel can cross a detail boundary even on a hop between neighbors.
+    if(!arriving&&dist(px,pz,this.lastX,this.lastZ)<(level?6:15)&&level===(this.level||0)&&
       (!level||(this.lensDir.dot(forward)>.9978&&this.lensShape===camera.aspect)))return;
     this.level=level;this.lensDir=forward;this.lensShape=camera?.aspect;
     const cone=level?new T.Frustum().setFromProjectionMatrix(
@@ -89,6 +102,8 @@ export class WorldStream{
         const id=kind+i+'_'+j,old=this.active.get(id);
         const lod=detailLevel(d,close?extra:ranges);
         needed.add(id);
+        if(arriving&&kind==='b'&&old?.lod===0&&this.light.software&&camera)
+          placeFacades(old.node,camera.position);
         if(!old||lod!==old.lod){
           const prior=waiting.get(id);
           if(prior&&prior.lod===lod){prior.d=d;this.jobs.push(prior)}
@@ -155,16 +170,9 @@ export class WorldStream{
       const chunks=standGroups(items,lod);
       node=chunks?groupStands(Array.from(chunks,list=>stand(list,w,l,lod))):stand(items,w,l,lod)
     }
-    if(kind==='b'){
-      if(lod===0&&node)bindArmoryDepth(node,items,l);
-      // Select a matching initial software facade before the first
-      // submission. Later camera movement uses the same distance band.
-      if(lod===0&&this.light.software&&this.eye)node?.traverse(m=>{
-        const pair=m.userData.facades;
-        if(!pair||!m.geometry)return;
-        if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
-        if(m.geometry.boundingBox.distanceToPoint(this.eye)>58)m.material=pair.far
-      })
+    if(kind==='b'&&lod===0&&node){
+      bindArmoryDepth(node,items,l);
+      if(l.software&&this.eye)placeFacades(node,this.eye)
     }
     if(node){node.name=id;this.scene.add(node)}
     this.active.set(id,{node,lod});
@@ -175,7 +183,7 @@ export class WorldStream{
   // an existing mesh can still change detail in the background.
   async prime(x,z,cam,progress){
     this.eye=cam?.position;
-    this.schedule(x,z,cam);
+    this.schedule(x,z,cam,true);
     const view=new T.Frustum().setFromProjectionMatrix(
       new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
     );

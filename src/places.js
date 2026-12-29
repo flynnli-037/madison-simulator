@@ -19,7 +19,7 @@ export const PLACES = [
   {
     id: 'mendota', name: 'Lake Mendota', icon: 'Sailboat',
     x: 147.8, z: -36.8, yaw: 245, pitch: -4, radius: 14,
-    note: 'Look west from Goodspeed Family Pier toward the Terrace, the sailing docks and Picnic Point.'
+    note: 'From Goodspeed Family Pier, look southwest to the Terrace or northwest to Picnic Point. In real life the pier opens seasonally.'
   },
   {
     id: 'steps', name: 'Lakeside Steps', icon: 'Waves',

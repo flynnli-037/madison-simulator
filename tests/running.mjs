@@ -4,7 +4,9 @@ import {Player} from '../src/player.js';
 import {travelSpeed} from '../src/travel-speeds.js';
 
 const world={floor:()=>1,support:()=>-Infinity,collide:()=>false,collideWater:()=>false};
-const start={x:100,z:100,yaw:0,pitch:0};
+// Bridge obstacles use campus coordinates even on this flat test world.
+// Keep the straight speed test away from the Progress Point abutment.
+const start={x:800,z:100,yaw:0,pitch:0};
 const state={mode:'walk'},steps=[];
 const p=new Player(world,state,{step:fast=>steps.push(!!fast)},()=>{});
 const room={floor:1,blocked:()=>false};

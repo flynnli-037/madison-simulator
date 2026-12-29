@@ -53,6 +53,16 @@ The [Southwest Path](https://www.openstreetmap.org/way/102235303) passes over [N
 
 These are approximations. Railings, supports and paint details are interpreted from the available evidence. The game uses one continuous water surface. Some low dry streets south of campus are therefore raised just above this plane, and the narrow wetland paths west of University Bay are raised above standing water. Lake and creek shorelines keep their original datum.
 
+## Stop signs
+
+`src/stops.js` lists the 260 places where traffic has to stop for a sign and the direction it is heading. `stopApproaches` adds the street. `scripts/stops.mjs` makes the list from [OpenStreetMap](https://www.openstreetmap.org/copyright) and describes the map data it needs. The map gives the direction of 197 stops. For 22 others the script takes the way to the nearest street. Another 40 are streets into 13 all-way stops, where the map marks only the junction, such as [Observatory and Babcock](https://www.openstreetmap.org/node/53413603) and [State and Lake](https://www.openstreetmap.org/node/2859245589). At [Linden and Easterday](https://www.openstreetmap.org/node/53486878) the map marks the junction but not who stops. A [street photo of October 1, 2025](https://api.panoramax.xyz/api/pictures/3f9ac8d6-0084-4165-86bb-e8e6e73a2829/sd.jpg) shows a sign and a stop line for Linden Drive only.
+
+More photos agree with the list. At [Observatory and Park, October 10, 2025](https://api.panoramax.xyz/api/pictures/ab8879bf-de6a-4a87-987b-051663c18dd5/sd.jpg), the back of the sign beside Science Hall shows that it is for traffic coming down the hill. [Observatory and Elm, October 10, 2025](https://api.panoramax.xyz/api/pictures/7cf503ca-f4d7-4160-ac01-b31e319028a1/sd.jpg), has a sign on all four sides. The game does not contain these photos.
+
+The directions were compared with the city's [public map of traffic signs](https://maps.cityofmadison.com/arcgis/rest/services/Public/OPEN_DATA_TE/MapServer/30) in December 2026. It shows a stop sign for the same traffic on the same side of the street at 166 of these places. At 93 it shows none, mostly on campus and in Shorewood Hills. At Park and Langdon it turns the northbound sign the other way, although it is an all-way stop. The game contains no data from the city's map.
+
+Each sign stands on the right-hand curb, as near to the stop as the game has room. Its exact offset is an estimate. Two more stops at the edge of the game, on Adams Street at Randall and on North Henry Street at Langdon, have no sign because their curb lies outside.
+
 ## Reproduce the checks
 
 - `node tests/roadside-signals.mjs` checks all 22 approaches used by through traffic, phase changes, crossing clearances beneath the signal supports and static geometry reuse.
@@ -66,3 +76,5 @@ These are approximations. Railings, supports and paint details are interpreted f
 - `node tests/roadside-bridge.mjs` checks the handrails, sidewalks, both bridge elevations and guided trips. Add `--summer` for the seasonal configuration.
 - `node tests/roadside-play.mjs` exercises the bridge in the running development game.
 - `node tests/roadside-shots.mjs foot,-55.2,226,271,7 bridge,-52.8,251.24,0,-10,1,1 overhead,-51.5,412.1,90,-90,2,46 bus,-64.8,407,269,-13` renders the local street survey. The last argument selects ground, bridge or a diagnostic height in metres.
+- `node scripts/stops.mjs stops.json | cmp - src/stops.js` checks the list of stops against the map data described in the script.
+- `node tests/stops.mjs` checks that the list still fits the map, that every stop sign faces its traffic from the right-hand curb and that none stands in a road or blocks a walk, a door or street furniture.

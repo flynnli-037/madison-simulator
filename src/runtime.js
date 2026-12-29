@@ -49,7 +49,7 @@ function softwareRasterizer(){
   probe.width=probe.height=1;
   const gl=probe.getContext('webgl2');
   if(!gl)return false;
-  const soft=/swiftshader|llvmpipe|software rasterizer/i.test(label(gl));
+  const soft=/swiftshader|llvmpipe|software rasterizer|basic render/i.test(label(gl));
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   return soft
 }
@@ -60,7 +60,7 @@ export class Runtime{
     this.software=softwareRasterizer();
     const ctx=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance',alpha:false});
     if(!ctx)throw new Error('This browser needs WebGL 2. Try enabling hardware acceleration or using a current version of Chrome, Firefox, Edge or Safari.');
-    this.software=this.software||/swiftshader|llvmpipe|software rasterizer/i.test(label(ctx));
+    this.software=this.software||/swiftshader|llvmpipe|software rasterizer|basic render/i.test(label(ctx));
     this.frames=this.software?new FrameGate(ctx):null;
     this.renderer=new T.WebGLRenderer({canvas,context:ctx});
     this.renderer.info.autoReset=false;
@@ -286,8 +286,12 @@ export class Runtime{
   // Adjust pixel count under load while keeping the interface at native resolution.
   size(dt,photo,save,force){
     const w=innerWidth||1,h=innerHeight||1,auto=this.settings.quality==='auto';
-    if(auto&&this.frame>4&&!force&&!save&&dt>0&&dt<.2){
-      this.average=this.average*.91+dt*.09;
+    if(auto&&this.frame>4&&!force&&!save&&dt>0){
+      // Many long frames mean a slow computer, a few stalls do not. They count
+      // from the fourth on, each within a second of the last, as .06 s at most.
+      const long=dt>.06;
+      if(long){this.stalls=this.time-this.stall<1?this.stalls+1:1;this.stall=this.time}
+      if(!long||this.stalls>3)this.average=this.average*.91+Math.min(dt,.06)*.09;
       if(this.frame%32===0&&!this.software){
         if(this.average>.031)this.scale=Math.max(.61,this.scale-.105);
         else if(this.average<.019)this.scale=Math.min(1,this.scale+.047);
@@ -333,6 +337,7 @@ export class Runtime{
     this.droneCatch.update(camera,dt,photo||flying);
     if(this.droneCatch.active||this.pilot.dancing)this.handling=Math.max(this.handling,.2);
     this.pilot.update(camera,this.time,dt,q);
+    this.bagsCourt?.update();
     if(this.interior){
       this.interior.tick?.(this.time,dt,camera);
       this.interior.people?.tick(this.time,dt,camera,q);

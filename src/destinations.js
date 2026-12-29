@@ -1,3 +1,5 @@
+import { gamesAt } from './activities.js';
+import { BAGS_SPOT } from './bags-sim.js';
 import { PLACES } from './places.js';
 import { buildings } from './teaching-data.js';
 
@@ -18,7 +20,12 @@ export const TEACHING=buildings.map(([
   x,z,yaw,pitch,radius:2.4,approach,note:approach+' · Exterior stop',
 }));
 
-const fixed=new Map([...PLACES,...TEACHING].map(place=>[place.id,place]));
+// A separate stop on the green, without changing the 17 landmark stamps.
+// https://www.alumnipark.com/map/
+export const green={...BAGS_SPOT,id:'alumni-park',name:'Alumni Park',icon:'Gamepad2',
+  category:'game',radius:2.4,aliases:['Lakefront Green'],
+  note:'The cornhole boards sit on Lakefront Green, between the Terrace and Goodspeed Family Pier.'};
+const fixed=new Map([...PLACES,green,...TEACHING].map(place=>[place.id,place]));
 const roomId=(building,number)=>building.id+'-r'+number.toLowerCase();
 for (const building of TEACHING) for (const room of building.rooms) {
   const id=roomId(building,room.number);
@@ -34,6 +41,7 @@ export function roomDestination(building,number) {
 }
 
 export function destinationGroup(place) {
+  if (place.category==='game') return 'games';
   if (place.category==='academic') return 'academic';
   return PLACES.includes(place) ? 'places' : 'food';
 }
@@ -51,6 +59,15 @@ function normalize(value) {
 const join=value=>value.replaceAll(' ','');
 const remove=(text,pattern)=>text.replace(pattern,' ').trim().replace(/ +/g,' ');
 
+const terms={
+  bowling:['tenpin','ten pin','bowl','Sett Recreation','the Sett bowling'],
+  bags:['corn hole','bag toss','bean bags','backyard games'],
+  fieldgoal:['football','field goal','kick','kickoff'],
+  flock:['flamingos','pink flamingo','scavenger hunt'],
+  angler:['fishing','fish','lure'],
+  pool:['eight ball','8 ball','billiards','pool table'],
+  sprint:['sailing','regatta','sailboat race'],reach:['sailing','regatta']
+};
 function index(place) {
   const fields=[],seen=new Set();
   function add(label,weight,match='') {
@@ -65,6 +82,12 @@ function index(place) {
   add(place.shortName,48);
   if (place.code?.includes('&')) add(place.code.replace('&',' '),49);
   for (const name of place.aliases||[]) add(name,40);
+  for (const game of gamesAt(place.id)) {
+    add(game.name,42,game.name);
+    add(place.name+' '+game.name,36,game.name);
+    for (const word of terms[game.id]||[]) add(word,40,game.name);
+    add('games',24,game.name);
+  }
   add(place.address,36);
   if (place.address) add(place.name+' '+place.address,21);
   if (place.address) add(place.address.replace(/\b[NESW]\./g,s=>({N:'North',E:'East',S:'South',W:'West'})[s[0]]),34);
@@ -124,7 +147,7 @@ export class DirectoryIndex {
       used.add(place.id);
       return true;
     });
-    this.entries=[...PLACES,...TEACHING,...this.extras].map(index);
+    this.entries=[...PLACES,green,...TEACHING,...this.extras].map(index);
   }
   // An unlisted room can still lead to its building. Keep these suggestions
   // separate from real matches so an unknown room never gets an identifier.

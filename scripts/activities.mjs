@@ -7,12 +7,12 @@ import {activityList} from '../src/activities.js';
 const dir='public/art/activities';
 mkdirSync(dir,{recursive:true});
 let total=0;
-for(const {id,race} of activityList){
+for(const {id,race,trip} of activityList){
   const still={brats:'beer',brat:'brat',chicken:'chicken'}[id];
   const src=still?'public/art/counters/'+still+'.webp':'docs/screenshots/'+id+'.jpg';
   const dest=dir+'/'+id+'.webp';
   // Games use an in-engine render. No source still is needed.
-  if(id==='pool'||race||id==='flock'){
+  if(id==='pool'||id==='bags'||id==='bowling'||id==='fieldgoal'||race||trip||id==='flock'){
     total+=statSync(dest).size;
     continue
   }

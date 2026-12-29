@@ -9,6 +9,7 @@ import {physicallyBased} from './surface.js';
 import {asphaltBase,asphaltFine,asphaltWear} from './road-surface.js';
 import {clamp,dist,bbox} from './geo.js';
 import {oneWay} from './oneway.js';
+import {fitLandings} from './quay-grade.js';
 
 const vert=`
 varying vec3 vP,vN;
@@ -303,7 +304,7 @@ function splat(world,x,z,scale){
   return t
 }
 
-function terrainGeo(w,x,z,step,scale){
+export function terrainGeo(w,x,z,step,scale){
   const n=128/step,m=n+1;
   const positions=[],normals=[],uv=[],indices=[];
   const dto=scale*128+4;
@@ -335,6 +336,7 @@ function terrainGeo(w,x,z,step,scale){
       prev=a;
     }
   }
+  fitLandings(w,x,z,step,positions,normals,uv,indices,scale);
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));

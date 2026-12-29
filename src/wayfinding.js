@@ -48,7 +48,7 @@ const corners=[
 
 // The Langdon approach already has its mapped stop sign in Street.
 // OSM node 450716051 is an all-way stop. Complete the two Park approaches.
-const trafficSigns=[
+export const trafficSigns=[
   [-56,222.7,1,'Crossing',-1],
   [-45.3,230.1,1,'Crossing',1],
   [-44.95,137.68,1,'Northbound stop'],

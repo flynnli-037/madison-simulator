@@ -2,13 +2,12 @@
 // https://news.wisc.edu/content/uploads/2016/10/Grainger_Hall_sunrise16_7582.jpg
 // https://news.wisc.edu/content/uploads/2020/06/Grainger_Hall20_3925.jpg
 // https://news.wisc.edu/content/uploads/2025/12/Drone-dawn-2025-08-13AD-58.jpg
-import {hipRoof} from './landmark-kit.js';
-import {capitals,CUT_STONE,IRON_SASH,ENAMEL,GRANITE,TERRACOTTA,MILK_GLASS,PAVING} from './landmark-surfaces.js';
+import {roofs,eave,upper,north,link,brooks,south} from './grainger-roofs.js';
+import {capitals,CUT_STONE,IRON_SASH,ENAMEL,GRANITE,LOUVRES,MILK_GLASS,PAVING} from './landmark-surfaces.js';
 import {facade,threshold,face,aperture,belt,blade,canopy,glazing,recess,crest,doors,graniteBase,shelf} from './landmark-corridor-kit.js';
 
 const stone=0xe0d3ba,cream=0xeee0c3,shadow=0xb9ab95,basalt=0x817566,
-  trim=0x823e2d,glass=0xafbecb,tile=0xb86f53,slate=0x514b44;
-const eave=19.24;
+  trim=0x823e2d,glass=0xafbecb,slate=0x514b44;
 function greatWindow(m,l,r,lo,hi,n,ornament){
   const near=!m.buildingLod,d=near?-.168:0;
   aperture(m,l,r,lo,hi,-d,n,2,glass,shadow);
@@ -136,20 +135,20 @@ function curvedWing(m,segment,{len:a,foot,level}){
   if(m.buildingLod<2)belt(m,0,a,eave-.105,eave+.07,.112,cream)
 }
 
-function galleries(m,i,{len:a,foot,level}){
+function galleries(m,i,{len:a,foot,level},eave){
   const near=!m.buildingLod;
-  const side=i===37,west=i===80,portal=side||west;
-  const lobby=side?38.55:west?5.8:a*.5;
-  const recessWidth=side?7.68:Math.min(7.217,a-1.05);
+  const portal=i===80;
+  const lobby=portal?5.8:a*.5;
+  const recessWidth=Math.min(7.217,a-1.05);
   const atrium=portal||i===13||i===35||i===63||i===50;
   const n=Math.round(a/2.865);
-  if(!near||!atrium&&i!==0&&i!==15&&i!==78&&i!==11){
+  if(!near||!atrium&&i!==15&&i!==11){
     if(a<2.82||i===23||i===30){
       face(m,0,a,foot,eave,stone,9);
     }else{
       const base=Math.min(level(a/2)+.36,.93);
       graniteBase(m,0,a,foot,base);
-      m.panel(a/2,(eave+base)/2,0,a,eave-base,0xfff5eb,136,Math.max(1,n),5)
+      m.panel(a/2,(eave+base)/2,0,a,eave-base,0xfff5eb,136,Math.max(1,n),Math.round(eave/3.9))
     }
     if(a>2.172&&near){
       belt(m,0,a,6.723,7.344,.119,shadow);
@@ -170,6 +169,7 @@ function galleries(m,i,{len:a,foot,level}){
     let j=ground+.327;
     // Continuous ashlar spandrels and isolated bronze window openings.
     for(const [row,head,next] of [[0,3.061,4.096],[1,6.73,8.069],[2,10.382,11.887],[3,14.187,15.698],[4,18.005,eave]]){
+      if(head>eave)break;
       const depth=row<2?.154:.051;
       const half=dx*(row<2?.351:.308);
       const a=l+dx*.5-half,b=r-dx*.5+half;
@@ -179,7 +179,7 @@ function galleries(m,i,{len:a,foot,level}){
         if(near&&row<2)blade(m,(L+R)/2,R-L,j,head,0,stone,9,-depth);
         else face(m,L,R,j,head,stone,9)
       }
-      face(m,l,r,head,next,stone,9);
+      face(m,l,r,head,Math.min(next,eave),stone,9);
       if(near&&row<2){
         shelf(m,a,b,j,-depth,.05,basalt);
         shelf(m,a,b,head,-depth,0,shadow,false);
@@ -192,6 +192,7 @@ function galleries(m,i,{len:a,foot,level}){
       }
       j=next
     }
+    face(m,l,r,j,eave,stone,9);
     if(near){
       for(let k=0;k<=count;k+=3){
         const x=l+(k===0?.172:k===count?r-l-.172:k*dx);
@@ -229,79 +230,87 @@ function galleries(m,i,{len:a,foot,level}){
   face(m,l,r,eave-.74,eave,cream,CUT_STONE)
 }
 
-// The west addition is about one storey higher. Continue the stone piers
-// of its rounded corners around the eaves, following the LiDAR shoulder.
-function westWing(m,b,front){
-  const p=b[6][0],cap=23.776;
-  const line=front?[...p.slice(4,18),-157.472,469.55,-175.632,469.26]:
-    [...p.slice(130,146),-147.145,478.582,-128.669,478.811];
-  m.at();
-  m.flat([line],b[3]+cap,0xb3937a,10,3.672);
-  for(let i=0,j=line.length-2;i<line.length;j=i,i+=2){
-    const dx=line[j]-line[i],dz=line[j+1]-line[i+1],a=Math.hypot(dx,dz);
-    m.at(line[i],b[3],line[i+1],Math.atan2(dz,dx));
-    if(m.buildingLod||a>8.03){
-      m.panel(a/2,(eave+cap)/2,0,a,cap-eave,0xfff5eb,136,Math.max(1,Math.round(a/2.673)),1)
-    }else{
-      face(m,0,a,eave,eave+.839,stone,CUT_STONE);
-      face(m,0,a,cap-1.232,cap,stone,CUT_STONE);
-      glazing(m,0,a,eave+.839,cap-1.232,0,Math.max(2,Math.round(a/1.241)),2,glass);
-      for(const x of [.161,a-.161])blade(m,x,.327,eave+.817,cap-1.184,.089,cream)
-    }
-    if(m.buildingLod===0)belt(m,0,a,cap-.231,cap+.046,.114,cream)
+// The first-floor plan has south at the top. The west atrium opens toward
+// University, Johnson and Brooks. Park Street has the service bays.
+// https://business.wisc.edu/wp-content/uploads/2025/11/Phase_Two_of_Demolition_Map.pdf
+// Entrances depict the building before the work shown in that plan.
+function entrance(m,{len:a,level,foot},h){
+  const c=a/2,l=c-3.51,r=c+3.51,d=-.73,g=level(c);
+  face(m,0,l,foot,h,stone,9);
+  face(m,r,a,foot,h,stone,9);
+  face(m,l,r,foot,g,basalt,GRANITE);
+  recess(m,l,r,g,h-.86,-d,basalt);
+  glazing(m,l,r,g,h-.86,d,6,h===south?8:5,glass);
+  face(m,l,r,h-.86,h,cream,CUT_STONE);
+  doors(m,c,g,d,2,trim);
+  canopy(m,l-.28,r+.28,g+3.28,d,1.19,trim,basalt);
+  threshold(m,level,l,r,d,1.72,g);
+  for(const x of [l-.21,r+.21]){
+    blade(m,x,.48,g+.35,h-.86,.19,cream);
+    blade(m,x,.54,foot,g+.35,.21,basalt,GRANITE)
   }
-  m.at(0,b[3]+cap,0);
-  const x=front?-166.498:-138.347,z=front?452.742:498.734;
-  hipRoof(m,x,.007,z,16.771,front?32.351:37.451,4.486,tile,TERRACOTTA);
-  m.cyl(x,1.077,front?440.009:518.199,8.868,2.172,tile,16,3.4,TERRACOTTA,true);
 }
-export function grainger(m,b,w,lod){
-  const y=b[3],p=b[6][0];
-  m.flat(b[6],y+eave,0x8d7a6b,10,4.5);
-  for(let i=0;i<p.length/2;i++){
-    const wall=facade(m,b,w,i);
-    if(lod===2&&(i<26||i>28)||lod===1&&(i<18||i>34)){
-      const {len:a,foot}=wall;
-      if(a<2.08)face(m,0,a,foot,eave,stone,9);
-      else m.panel(a/2,(eave+foot)/2,0,a,eave-foot,0xfff4df,137,Math.max(1,Math.round(a/3.316)),5)
-    }else if(i===24||i>=26&&i<=29||i>=31&&i<=33||i>=18&&i<=22)rotunda(m,i,wall);
-    else if(i>=3&&i<=8||i>=39&&i<=46||i>=66&&i<=72)curvedWing(m,i,wall);
-    else galleries(m,i,wall)
-  }
-  westWing(m,b,true);westWing(m,b,false);
-  m.at(0,y+eave,0);
-  // Red hipped roofs and low clerestory at the northeast entrance. The
-  // corner is a lantern with a ring of lights, not a spherical dome.
-  for(const [x,z,r] of [[-87.5,445.75,13.984],[-86.712,518.29,12.318]]){
-    const primary=z===445.75;
-    const sz=lod===2?12:22;
-    m.cyl(x,1.288,z,r,2.652,tile,sz,primary?6.022:3,TERRACOTTA,false);
-    if(!primary){
-      m.cyl(x,2.615,z,3,.085,slate,sz,3,CUT_STONE);
-      continue
-    }
-    const h=2.619;
-    m.cyl(x,h+.954,z,5.642,1.936,cream,sz,5.642,CUT_STONE,false);
-    if(lod<2){
-      for(let j=0;j<20;j++){
-        const a=j*Math.PI/10;
-        m.at(x-Math.sin(a)*5.729,y+eave,z+Math.cos(a)*5.729,a);
-        m.panel(0,h+.97,0,.805,1.021,glass,IRON_SASH,1,1)
-      }
-      m.at(0,y+eave,0);
-      m.cyl(x,h+1.903,z,5.749,.193,shadow,sz,5.871,CUT_STONE,false)
-    }
-    m.cyl(x,h+2.666,z,5.975,1.555,tile,sz,.185,TERRACOTTA,false);
-    m.cyl(x,h+4.207,z,.091,1.688,slate,6,.045,ENAMEL,false)
-  }
-  hipRoof(m,-82.57,.009,492.162,21.172,53.959,3.6,tile,TERRACOTTA);
-  hipRoof(m,-124.49,.009,448.918,54.14,20.773,3.471,tile,TERRACOTTA);
-  hipRoof(m,-170.178,.008,489.12,21.621,42.73,3.401,tile,TERRACOTTA);
-  if(lod!==2){
-    for(const z of [471.317,479.111,506.767]){
-      m.box(-83.73,2.375,z,3.511,4.913,3.517,shadow,9,3);
-      m.box(-83.73,4.822,z,3.842,.131,3.792,slate,ENAMEL)
+function park(m,{len:a,level,foot}){
+  const base=level(a/2),h=6.92;
+  face(m,0,a,foot,base+.39,basalt,GRANITE);
+  face(m,0,a,h,eave,cream,9);
+  face(m,0,a,base+.39,h,shadow,9);
+  for(const y of [7.45,11.47,15.48]){
+    for(let i=0;i<17;i++){
+      const x=(i+.5)*a/17;
+      glazing(m,x-.965,x+.965,y,y+2.34,.018,2,1,glass);
+      face(m,x-1.02,x+1.02,y-.129,y,shadow,CUT_STONE,.043)
     }
   }
+  for(const x of [7.1,11.48,15.86,20.24,24.62,29]){
+    blade(m,x,.68,base,h,.24,stone,9);
+    blade(m,x,.77,foot,base+.81,.3,basalt,GRANITE)
+  }
+  for(const x of [9.29,13.67,18.05,22.43,26.81]){
+    glazing(m,x-1.86,x+1.86,base+.92,5.35,.035,3,3,glass)
+  }
+  for(const x of [35.42,41.34]){
+    face(m,x-2.68,x+2.68,base,4.02,0x382e27,ENAMEL,.017);
+    face(m,x-2.46,x+2.46,base+.21,3.73,0x6c635c,LOUVRES,.045);
+    belt(m,x-2.73,x+2.73,3.93,4.19,.31,basalt)
+  }
+  belt(m,0,a,h-.41,h,.27,shadow);
+  belt(m,0,a,eave-.24,eave,.18,cream)
 }
 
+// The west wing rises one storey above the rotunda. Lower setbacks
+// interrupt both street facades and the two bays beside the courtyard.
+function height(i){
+  if(i===0||i===77||i===78)return brooks;
+  if(i===9||i===17)return link;
+  if(i>=10&&i<=16)return north;
+  if(i===73||i>=53&&i<=56||i>=58&&i<=60)return south;
+  if(i<9||i>=57)return upper;
+  return eave
+}
+function distant(m,{len:a,foot},h){
+  if(a>1.83){
+    m.panel(a/2,(foot+h)/2,0,a,h-foot,0xfff5eb,136,Math.max(1,Math.round(a/3.01)),Math.round(h/4));
+  }else face(m,0,a,foot,h,stone,9)
+}
+export function grainger(m,b,w,lod){
+  const p=b[6][0];
+  for(let i=0;i<p.length/2;i++){
+    const wall=facade(m,b,w,i),h=height(i);
+    if(lod===2&&(i<26||i>28)||lod===1&&(i<18||i>34))distant(m,wall,h);
+    else if(i===24||i>=26&&i<=29||i>=31&&i<=33||i>=18&&i<=22)rotunda(m,i,wall);
+    else if(i>=3&&i<=8||i>=39&&i<=46||i>=66&&i<=72){
+      curvedWing(m,i,wall);
+      if(h>eave){
+        const {len:a}=wall;
+        face(m,0,a,eave,eave+.839,stone,CUT_STONE);
+        face(m,0,a,h-1.23,h,stone,CUT_STONE);
+        glazing(m,0,a,eave+.839,h-1.23,0,Math.max(2,Math.round(a/1.24)),2,glass);
+        for(const x of [.161,a-.161])blade(m,x,.327,eave+.811,h-1.18,.089,cream)
+      }
+    }else if(i===9||i===73)entrance(m,wall,h);
+    else if(i===37)park(m,wall);
+    else galleries(m,i,wall,h)
+  }
+  roofs(m,b,lod)
+}

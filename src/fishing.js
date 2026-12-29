@@ -2,6 +2,7 @@ import {clamp,RAD,wrap,dist} from './geo.js';
 import {PLACES} from './places.js';
 import {standUp} from './indoor-chair.js';
 import {atRod,castLane,openLane,bankStop,bankDistance} from './fishing-water.js';
+import {fishingStops} from './fishing-trip.js';
 import {FishingLine} from './fishing-sim.js';
 import {TackleSound} from './fishing-audio.js';
 import {FishingView} from './fishing-view.js';
@@ -55,9 +56,8 @@ export class Fishing{
       detail:'On foot · Along the Terrace shore'};
     // Stop just over a metre inside the west edge of the year-round
     // platform. The original Lake Mendota travel pin stays in the middle.
-    const pier={...place('mendota'),x:145.38,z:-35.6,
-      name:'Goodspeed Family Pier',pitch:-7,mode:'walk',icon:'Anchor',
-      detail:'On foot · At the end of the wooden pier'};
+    const [pierStop,creek,point]=fishingStops;
+    const pier={...place('mendota'),...pierStop,id:'mendota'};
     const near=bankStop(world,s,this.fleet);
     if(near&&[steps,pier].every(p=>dist(p.x,p.z,near.x,near.z)>9)){
       const range=Math.round(dist(near.x,near.z,s.x,s.z));
@@ -72,15 +72,30 @@ export class Fishing{
       if(lane)picks.push({name:'Fish from a kayak',detail:'Launch, set the paddle aside and cast',icon:'Kayak',
         x:water.x,z:water.z,yaw:lane.yaw,pitch:-6,mode:'kayak'})
     }
+    picks.push(creek,point);
     return picks
   }
-  async travel(spot){
+  travel(spot,challenge=false){
+    // Retrying at this station needs no loading screen or scene rebuild.
+    const retry=challenge&&this.line.trip.stop===spot;
     this.stow();
-    this.hooks.mode(spot.mode);
-    await this.hooks.travel(spot);
-    if(this.hooks.view()==='game')this.toggle()
+    if(retry){
+      const s=this.game.state;
+      s.yaw=spot.yaw;s.pitch=spot.pitch;
+      return this.toggle(spot)
+    }
+    return this.hooks.travel(spot,spot.mode,{cast:true,trip:challenge?spot.id:null})
   }
-  toggle(){
+  free(){
+    const f=this.line;
+    f.trip.begin();f.ready(f.lane,'Free fishing');
+    this.checkAt=0;this.ui.box.close()
+  }
+  advance(){
+    const next=this.line.trip.next;
+    if(next)this.travel(next,true);else this.menu('trip')
+  }
+  toggle(stop){
     const {world,state:s,interior,toast}=this.game;
     if(this.hooks.view()!=='game')return;
     if(this.ui.box.open){this.ui.box.close();return}
@@ -97,6 +112,7 @@ export class Fishing{
     s.yaw=lane.yaw;s.pitch=clamp(s.pitch,-13,-5);
     this.checkAt=0;
     this.line.late=!!this.game.settings.afternoon;
+    this.line.trip.begin(stop);
     this.line.ready(lane);
     this.ui.show(true);
     this.game.canvas.focus({preventScroll:true});
@@ -104,6 +120,10 @@ export class Fishing{
   }
   anchor(){
     this.hooks.activity();this.game.player.settle?.();this.game.player.stop();this.game.state.speed=0
+  }
+  tackle(){
+    const f=this.line;
+    this.menu(f.inNet?'log':f.hooked||f.phase==='strike'?'guide':f.trip.stop?'trip':'lures')
   }
   menu(page){
     if(this.hooks.view()!=='game')return;
@@ -141,7 +161,7 @@ export class Fishing{
     if(!this.active)return false;
     if(k==='KeyL'){
       e.preventDefault();
-      if(!e.repeat)this.menu(this.line.inNet?'log':this.line.hooked?'guide':'lures');
+      if(!e.repeat)this.tackle();
       return true
     }
     if(k==='Space'){
@@ -159,10 +179,13 @@ export class Fishing{
   }
   press(source){
     if(!this.playable||this.source)return;
+    // The input tick can expire a strike. A late hook attempt must
+    // never activate a Next button the player hasn't seen.
+    this.advancing=this.line.complete;
     this.hooks.physics(performance.now());
-    if(!this.playable)return;
+    if(!this.playable||this.advancing!==this.line.complete)return;
     this.source=source;
-    this.line.press();
+    if(!this.advancing)this.line.press();
     this.ui.update(this.line,true)
   }
   release(source,cancel=false){
@@ -170,11 +193,16 @@ export class Fishing{
     if(this.playable)this.hooks.physics(performance.now());
     this.source=null;
     if(!this.active)return;
+    if(this.advancing){
+      if(!cancel&&this.playable&&this.line.complete)this.advance();
+      return
+    }
     this.line.release(cancel||!this.playable);
     this.ui.update(this.line,true)
   }
   tap(){
     if(!this.playable||this.source)return;
+    if(this.line.complete){this.advance();return}
     if(this.line.held&&this.line.phase!=='strike')this.line.release();
     else{
       this.line.release();this.line.press();

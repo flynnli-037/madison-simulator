@@ -35,7 +35,14 @@ try{
     await page.goto(url);
     await page.waitForSelector('#where svg');
     await page.evaluate(()=>document.fonts.ready);
-    assert.equal(images.length,0);
+    const quick=await page.locator('[data-quick]').evaluateAll(nodes=>nodes.map(b=>b.dataset.quick));
+    assert.deepEqual(quick,['bowling','bags','fieldgoal','flock']);
+    for(const id of quick)assert(activityList.some(p=>p.id===id));
+    assert(images.length<=quick.length&&images.every(u=>quick.some(id=>u.endsWith('/'+id+'.webp'))));
+    await page.keyboard.press('6');
+    await page.waitForSelector('#panel[data-name=activities][open]');
+    await page.keyboard.press('6');
+    await page.locator('#panel').waitFor({state:'hidden'});
     const hit=q=>touch?page.locator(q).tap():page.locator(q).click();
     const shot=(name,w)=>out&&page.screenshot({path:out+'/'+name+'-'+w+'.jpg',quality:93});
     for(const [width,height] of sizes){

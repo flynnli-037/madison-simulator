@@ -109,6 +109,15 @@ The number is the OpenStreetMap way or relation used in the game.
 - Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Small apartment lots with up to three floors are treated as frame houses. So are small buildings without a use tag, unless they stand among shops and offices.
 - **878041888** has a front porch in the photograph. Its mapped outline already reaches the sidewalk, so the model leaves the porch out.
 
+## Grand Central and Extension roof levels
+
+Compare the street photographs above with the [Grand Central overhead](https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2024Web/ImageServer/exportImage?bbox=-89.40416257%2C43.07210351%2C-89.40318026%2C43.07282358&bboxSR=4326&imageSR=3857&size=900%2C900&format=jpg&f=image) and [Extension overhead](https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2024Web/ImageServer/exportImage?bbox=-89.39832392%2C43.07390819%2C-89.39747667%2C43.07452925&bboxSR=4326&imageSR=3857&size=900%2C900&format=jpg&f=image) from Dane County in 2024. [2017 building returns](https://usgs-lidar-public.s3.amazonaws.com/WI_DaneCo_2017/ept.json) set the approximate roof levels, measured from each building datum. No photo is redistributed.
+
+* Grand Central has a 12.1 m base, a 36.3 m corner, a 42.06 m main roof and a raised equipment room. The two clock faces remain on the street corner.
+* Extension has low wings at about 4.15 m below a 27.06 m main roof. The [campus map](https://map.wisc.edu/api/v1/map_objects/382.geojson) identifies the building. The entrance survey places the front doors on the east wing facing Lake Street.
+
+The exact offsets, equipment, lettering, doors and windows are estimates. These changes leave the collision outlines and baked daylight data in place. `node tests/street-wings.mjs` checks all three rendered meshes against the same points used for the fit. This measures consistency with the survey. It does not independently verify the models.
+
 ## Doors
 
 `node tests/street-doors.mjs` lists the street doors of the named shops in world coordinates. The doors of State Street Brats and Raising Cane's were placed by counting windows and brick bays in the photographs, then matching those to the building outline. Expect an error of about a meter. The others are approximate: they stand at a regular place in each storefront, and can be several meters off.

@@ -8,6 +8,8 @@ import {finish} from './life-enamel.js';
 import {StreetShadows} from './life-shadows.js';
 import {tourer,parkBicycle} from './commuter.js';
 import {completeSignals,crossing,setSignalClock} from './signals.js';
+import {onStateMall,streetCenter} from './state-street.js';
+import {roadAlong,stopApproaches} from './stops.js';
 
 // Local +z is forward. The moving bikes share their geometry with the ones
 // parked in racks. A rider rig assigns the rotating wheels and pedals to bones.
@@ -363,8 +365,8 @@ function clearOfTraffic(w,x,z,r,checkWalks=false){
   return true
 }
 
-// Stop and signal nodes commonly describe a controlled intersection or a
-// stop line at road center. Find the curb on the driver's right, upstream.
+// Signal nodes commonly describe a controlled intersection or a stop line
+// at road center. Find the curb on the driver's right, upstream.
 function curb(w,x,z,p){
   if(!p?.lane)return;
   const c=Math.cos(p.angle),s=Math.sin(p.angle);
@@ -374,6 +376,35 @@ function curb(w,x,z,p){
       const a=p.x-k*(s*(.5*p.width+d)+setBack*c);
       const b=p.z+k*(c*(.5*p.width+d)-setBack*s);
       if(!w.collide(a,b,.436)&&clearOfTraffic(w,a,b,.29,true))return [a,b,p.angle+k*PI/2]
+    }
+  }
+}
+
+// Room for a stop sign: off roads, bike paths and walks, 1.9 m from anything else, with no
+// trunk or building in front of it for a driver at a, b, who may still be inside a garage.
+function roomForSign(w,tiles,x,z,a,b){
+  // The bus lanes of State Street are wider than its mapped width.
+  if(onStateMall(x,z)&&Math.abs(z-streetCenter(x))<4)return false;
+  if(w.collide(x,z,.436)||!clearOfTraffic(w,x,z,.29,true))return false;
+  if(w.street.get(x,z).some(([code,width,,,p])=>code===4&&closest(p,x,z).dist<.5*width+.29))return false;
+  for(let t=.06;t<.5;t+=.06)if(['tree','building'].includes(w.collide(x+(a-x)*t,z+(b-z)*t,.2)))return false;
+  return [...tiles.near(x,z,1.9)].every(o=>dist(o.x,o.z,x,z)>1.9)
+}
+
+// Each stop sign faces its traffic from the right-hand curb, beside the stop or
+// the next free spot. Without room there it is left out, never put across the road.
+function postStops(w,tiles,add){
+  signs:for(const {x,z,u,v,street} of stopApproaches(w)){
+    // The two on Park Street at Langdon Street are in wayfinding.js.
+    if(street==='North Park Street'&&z<150)continue;
+    for(const back of [.3,1,2,3,-1.5,-3,-4.5,4,5,6,7.5,9,11]){
+      const at=roadAlong(w,x-u*back,z-v*back,u,v);
+      if(!at)continue;
+      const width=at.road[1],lane=[at.x-at.u*14-at.v*width*.25,at.z-at.v*14+at.u*width*.25];
+      for(const d of [.63,1.1,1.62,2.2,2.76]){
+        const side=width*.5+d,a=at.x-at.v*side,b=at.z+at.u*side;
+        if(roomForSign(w,tiles,a,b,...lane)&&add('stop',a,b,Math.atan2(at.v,at.u)+PI/2))continue signs
+      }
     }
   }
 }
@@ -427,7 +458,12 @@ function gather(w){
     if(kind==='picnic_table'&&x>-40&&x<90&&z<15)continue;
     const traffic=['traffic_signals','stop','bus_stop'].includes(kind);
     const p=nearest(w,x,z,traffic);
-    if(kind==='stop'||kind==='traffic_signals'){
+    if(kind==='stop'){
+      // Posted last, but counted here as before. The count picks the bikes in later racks.
+      if(curb(w,x,z,p))serial++;
+      continue
+    }
+    if(kind==='traffic_signals'){
       const place=curb(w,x,z,p);
       if(place)add(kind,...place);
       continue
@@ -452,6 +488,7 @@ function gather(w){
   parkBicycle(tiles,w);
   furnishMall(w,tiles,add);
   courtFurniture(w,add);
+  postStops(w,tiles,add);
   return tiles
 }
 

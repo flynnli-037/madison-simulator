@@ -1,8 +1,11 @@
 import * as T from 'three';
 import {material} from './light.js';
 import {waveMotion} from './ripples.js';
-import {random,TAU,clamp} from './geo.js';
+import {random,TAU,clamp,RAD} from './geo.js';
 import {risen,scoop} from './fishing-rod.js';
+import {schoolAt} from './fishing-catch.js';
+import {castLane,throwDistance} from './fishing-water.js';
+import {lakeDepth} from './mendota-depth.js';
 
 const filamentVertex=`
 attribute vec3 before,after;
@@ -122,14 +125,29 @@ void main(){
     return;
   }
   vec4 m=mark[int(slot+.5)];
-  age=clock-m.z;power=m.w;variation=spray.w;
+  age=clock-m.z;power=abs(m.w);variation=spray.w;
   q=position.xy;
   splash=spray.z;
   if(power<.001||age<.0||age>2.31){
     gl_Position=vec4(-2.,-2.,0.,1.);return;
   }
   vec3 p=vec3(m.x,0.,m.y);
-  if(splash<.01){
+  if(splash<-1.5){
+    // The extra quad is used only by the baitfish signs. A silver
+    // flank just breaks the surface before the small rings spread out.
+    if(m.w>=0. || age>.229){
+      gl_Position=vec4(-2.,-2.,0.,1.);return;
+    }
+    float t=age/.229;
+    float arc=sin(3.14159*t);
+    p.xz+=spray.xy*(.077*q.x+.28*(t-.5));
+    float d=length(p.xz-cameraPosition.xz);
+    p.y=gravityWave(p.xz,d).z+.009+.039*arc+.024*(1.-2.*t)*q.x;
+    vec4 eye=viewMatrix*vec4(p,1.);
+    eye.y+=q.y*(.013-.48*eye.z*pxScale);
+    power=arc*clamp(.033/max(.001,-eye.z*pxScale),.35,1.);
+    gl_Position=projectionMatrix*eye;
+  }else if(splash<.01){
     float width=.289+.164*power+.81*age;
     p.xz+=q*width;
     q*=width;
@@ -157,6 +175,11 @@ varying vec2 q;
 varying float age,power,splash,variation;
 void main(){
   vec3 light=vec3(.853,.921,.929),dark=vec3(.098,.225,.244);
+  if(splash<-1.5){
+    float body=1.-smoothstep(.43,1.,dot(q,q));
+    vec3 tint=mix(light,dark,smoothstep(-.13,.43,q.y));
+    gl_FragColor=vec4(tint,power*body);return;
+  }
   if(splash<-.5){
     // A rough water surface resolves broken strips of the underside,
     // becoming diffuse as the fish rises away from its reflection.
@@ -217,6 +240,8 @@ function marks(){
   const rng=random(318215);
   for(let i=0;i<markCount;i++){
     grid(i,9,0,0,0,0);
+    const heading=2.65+.73*Math.cos(2.4*i);
+    grid(i,1,Math.cos(heading),Math.sin(heading),-2,0);
     for(let j=0;j<33;j++){
       const a=rng()*TAU;
       grid(i,1,Math.cos(a),Math.sin(a),.05+.94*rng(),rng())
@@ -229,6 +254,38 @@ function marks(){
   g.setIndex(index);
   return g
 }
+
+const minnows=[[.32,-.15,0,.254],[0,.23,.124,.197],[-.39,.04,.312,.284]];
+
+// A small world-aligned grid, sampled only while waiting to cast. Find
+// ripples at an actual concentration in the moving school field, visible
+// before aiming there. The group stays in place as the camera turns.
+function feedingPatch(f){
+  const {lane,lure,world,clock}=f;
+  const range=throwDistance(lane,lure,1),near=throwDistance(lane,lure,0);
+  if(range-near<2)return;
+  const mid=Math.min(23,(near+range)*.5);
+  const x0=2*Math.round((lane.x+mid*lane.u)/2),z0=2*Math.round((lane.z+mid*lane.v)/2);
+  let best=.785,spot;
+  for(let x=x0-10;x<=x0+10;x+=2)for(let z=z0-10;z<=z0+10;z+=2){
+    const dx=x-lane.x,dz=z-lane.z;
+    const d=Math.hypot(dx,dz),across=Math.abs(dx*lane.v-dz*lane.u);
+    if(d<near+.51||d>range-.51||across>d*.42)continue;
+    const score=schoolAt(x,z,clock)-.004*(across+Math.abs(d-mid));
+    if(score<=best||world.collideWater(x,z,1.67)||lakeDepth(world,x,z)>6.7)continue;
+    best=score;spot={x,z}
+  }
+  if(!spot)return;
+  // Don't suggest throwing over a pier, mooring, moving hull or swim line.
+  const from={x:lane.x,z:lane.z,mode:lane.boat?'kayak':'walk'};
+  for(const [x,z] of minnows){
+    const dx=spot.x+x-lane.x,dz=spot.z+z-lane.z,d=Math.hypot(dx,dz);
+    const aimed=castLane(world,from,Math.atan2(dx,-dz)/RAD);
+    if(!aimed||d<throwDistance(aimed,lure,0)||d>throwDistance(aimed,lure,1))return
+  }
+  return spot
+}
+
 export class FishingWake{
   constructor(group,light,catchModel){
     this.catch=catchModel;this.group=group;
@@ -245,21 +302,28 @@ export class FishingWake{
   }
   clear(){
     for(const p of this.marks)p.w=0;
-    this.axis.w=0;this.mesh.visible=false;this.last=-10;this.next=0;this.trail=0;this.returned=false
+    this.axis.w=0;this.mesh.visible=false;this.last=-10;this.next=0;this.trail=0;this.returned=false;
+    this.schoolCheck=0
+  }
+  mark(x,z,time,force){
+    this.marks[this.next].set(x,z,time,force);
+    this.last=time;this.next=(this.next+1)%this.marks.length
   }
   disturb(f,force,side=0,along=0){
     if(!f.lane)return;
     const {u,v}=f.lane;
     const p=f.point(this.point);
-    this.marks[this.next].set(p.x-v*side+u*along,p.z+u*side+v*along,f.clock,force);
-    this.last=f.clock;this.next=(this.next+1)%this.marks.length
+    this.mark(p.x-v*side+u*along,p.z+u*side+v*along,f.clock,force)
   }
   event(event,f,reduced){
     const force={
       splash:.728,pop:.38,strike:.632,hook:.776,run:.549,
       miss:.32,lifting:.683,returned:.58
     }[event];
-    if(force&&f.depth<1.97)this.disturb(f,reduced?.291:force);
+    if(force){
+      const lift=clamp(1.05-f.depth*.95);
+      if(lift>.1)this.disturb(f,Math.min(reduced?.291:1,force*lift))
+    }
     if(event==='release')this.returned=false;
     if(event==='lifting')this.scooped=false
   }
@@ -280,13 +344,14 @@ export class FishingWake{
         this.disturb(f,.851);this.returned=true
       }else if(f.phase==='retrieve'&&f.chase>.75&&time-this.last>.68&&f.depth<.92){
         this.disturb(f,.279,.31,.55)
-      }else if(f.phase==='ready'&&f.water?.school>.696&&f.profile.reach>.575&&time-this.last>3.47){
-        // A few small, offset dimples mark feeding baitfish. Keep to
-        // the unobstructed strip on the shore side of the cast marker.
-        const drift=.266*Math.cos(time);
-        this.disturb(f,.264,drift,-.68);
-        this.disturb(f,.187,-drift-.097,-1.44);
-        if(f.water.school>.847)this.disturb(f,.331,-drift,-.21)
+      }else if(f.phase==='ready'&&!f.complete&&f.lane&&time>=this.schoolCheck&&time-this.last>3.47){
+        this.schoolCheck=time+1.14;
+        const patch=feedingPatch(f);
+        if(patch){
+          // Negative strengths select the minnow flash in this draw.
+          for(const [x,z,t,p] of minnows)this.mark(patch.x+x,patch.z+z,time+t,-p);
+          this.schoolCheck=time+5.76+1.28*Math.sin(time*.74+patch.x)
+        }
       }
     }
     const fish=this.catch?.model;

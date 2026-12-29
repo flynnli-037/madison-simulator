@@ -32,6 +32,7 @@ const standalone=`
   ];
   const atlas=new Atlas(world,{
     destinations:food,
+    onGame(id){window.chosenGame=id},
     onTarget(p){state.target=p;atlas.routeTo(p,state)},
     onTravel(p){state.target=null;Object.assign(state,{x:p.x,z:p.z,yaw:p.yaw});window.lastTravel=p.id},
     onClose(){atlas.draw(state)},
@@ -99,6 +100,44 @@ async function run(mobile) {
   assert.equal(await find('.atlas-track i').count(),17);
   assert.equal(await find('[data-key=visited]').textContent(),'3 of 17 visited');
   if (mobile) await list();
+  await act('group-games');
+  assert.equal(await find('.atlas-result.games').count(),7); // Stand-in menu has no pool table.
+  assert(await find('.atlas-tabs').evaluate(row=>row.scrollWidth<=row.clientWidth+1));
+  await shot(device+'-games');
+  await click('.atlas-result[data-game=reach]');
+  assert.equal(await selected(),'terrace');
+  assert.equal(await find('.atlas-result.games[aria-pressed=true]').count(),1);
+  assert.equal(await find('.atlas-card [data-play]').first().getAttribute('data-play'),'reach');
+  await list();
+  await entry('alumni-park');
+  assert.equal(await selected(),'alumni-park');
+  await checkCard();
+  assert(await find('[data-play=bags]').isVisible());
+  await shot(device+'-green');
+  await click('[data-play=bags]');
+  assert.equal(await page.evaluate(()=>window.chosenGame),'bags');
+  assert(await find('.atlas-overlay').isHidden());
+  await open();
+  await list();
+  await type('field goals');
+  await entry('stadium');
+  assert.equal(await selected(),'stadium');
+  await checkCard();
+  assert.equal(await find('[data-play]').count(),1);
+  await click('[data-play=fieldgoal]');
+  assert.equal(await page.evaluate(()=>window.chosenGame),'fieldgoal');
+  await open();
+  await list();
+  await type('sailing');
+  await entry('terrace');
+  await checkCard();
+  assert.equal(await find('[data-play]').count(),2);
+  await shot(device+'-sailing');
+  await click('[data-play=reach]');
+  assert.equal(await page.evaluate(()=>window.chosenGame),'reach');
+  await open();
+  await list();
+  if(await input.inputValue()) await act('clear-search');
   await act('group-academic');
   assert.equal(await find('.atlas-result').count(),123);
   await shot(device+'-buildings');

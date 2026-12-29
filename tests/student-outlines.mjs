@@ -34,7 +34,7 @@ function intervals(edges,z){
   assert.equal(xs.length%2,0);
   return Array.from({length:xs.length/2},(_,j)=>xs.slice(j*2,j*2+2));
 }
-const podiums=new Set([603742823,245021126]); // Waterfront and Lark share a slab with the tower.
+const podiums=new Set([603742823,245021126,153640727]); // Towers stack above a common base.
 let pieces=0,sections=0;
 for(const [id,model] of students){
   if(!model.masses)continue;
@@ -58,6 +58,13 @@ for(const [id,model] of students){
     sections++;
   }
   const roof=(x,z)=>Math.max(...parts.filter(p=>intervals(p.edges,z).some(([a,b])=>x>a&&x<b)).map(p=>p.h));
+  if(id===153640727){
+    assert.equal(roof(-315,486),12.1);
+    assert.equal(roof(-279,513),12.1);
+    assert.equal(roof(-315,518),36.3);
+    assert.equal(roof(-297,522),b[4]);
+    assert.equal(roof(-315,495),b[4])
+  }
   if(id===360724943){assert.equal(roof(-219,432),19.1);assert.equal(roof(-226,439),b[4])}
   if(id===159530353){assert.equal(roof(-519,805),10.95);assert.equal(roof(-519,800),b[4])}
 }
@@ -66,5 +73,5 @@ for(const [id,model] of students){
 const x01=students.find(([id])=>id===360724943)[1].masses(buildings.find(b=>b[0]===360724943))[1][2];
 const upper=index=>x01.zones[x01.pick({index})][1]?.bays?.length??0;
 assert.deepEqual([1,2,3,4,5].map(upper),[1,0,3,0,0],'X01 lobby facades');
-assert.equal(pieces,10);
+assert.equal(pieces,13);
 console.log(`${pieces} apartment volumes cover ${sections} sections of their original footprints`);

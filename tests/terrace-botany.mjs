@@ -14,9 +14,9 @@ const campus=new Campus(JSON.parse(raw('campus')),new Int16Array(h.buffer,h.byte
 const root=new T.Group(),batch=new Batch();
 const light={u:{highQuality:{value:0}},software:true};
 const planters=[],posts=[],original=campus.circle.bind(campus);
-campus.circle=(x,z,r,kind)=>{
+campus.circle=(x,z,r,kind,limit)=>{
   (kind==='planter'?planters:posts).push([x,z,r]);
-  original(x,z,r,kind)
+  original(x,z,r,kind,limit)
 };
 const update=garden(root,campus,light,batch);
 const nodes=root.children,shared=batch.geometry();
@@ -24,7 +24,16 @@ const crowns=[0,1,2,3].map(i=>root.getObjectByName('Garden mums '+i));
 const shadow=root.getObjectByName('Terrace mum shadows');
 const blades=root.getObjectByName('Switchgrass blades');
 assert.equal(planters.length,203);
-assert.equal(posts.length,12);
+// Three pairs of handrails, solid from one returned end to the other and
+// not only at the posts. A jump clears them.
+for(const [x,k] of [[18.933,0],[52.71,0],[17.996,1],[56.331,1],[22.057,2],[53.498,2]]){
+  const f=flights[k];
+  assert(posts.some(p=>p[0]===x));
+  for(let z=f.z-.23;z<f.z+f.n*f.run+.23;z+=.03){
+    assert.equal(campus.collide(x,z,.05),'railing');
+    assert(!campus.collide(x,z,.05,campus.floor(x,z)+1.2),'no jump over the handrail at '+[x,z])
+  }
+}
 assert.equal(shadow.layers.mask,2);
 assert.equal(shadow.geometry,crowns[3].geometry);
 assert.equal(shadow.count,69);

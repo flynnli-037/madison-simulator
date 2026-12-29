@@ -78,7 +78,7 @@ try{
       await page.setViewportSize({width,height});
       const issues=await page.evaluate(()=>{
         const bad=[],seen=[];
-        const q='.brand, #tools a, #tools button, .homecoming h1, .homecoming p, #where, #title .modes, #play, #play-online, footer button, .weather';
+        const q='.brand, #tools a, #tools button, .homecoming h1, .homecoming p, #where, #title .modes, #play, #play-online, #featured h2, #featured button, footer button, .weather';
         for(const el of document.querySelectorAll(q)){
           const a=el.getBoundingClientRect();
           if(!a.width||!a.height)continue;

@@ -97,7 +97,11 @@ function controls(touch){
     ${line('Jump on or over things','Tap the double arrow')}
     ${line('Change mode','Tap a travel icon')}
     ${line('Find a landmark','Tap the minimap')}
+    ${line('Games & activities','Tap the gamepad')}
     ${line('Invite friends','Tap the two people')}
+    ${line('Field goals','Tap Kick field goals at Camp Randall')}
+    ${line('Bowling','Tap Bowl at the Sett at Union South')}
+    ${line('Cornhole','Tap Play cornhole on the Alumni Park lawn')}
     ${line('Wave or dance','Tap the hand or Friends → Gestures')}
     ${line('Enter or leave','Tap the door prompt')}
     ${line('Sit or stand','Tap the chair prompt')}
@@ -106,6 +110,7 @@ function controls(touch){
     ${line('Eat or drink','Bag · Hold · Eat or Drink')}
     ${line('Fish / change lure','Tap Fish, then the lure')}
     ${line('Cast / reel','Hold Cast, release, then hold Reel')}
+    ${line('Games & activities',key('6'))}
     ${line('Launch or land a drone','Tap the drone')}
     ${line('Save a photo','Tap the camera')}
     ${line('Focus a photo','Tap the subject')}
@@ -123,6 +128,9 @@ function controls(touch){
     ${line('Map / photo',key('M')+' / '+key('P'))}
     ${line('Launch or land a drone',key('U'))}
     ${line('Friends / wave',key('V')+' / '+key('Y'))}
+    ${line('Field goals at Camp Randall',key('Enter'))}
+    ${line('Bowling at Union South',key('Enter'))}
+    ${line('Cornhole in Alumni Park',key('Enter'))}
     ${line('Gestures / respond',key('N'))}
     ${line('Enter or leave a building',key('Enter'))}
     ${line('Sit down or stand up',key('X'))}
@@ -160,7 +168,7 @@ export function page(key,{origin,settings,audio,touch,area,character,race,flock}
     case 'gestures':return ['Gestures','<section id="gestures"></section>'];
     case 'friends':return ['Friends','<section id="friends"></section>'];
     case 'character':return ['Your player',characterPanel(character)];
-    case 'activities':return ['Activities',activityPanel()];
+    case 'activities':return ['Games & activities',activityPanel()];
     case 'locations':return ['Starting point',`<div class="choices">${PLACES.map(p=>`
       <button data-start="${p.id}" aria-pressed="${p===origin}"><i>${icon(p.icon,21)}</i>${p.name}${p===origin?icon('Check',18,2.5):''}</button>`).join('')}</div>`];
     case 'help':return ['Controls',controls(touch)];
@@ -193,7 +201,7 @@ export function page(key,{origin,settings,audio,touch,area,character,race,flock}
       <button class="primary" data-do="resume">${icon('Play',18)}Resume</button>
       ${flock?.hunt?pauseRow('Find the flock · '+flock.hunt.count+'/7','flock','Bird'):''}
       ${race?.run?pauseRow(race.run.course.name,'regatta','Sailboat'):''}
-      ${pauseRow('Activities','activities','Compass')}
+      ${pauseRow('Games & activities','activities','Gamepad2')}
       ${pauseRow('Campus map','map','Map')}
       ${pauseRow('Food, shops & bag','market','ShoppingBag')}
       ${pauseRow('Friends','friends','UsersRound')}

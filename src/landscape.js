@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {nearPoint,pointShrub} from './progress-point.js';
 import {Batch,shade,unit,release} from './mesh.js';
 import {random,bbox,contains,inPolygon,clamp,TAU} from './geo.js';
 import {isShore} from './waterfront.js';
@@ -41,6 +42,10 @@ function bed(b,w,x,z,r,scale){
       x=99.42+(x-99.42)*.174;
       h*=.676
     }
+  }
+  if(nearPoint(x,z)){
+    const spot=pointShrub(x,z);
+    if(spot){x=spot.x;z=spot.z}
   }
   const y=w.altitude(x,z);
   const c=kind===41?randColor([0xb8c3b0,0xd3d39f,0xebab74,0xabbbb3],r):0xe1e6d0;

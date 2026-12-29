@@ -10,7 +10,7 @@ import {closest,random} from './geo.js';
 import {shade} from './mesh.js';
 import {ENAMEL,CUT_STONE,PAINTED_SASH,IRON_SASH,STREET_BRICK,PANELS,SIDING,GRANITE,OAK,LOUVRES} from './landmark-surfaces.js';
 import {offset,course,lettering,entrance} from './street-kit.js';
-import {face} from './landmark-corridor-kit.js';
+import {face,doors} from './landmark-corridor-kit.js';
 import {houseSpec,lot} from './street-house.js';
 import {towers} from './street-towers.js';
 import {students} from './street-students.js';
@@ -237,6 +237,56 @@ const hubTower={wall:[P,0xcab692],strip:[P,0x5f8197],bays:[bay(2.9,1.1,2.3,.4,{c
 const hubBrick={h:11.8,n:3,margin:.12,wall:[B,0x4b4745],bays:[bay(1.55,1.12,2.5,.6,{c:1})]};
 const hub=(ground,...upper)=>[{h:4.7,...ground},...upper,hubTower];
 const paulBase={h:5.6,wall:[S,0xc6b79a],n:1,bays:[bay(4.4,1.7,3.3,.9,{c:2,r:4,arch:0xd8caad})],belt:0xd4c6a9,beltDepth:.3};
+// The 2017 survey and 2024 overhead show two low classroom wings and
+// the long rooftop air-handling enclosure. Keep the mapped main door
+// on the east side of the podium, independent of tower setbacks.
+const extBase=4.15;
+const extLow={
+  zones:[{h:extBase,n:1,wall:[S,0xcfc6b5],sash:W,bays:[
+    bay(4.2,3.48,2.56,.51,{c:4,r:2,blind:false})]}],
+  crown:{type:'coping',tint:0xdcd6c8,d:.26,h:.48,tile:S},roof:0x858788,
+  extra(m,b,plan,lod,w){
+    if(lod===2)return;
+    const e=plan.walls.find(e=>e.index===6),u=4.27;
+    m.at(e.x,b[3],e.z,e.angle);
+    const [x,,z]=m.point(u,0,.4),y=w.floor(x,z)-b[3];
+    entrance(m,b[1],u,y,.032);
+    doors(m,u,y,.032,1,0x55524b);
+    if(!lod){
+      m.box(u,y+2.63,.12,2.36,.37,.24,0xe2dbcc,CUT_STONE);
+      lettering(m,'EXTENSION',u,y+2.63,.25,1.76,.17,0x383a3d)
+    }
+  }
+};
+const extHigh={
+  from:extBase,zones:[
+    {h:extBase,wall:[S,0xcfc6b5]},
+    {wall:[B,0xc3a57e],strip:[P,0xe3dfd3],pier:.16,n:7,bays:[
+      bay(2.7,2.05,1.55,.95),bay(2.7,2.05,1.55,.95,{strip:[B,0xc3a57e]})]}],
+  crown:{type:'coping',tint:0xc6c6c1,h:.47,d:.17},plant:null,roof:0x797b7d,
+  extra(m,b,plan,lod){
+    m.at(171.47,b[3]+b[4],310.93,.024);
+    m.box(0,2.07,0,8.5,4.14,16.5,0x968e7e,ENAMEL,2.8,true);
+    if(lod===2)return;
+    m.box(0,4.15,0,8.6,.12,16.63,0x777878,ENAMEL);
+    for(const z of [-6.9,-3.84,-.75,2.43,5.8])
+      m.box(.04,4.35,z,1.42,.31,.81,0xa9aeaf,ENAMEL);
+    // An open screen surrounds the cooling fan on the north end.
+    for(const x of [-4.18,4.18])m.box(x,1.73,-11.57,.14,3.46,6.55,0x505154,LOUVRES,2);
+    m.box(0,1.73,-14.82,8.5,3.46,.14,0x505154,LOUVRES,2);
+    m.box(0,1.44,-10.47,3.6,2.88,3.4,0x87888a,ENAMEL);
+    m.tube([0,2.88,-10.47],[0,4.54,-10.47],1.21,1.21,0x9ea1a3,12,ENAMEL)
+  }
+};
+const extension={
+  masses:b=>{
+    const p=b[6][0];
+    // The end walls follow the narrow returns. The main wings stay below.
+    const bar=[...p.slice(2,10),180.8,291.24,180.05,324.71,...p.slice(14,22)];
+    return [[p,extBase,extLow],[bar,b[4],extHigh]]
+  }
+};
+
 export const streetSpecs=new Map(Object.entries({
   // The James: black podium, red brick piers above, grey panels to the north.
   422842901:{
@@ -312,11 +362,7 @@ export const streetSpecs=new Map(Object.entries({
       {wall:[P,0xcda77d],bays:[bay(3.7,2,1.75,.7,{c:2}),door(4.4,2.5,{d:1.45,w:3.9,tint:0xd8d9d5,slab:0xb9b9b3},{strip:[P,0xa8452f]}),bay(2.9,1.35,1.75,.7,{c:2})]},
       {h:3.4,wall:[P,0x8f6f55],strip:[P,0x7a5e4a],bays:[bay(3.4,2.5,2.1,.4,{c:3})]}],
     crown:{type:'eave',tint:0x5b4b40,d:.8}},
-  // Extension Building: tan brick, white infill panels, paired windows.
-  101606150:{
-    zones:[{h:4.2,wall:[S,0xd3ccbc],bays:[bay(4.2,3.4,2.6,.6,{c:4,r:2})],n:1,sash:W,belt:0xdcd6c8,beltDepth:.5,beltHeight:.5},
-      {wall:[B,0xc3a57e],strip:[P,0xe3dfd3],pier:.2,floor:3.3,bays:[bay(2.7,2.05,1.55,.95),bay(2.7,2.05,1.55,.95,{strip:[B,0xc3a57e]})]}],
-    crown:{type:'coping',tint:0xb6bcbc}},
+  101606150:extension,
   // Pres House Apartments: buff brick, tall balcony bays, limestone arcade.
   338130757:{
     zones:[{h:5.2,wall:[S,0xd4c19a],n:1,bays:[bay(4,2.3,3.3,.35,{c:2,r:3,arch:0xdfceaa})],sash:I,belt:0xdccba6,beltDepth:.28},

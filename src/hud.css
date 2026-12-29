@@ -257,11 +257,18 @@ body:has(#nav:not([hidden])) #toast{top:auto;bottom:calc(var(--btm) + 79px)}
     right:var(--edge);bottom:calc(var(--btm) + 109px)
   }
 }
+/* In a short portrait viewport incoming chat takes the row beside the map.
+   Restore the action buttons as soon as the preview fades or is dismissed. */
+@media(max-width:665px) and (max-height:570px) and (orientation:portrait){
+  #hud:not(.bike,.flying,.fishing,.sail):has(#hint.visible,#door-actions button:not([hidden])):has(#chat-preview:not([hidden])) :is(#gesture-button,#games-button){
+    display:none
+  }
+}
 /* Keep both movement buttons in reach as nearby actions appear. */
 @media(max-width:465px) and (min-height:450px){
   #run-button{left:calc(var(--edge) + (var(--atlas-diameter) - 84px)/2)}
   #hud:not(.bike) #door-actions.joint,#hud:not(.bike,.inside) #door-actions:not(.joint) #door{margin-bottom:56px}
-  #hud:not(.bike) #door-actions:not(.joint) :is(.market-visit,#chair,.indoor-visits){
+  #hud:not(.bike) #door-actions:not(.joint) :is(.market-visit,#chair,.sit-nearby,.indoor-visits){
     bottom:calc(var(--btm) + 169px)
   }
 }

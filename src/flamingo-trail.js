@@ -21,9 +21,9 @@ export const FLAMINGOS=[
     hint:'Cross Langdon Street toward the Red Gym and check the grass between the two paths to the arched doors.'
   },
   {
-    id:'badger',approach:[88.26,15.64],x:90.2,z:14.2,yaw:181,place:'Alumni Park',pin:'terrace',
-    clue:'My reading buddy in Alumni Park wears a striped sweater and stands on a stack of books.',
-    hint:'Face the lake from the Terrace and follow the water to the right. Look on the grass just before the bronze Badger.'
+    id:'badger',approach:[109.26,15.08],x:111.5,z:16,yaw:181,place:'Alumni Park',pin:'terrace',
+    clue:'My reading buddy in Alumni Park wears a striped sweater and sits on a stack of books.',
+    hint:'Face the lake from the Terrace and follow the water to the right. Look at the far end of Lakefront Green, just before the sculpture.'
   },
   {
     id:'park-street',approach:[-41.06,4.99],x:-43.44,z:4.56,yaw:162,place:'Park Street landing',pin:'steps',

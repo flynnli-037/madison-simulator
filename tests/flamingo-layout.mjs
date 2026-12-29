@@ -79,7 +79,7 @@ try{
               found.push(n+' unavailable '+control.dataset.do)
           }
           for(const q of ['#map-thumb','#compass','#stick','#tools','.location','.shortcuts','.modes',
-            '#run-button','#jump-button','#gesture-button','#chat-preview'])
+            '#run-button','#jump-button','#gesture-button','#games-button','#chat-preview'])
             if(overlap(r,box(q)))found.push(n+' overlaps '+q);
           // At a Terrace chair or campus doorway the public preview can
           // move to the top row, alongside the map and clue card.

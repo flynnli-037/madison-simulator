@@ -1,18 +1,20 @@
 // Each card resolves through the same campus pin used by shared links.
 // A click should enter play in the current session, including in a room.
 export const activities=[
-  ['Campus traditions',[
-    {id:'flock',name:'Find the flock',hint:'7 flamingos · Start at Bascom Hill',start:'bascom',hunt:true}
+  ['Games',[
+    {id:'bowling',name:'Bowling',hint:'The Sett · 1–2 local players',start:'union',game:'bowling'},
+    {id:'bags',name:'Cornhole',hint:'Alumni Park · vs. computer or friend',start:'alumni-park',game:'bags'},
+    {id:'fieldgoal',name:'Field goals',hint:'Camp Randall · Five kicks',start:'stadium',game:'fieldgoal'},
+    {id:'flock',name:'Find the flock',hint:'7 flamingos · Start at Bascom Hill',start:'bascom',hunt:true},
+    {id:'angler',name:'Mendota Fishing Trip',hint:'Three stops · Pier & kayak',start:'mendota',cast:true,trip:'mendota'},
+    {id:'pool',name:'Play pool',hint:'Der Stiftskeller · Eight-ball',start:'stiftskeller',inside:'union',pool:true},
+    {id:'sprint',name:'Terrace Sprint',hint:'Sailing · 5 gates · 269 m',start:'terrace',mode:'sail',race:'terrace'},
+    {id:'reach',name:'West Reach',hint:'Sailing · 8 gates · 532 m',start:'terrace',mode:'sail',race:'reach'}
   ]],
   ['Lake Mendota',[
     {id:'dinghy',name:'Set sail',hint:'Memorial Union docks',start:'terrace',mode:'sail'},
     {id:'pike',name:'Go fishing',hint:'Goodspeed Family Pier',start:'mendota',cast:true},
     {id:'kayak',name:'Paddle the shore',hint:'Porter Boathouse',start:'boathouse',mode:'kayak'}
-  ]],
-  ['Games',[
-    {id:'pool',name:'Play pool',hint:'Der Stiftskeller · Eight-ball',start:'stiftskeller',inside:'union',pool:true},
-    {id:'sprint',name:'Terrace Sprint',hint:'Sailing · 5 gates · 269 m',start:'terrace',mode:'sail',race:'terrace'},
-    {id:'reach',name:'West Reach',hint:'Sailing · 8 gates · 532 m',start:'terrace',mode:'sail',race:'reach'}
   ]],
   ['Around campus',[
     {id:'lakeshore-ride',name:'Ride the path',hint:'Howard Temin Lakeshore Path',start:'lakeshore',mode:'bike'},
@@ -31,6 +33,10 @@ export const activities=[
   ]]
 ];
 export const activityList=activities.flatMap(([,stops])=>stops);
+// A venue can host two choices, such as the short and long sailing routes.
+// These share the existing travel and saved-game behavior of each card.
+export const campusGames=activities.find(([label])=>label==='Games')[1];
+export const gamesAt=pin=>campusGames.filter(game=>game.start===pin);
 export function activityPanel(){
   return activities.map(([label,stops])=>`<section class="outing">
     <h3>${label}</h3>
@@ -40,10 +46,22 @@ export function activityPanel(){
     </button>`).join('')}</div>
   </section>`).join('')
 }
+const picturePath=id=>{
+  const file='art/activities/'+id+'.webp';
+  return globalThis.MENDOTA_FILES?.[file]||'./'+file
+};
 export function loadActivityPictures(panel){
   for(const b of panel.querySelectorAll('[data-outing]')){
-    const file='art/activities/'+b.dataset.outing+'.webp';
-    const picture=b.querySelector('img');
-    picture.src=globalThis.MENDOTA_FILES?.[file]||'./'+file
+    b.querySelector('img').src=picturePath(b.dataset.outing)
   }
+}
+
+export function featureGames(container){
+  const picks=[['bowling','Bowling'],['bags','Cornhole'],['fieldgoal','Field goals'],['flock','Flamingos']];
+  container.innerHTML='<h2>Quick play</h2><div>'+picks.map(([id,label])=>{
+    const p=activityList.find(item=>item.id===id);
+    return `<button type="button" data-quick="${id}" title="${p.hint}" aria-label="Play ${p.name} · ${p.hint}">
+      <img alt="" decoding="async" fetchpriority="low" loading="lazy" width="360" height="190" src="${picturePath(id)}">
+      <span>${label}</span></button>`
+  }).join('')+'</div>'
 }

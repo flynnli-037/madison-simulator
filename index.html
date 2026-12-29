@@ -207,13 +207,14 @@
             <i data-icon="UsersRound"></i><span>Play online<small id="online-status" aria-live="polite"></small></span>
           </button>
         </div>
+        <section id="featured" aria-label="Quick games"></section>
       </div>
     </section>
     <footer>
       <div class="links">
-        <button data-do="activities" aria-haspopup="dialog"><i data-icon="Compass"></i>Activities</button>
+        <button data-do="activities" aria-haspopup="dialog" aria-label="Games and activities"><i data-icon="Gamepad2"></i>Games</button>
         <button data-do="character" aria-haspopup="dialog"><i data-icon="Shirt"></i>Character</button>
-        <button data-do="help"><i data-icon="Gamepad2"></i>Controls</button>
+        <button data-do="help"><i data-icon="CircleHelp"></i>Controls</button>
         <button data-do="about"><i data-icon="Info"></i>About</button>
       </div>
       <div class="weather"><i data-icon="Sun"></i>64°F<span></span>Sunny</div>
@@ -245,6 +246,10 @@
       <button class="glass" data-do="photo" aria-label="Photo mode" title="Photo mode (P)"><i data-icon="Camera"></i><span>Photo</span><kbd>P</kbd></button>
       <button class="glass" id="drone-button" data-do="drone" aria-pressed="false" aria-label="Launch a drone (U)" title="Launch a drone (U)" aria-keyshortcuts="U"><i data-icon="Drone"></i><span>Drone</span><kbd>U</kbd></button>
     </div>
+    <button id="fieldgoal-near" data-launch class="glass sit-nearby" hidden data-do="fieldgoal" aria-haspopup="dialog" aria-keyshortcuts="Enter" title="Kick field goals (Enter)"><i data-icon="Gamepad2"></i><span>Kick field goals</span><kbd>Enter</kbd></button>
+    <button id="bowling-near" data-launch class="glass sit-nearby" hidden data-do="bowling" aria-haspopup="dialog" aria-keyshortcuts="Enter" title="Bowl at the Sett (Enter)"><i data-icon="Gamepad2"></i><span>Bowl at the Sett</span><kbd>Enter</kbd></button>
+    <button id="bags-near" data-launch class="glass sit-nearby" hidden data-do="bags" aria-haspopup="dialog" aria-keyshortcuts="Enter" title="Play cornhole (Enter)"><i data-icon="Gamepad2"></i><span>Play cornhole</span><kbd>Enter</kbd></button>
+    <button id="games-button" class="glass" data-do="activities" aria-haspopup="dialog" aria-keyshortcuts="6" aria-label="Games and activities" title="Games and activities (6)"><i data-icon="Gamepad2"></i><span>Games</span></button>
     <button id="gesture-button" class="glass" data-do="gestures" aria-haspopup="dialog" aria-keyshortcuts="N" title="Gestures (N)" aria-label="Gestures"><i data-icon="Hand"></i><span>Gestures</span></button>
     <button id="run-button" class="glass" data-do="run" aria-label="Run" aria-pressed="false" aria-keyshortcuts="R" title="Toggle running (R)"><i data-icon="PersonRunning"></i>Run<kbd>R</kbd></button>
     <button id="jump-button" class="glass" data-do="jump" aria-label="Jump" title="Jump (Space)"><i data-icon="ChevronsUp"></i></button>

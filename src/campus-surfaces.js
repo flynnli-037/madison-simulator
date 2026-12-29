@@ -1,3 +1,4 @@
+import {restoreSteps} from './alumni-steps.js';
 import {overpasses,restorePassages} from './overpasses.js';
 
 // The terrain survey is bare earth, so the channel bed lies under all
@@ -115,5 +116,6 @@ export function restoreSurfaces(w){
   south(w);
   marsh(w);
   restorePassages(w);
+  restoreSteps(w);
   for(const span of creekSpans)approach(w,span);
 }

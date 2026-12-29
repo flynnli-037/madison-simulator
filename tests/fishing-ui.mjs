@@ -83,6 +83,9 @@ async function preview(mobile){
         const el=document.querySelector(selector);
         const r=el.getBoundingClientRect();
         if(!r.width||!r.height)continue;
+        if(selector==='#fishing-tackle'&&el.querySelector('strong b').getClientRects().length>1){
+          issues.push('Wrapped lure name')
+        }
         if(r.left<-.01||r.right>innerWidth+.01||r.top<-.01||r.bottom>innerHeight+.01)issues.push(selector+' off screen');
         for(const [other,q] of seen){
           if(r.right>q.left+.5&&r.left<q.right-.5&&r.bottom>q.top+.5&&r.top<q.bottom-.5){
@@ -285,7 +288,7 @@ async function preview(mobile){
     assert.equal(await phase(),'stowed');
     await press('j');await page.waitForSelector('#fishing-box[open]');
   };
-  for(const [name,mode] of [['Lakeside Steps','walk'],['kayak','kayak']]){
+  for(const [name,mode] of [['Lakeside Steps','walk'],['Fish from a kayak','kayak']]){
     await terrace();
     await hit('#fishing-box [data-spot]:has-text("'+name+'")');
     await page.waitForSelector('#fishing-action');
@@ -302,8 +305,89 @@ async function preview(mobile){
   }
   await press('1');
   assert(await page.evaluate(()=>!tour.game.world.collide(tour.state.x,tour.state.z,.34)));
+  // Choose the trip from a free outing. The development runtime only
+  // stops its own clock so that button presses straddle the real cues.
+  await terrace();await tabs('trip');await dialog('trip');await shot('trip');
+  await hit('[data-trip=pier]');
+  const act=()=>mobile?hit('#fishing-action'):press('Space');
+  for(const stop of ['pier','willow','point']){
+    await page.waitForFunction(id=>tour.game.fishing.line.trip.stop?.id===id,stop);
+    assert.equal(await phase(),'ready');await layout(true);
+    await shot('trip-'+stop);
+    if(stop==='willow'){
+      await hit('#fishing-tackle');await hit('[data-trip=willow]');
+      await page.waitForSelector('#fishing-box',{state:'hidden'});
+      assert.equal(await phase(),'ready')
+    }
+    await page.evaluate(()=>{window.freeze=true});
+    await act();
+    assert.equal(await phase(),'flight');
+    await page.evaluate(()=>{
+      const {line:f,ui}=tour.game.fishing;
+      while(f.phase==='flight')f.tick(.1);
+      if(f.lure.id==='jig'){
+        for(let i=0;i<140&&!f.onBottom;i++)f.tick(.1);
+        if(!f.bottomTaps)throw Error('Expected a bottom tap')
+      }
+      ui.update(f,true)
+    });
+    if(stop==='point'){
+      assert.match(await page.locator('.line-cue').innerText(),/Bottom/);
+      await shot('trip-bottom')
+    }
+    await act();
+    await page.evaluate(()=>{
+      const {line:f,ui}=tour.game.fishing;
+      for(let i=0;i<450&&f.phase==='retrieve';i++){
+        if(i%10===0)f.press();
+        if(i%10===3)f.release();
+        f.tick(.1)
+      }
+      f.release();ui.update(f,true)
+    });
+    assert.equal(await phase(),'strike');
+    if(stop!=='pier')await act();
+    await page.evaluate(()=>{
+      const {line:f,ui}=tour.game.fishing;
+      for(let i=0;i<750&&f.phase!=='ready'&&f.phase!=='landed';i++){
+        if(f.trip.stop.id==='point'&&f.hooked){
+          if(f.tension>.77)f.release();else if(f.tension<.54)f.press()
+        }
+        f.tick(.1)
+      }
+      ui.update(f,true)
+    });
+    if(stop==='point'){
+      assert.equal(await phase(),'landed');
+      assert(!await page.evaluate(()=>tour.game.fishing.line.trip.won));
+      await act();
+      await page.evaluate(()=>{
+        const {line:f,ui}=tour.game.fishing;
+        while(f.phase==='release')f.tick(.1);
+        ui.update(f,true)
+      })
+    }
+    assert(await page.evaluate(()=>tour.game.fishing.line.complete));
+    await shot('earned-'+stop);await act()
+  }
+  await page.waitForSelector('#fishing-box[data-page=trip][open]');
+  assert.match(await page.locator('.trip-score').innerText(),/3 of 3/);
+  await shot('trip-summary');
+  await hit('[data-fishing=free]');
+  assert(await page.evaluate(()=>{
+    const f=tour.game.fishing.line;
+    return f.active&&!f.trip.stop&&f.lure.id==='blade'&&tour.state.mode==='kayak'
+  }));
+  await hit('#fishing-stop');
+  await page.goto(base+'/?trip='+(mobile?'willow':'point'));
+  await page.waitForSelector('#where svg');await hit('#play');
+  await page.waitForFunction(()=>window.tour?.game?.fishing?.active);
+  assert.deepEqual(await page.evaluate(()=>{
+    const f=tour.game.fishing.line;
+    return [tour.state.mode,f.trip.stop.id,f.lure.id,f.trip.marks.size,f.complete]
+  }),['kayak',mobile?'willow':'point',mobile?'popper':'jig',3,false]);
   await page.close();
-  console.log(prefix,'verified controls, tackle, dialogs, travel, jump to kayak and catch log')
+  console.log(prefix,'verified controls, tackle, dialogs, travel, kayak, catch log and trip')
 }
 try{
   await preview(false);await preview(true);

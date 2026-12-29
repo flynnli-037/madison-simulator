@@ -119,9 +119,16 @@ try{
     await page.evaluate(()=>document.close())
   }
   await page.waitForSelector('#where svg');
+  const featured=page.locator('#featured [data-quick] img');
+  assert.equal(await featured.count(),4);
   const ready=await page.evaluate(async()=>{
     await document.fonts.ready;
-    await Promise.all([...document.images].map(img=>img.decode()));
+    // At 910 × 560 the quick-play row is hidden. A hidden lazy image
+    // never enters the viewport, so decode() alone would wait forever.
+    await Promise.all([...document.images].map(img=>{
+      img.loading='eager';
+      return img.decode()
+    }));
     return {missing:[...document.fonts].filter(font=>font.status==='error').length,
       loaded:[...document.fonts].filter(font=>font.status==='loaded').length}
   });

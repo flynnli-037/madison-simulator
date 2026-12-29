@@ -7,6 +7,7 @@ import {
 import { RecumbentIcon } from './ride-icons.js';
 import { Grid, RAD, TAU, clamp, dist, closest, inPolygon } from './geo.js';
 import { PLACES } from './places.js';
+import {stageSide,stageExit} from './atlas-stage.js';
 import { bridgeBlocked, bridgeExit } from './park-bridge.js';
 import {waterline} from './waterfront.js';
 import { nearOverpass } from './overpasses.js';
@@ -625,6 +626,7 @@ function layout() {
         <h3 tabindex="-1"></h3>
         <p></p>
         ${roomControls()}
+        <div class="atlas-games" hidden></div>
         <div class="atlas-actions">
           <button type="button" data-action="route"></button>
           <button type="button" data-action="travel">Travel here ${icon(ArrowRight,17)}</button>
@@ -637,8 +639,8 @@ function layout() {
 
 
 export class Atlas {
-  constructor(world,{onTravel,onClose,onTarget,destinations=[],onPeer}={}) {
-    Object.assign(this,{world,onTravel,onClose,onTarget,onPeer});
+  constructor(world,{onTravel,onClose,onTarget,destinations=[],onPeer,onGame}={}) {
+    Object.assign(this,{world,onTravel,onClose,onTarget,onPeer,onGame});
     this.mini=document.createElement('canvas');
     this.mini.className='atlas-mini';
     this.mini.setAttribute('aria-hidden','true');
@@ -711,6 +713,7 @@ export class Atlas {
     this.state=state;
     this.el.hidden=false;
     this.selected=state.target??null;
+    this.gameChoice=null;
     this.directory.open(this.selected?.bird?PLACES.find(p=>p.id==='bascom'):this.selected);
     this.list(false);
     this.status();
@@ -752,18 +755,20 @@ export class Atlas {
       return {goal:place,mode:state.mode,from:start,last:start,points,water,chart}
     }
     this.paths??=new Paths(this.world);
-    const exit=bridgeExit(state,place);
-    const route=this.paths.find(exit||start,place,state.mode);
+    const side=stageSide(this.world,state,place);
+    const exit=side?stageExit(this.world,state,side):bridgeExit(state,place);
+    const route=side&&!exit.via?[]:this.paths.find(exit||start,place,state.mode);
     if(exit?.via&&route.length)route.unshift(...exit.via);
     const nav={goal:place,mode:state.mode,from:start,points:exit?route:route.slice(1),last:start,exit};
-    this.advance(state,nav);
+    if(!side)this.advance(state,nav);
     return nav;
   }
   routeTo(place,state) {
     this.nav=null;
     if (!place) return null;
     const p=this.preview;
-    const same=p?.goal===place&&p.mode===state.mode&&distance(p.last,state)<.1;
+    const same=p?.goal===place&&p.mode===state.mode&&distance(p.last,state)<.1&&
+      (!p.exit?.stage||distance(p.last,state)<.001);
     this.nav=same&&(!isAfloat(state.mode)||p.chart===this.world.waterways)?p:this.plan(place,state);
     return this.progress(state,this.nav);
   }
@@ -822,6 +827,25 @@ export class Atlas {
     if (nav?.goal!==state.target || nav.mode!==state.mode ||
         (isAfloat(state.mode)?nav.chart!==this.world.waterways:!nav.exit&&bridgeExit(state)))
       return this.routeTo(state.target,state);
+    // Keep the route beyond the stairs. Only update the short part on
+    // the deck as someone walks around the speakers or lands after a jump.
+    const side=stageSide(this.world,state,state.target);
+    if(side){
+      if(side!==nav.exit?.stage)return this.routeTo(state.target,state);
+      if(distance(state,nav.last)>.001||state.foot!==nav.last.foot){
+        const {via}=stageExit(this.world,state,side);
+        if(!!via!==!!nav.exit.via)return this.routeTo(state.target,state);
+        if(nav.points.length)nav.points.splice(0,nav.points.indexOf(nav.exit),...via);
+        nav.last={x:state.x,z:state.z,foot:state.foot}
+      }
+      return this.progress(state,nav)
+    }
+    if(nav.exit?.stage){
+      if(!nav.points.length||distance(state,nav.exit)>1.6)return this.routeTo(state.target,state);
+      nav.points.splice(0,nav.points.indexOf(nav.exit));
+      nav.exit=null;
+      this.advance(state,nav)
+    }
     if(nav.track){
       const track=nav.track;
       if(track.active){
@@ -972,7 +996,8 @@ export class Atlas {
       this.action('hide-list').focus();
     }
   }
-  choose(place) {
+  choose(place,game=null) {
+    this.gameChoice=game;
     this.layer.hoverOver(null);
     this.selected=place;
     this.list(false);
@@ -1306,14 +1331,19 @@ export class Atlas {
     this.el.addEventListener('click',event=>{
       const b=event.target.closest('button');
       if (b) {
-        const {action,place,pin,destination,peer}=b.dataset;
+        const {action,place,pin,destination,peer,play}=b.dataset;
+        if (play&&this.onGame) {
+          this.close();
+          this.onGame(play);
+          return;
+        }
         if (action) this.act(action);
         else if (peer!==undefined) {
           const player=this.layer.peers.get(peer);
           if (player) this.onPeer?.(player);
         } else {
           const item=this.directory.resolve(destination||place||pin);
-          if (item) this.choose(item);
+          if (item) this.choose(item,b.dataset.game);
         }
       } else if (this.el.classList.contains('atlas-list-open') &&
         !event.target.closest('.atlas-side')) this.act('hide-list');

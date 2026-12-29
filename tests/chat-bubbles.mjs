@@ -13,10 +13,12 @@ const errors=[];
 const fixture=`
 import '/src/style.css';
 import '/src/hud.css';
+import '/src/activities.css';
 import '/src/panels.css';
 import '/src/atlas.css';
 import '/src/room-ui.css';
 import '/src/drone.css';
+import '/src/gestures.css';
 import {SailingPanel} from '/src/sailing-panel.js';
 import '/src/indoors.css';
 import {decorate,showPage,$} from '/src/interface.js';

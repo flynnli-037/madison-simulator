@@ -5,6 +5,8 @@ import {gunzipSync} from 'node:zlib';
 import {Campus} from '../src/geo.js';
 import {waterline,stepRun,seats,deckLevel,swim,flights} from '../src/waterfront.js';
 import {PLACES} from '../src/places.js';
+import {shoreName} from '../src/waterfront-place.js';
+import {fishingStops} from '../src/fishing-trip.js';
 import {Terrace} from '../src/terrace.js';
 import {Player} from '../src/player.js';
 import * as T from 'three';
@@ -40,6 +42,18 @@ for(const cell of terrace.groups.values())for(const t of cell.sets){
 const main=PLACES.find(p=>p.id==='mendota');
 for(const show of [false,true,false]){
   w.setPiers(show);
+  // The nearest travel pin can be tens of metres away. Follow the shore
+  // through the landing, Terrace, green and pier in both seasons.
+  for(const [x,z,name] of [
+    [-43.44,4.56,'Park Street landing'],[-19,-4,'Memorial Union Terrace'],
+    [41.15,30.75,'Memorial Union Terrace'],[45.2,2.49,'Lakeside Steps'],
+    [98.4,10.95,'Alumni Park'],[117.57,14.77,'Alumni Park'],
+    [main.x,main.z,'Goodspeed Family Pier']
+  ])for(const mode of ['walk','bike','drone'])assert.equal(shoreName(w,x,z,mode),name);
+  for(const {x,z,name,mode} of fishingStops)assert.equal(shoreName(w,x,z,mode),name);
+  assert.equal(shoreName(w,45,-9,'sail'),'Lake Mendota');
+  assert.equal(shoreName(w,...swim.point(0,32),'drone'),show?'Memorial Union Swim Pier':'Lake Mendota');
+  assert.equal(shoreName(w,204,-37.6,'walk'),show?'Goodspeed Family Pier':undefined);
   assert.equal(w.piers.includes(w.swimPier),show);
   assert.equal(w.piers.includes(w.goodspeed),true);
   assert.equal(w.collide(main.x,main.z,.32),null);

@@ -45,6 +45,9 @@ test('shared paths select both sides; multiple inputs deduplicate work',()=>{
   assert.ok(!plan.film&&!plan.world&&!plan.portable);
   for(const file of ['src/main.js','src/runtime.js','index.html','vite.config.js','package-lock.json'])
     assert.ok(select([file]).portable,file);
+  // The list, placement and shader of the stop signs share one check.
+  for(const file of ['src/stops.js','scripts/stops.mjs','src/street.js','src/life-enamel.js'])
+    includes(select([file]).node,'stops');
   const trees=select(['src/foliage.js']);
   includes(trees.browser,'leaf-lighting ray-shaders');
   assert.ok(!trees.portable&&!trees.world&&!trees.film)

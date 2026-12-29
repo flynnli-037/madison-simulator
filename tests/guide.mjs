@@ -80,6 +80,42 @@ for (const mode of (process.env.TRAVEL||'walk bike recumbent').split(' ')) {
 }
 simulate(PLACES[0],PLACES[1],'walk',true);
 assert(topYawRate<110,'Abrupt turn of '+topYawRate+' degrees per second');
+// The street graph cannot use a raised stage as a shortcut. A visitor
+// already up there must be able to leave via either staircase.
+{
+  const c=Math.cos(.129),s=Math.sin(.129);
+  const at=(u,v)=>({x:26.54+u*c-v*s,z:10.483+u*s+v*c});
+  const along=()=>c*(state.x-26.54)+s*(state.z-10.483);
+  const across=()=>c*(state.z-10.483)-s*(state.x-26.54);
+  state.mode='walk';
+  for(const [side,goal] of [[1,PLACES[0]],[-1,PLACES[1]]]){
+    // Enter through the opposite side. A pin chosen on the approach
+    // must keep giving directions after reaching the deck.
+    player.relocate({...at(-side*7,1.32),yaw:side>0?97.4:277.4,pitch:0});
+    state.target=goal;
+    atlas.routeTo(goal,state);
+    player.keys.add('KeyW');
+    for(let k=0;k<270;k++)player.tick(1/90);
+    player.stop();
+    assert(player.perched&&Math.abs(state.foot-2.952)<.001);
+    const route=atlas.follow(state);
+    assert(route.path.length&&atlas.nav.exit?.stage===side);
+    assert(player.jump());
+    player.tick(.18);
+    assert(guide.start()&&!player.airborne);
+    let flight=false;
+    for(let i=0;guide.active&&i<3500;i++){
+      guide.tick(.13);
+      if(i%3===0)assert(atlas.follow(state).path.length);
+      if(!flight&&side*along()>5.55){
+        assert(Math.abs(across()-1.32)<.92&&state.foot>2.45&&state.foot<2.9);
+        flight=true
+      }
+    }
+    assert(flight&&guide.reason==='arrived'&&!atlas.nav.exit);
+    assert(dist(state.x,state.z,goal.x,goal.z)<.015)
+  }
+}
 begin(PLACES[1],PLACES[2],'bike');
 player.keys.add('KeyW');
 guide.stop();

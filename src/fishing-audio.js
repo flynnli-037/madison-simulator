@@ -1,9 +1,9 @@
-import {random,TAU} from './geo.js';
+import {random,TAU,clamp} from './geo.js';
 
 // Short, non-musical mechanical and water transients. Reuse the game's
 // gesture-created audio context and master gain, including pause and mute.
 function sound(ctx,name){
-  const seconds={bail:.083,reel:.228,cast:.41,drag:.255,water:.57,pop:.22}[name];
+  const seconds={bail:.083,reel:.228,cast:.41,drag:.255,water:.57,pop:.22,bottom:.074}[name];
   const rate=ctx.sampleRate;
   const buffer=ctx.createBuffer(1,Math.ceil(rate*seconds),rate);
   const data=buffer.getChannelData(0),rand=random(85312+data.length);
@@ -32,6 +32,9 @@ function sound(ctx,name){
       const brush=body-low+.176*grit;
       const click=grit+.076*Math.sin(16271*t)+.034*Math.sin(9749*t);
       v=(brush*(.19+.36*load)+click*(.45*mesh+.81*contact))*(1-Math.exp(-q*526))
+    }else if(name==='bottom'){
+      // A short, muffled knock transmitted through the loaded rod.
+      v=(body-low+.32*grit+.25*Math.sin(2170*t))*Math.exp(-q*5.3)*(1-Math.exp(-q*174))
     }else if(name==='drag'){
       const pulse=(t*38+11*t*t)%1;
       v=(grit+.36*Math.sin(t*13462))*Math.exp(-pulse*5.1)*Math.sin(Math.PI*q)**.48
@@ -62,9 +65,18 @@ export class TackleSound{
     const gain=.195/(1+.027*f.distance);
     if(event==='flight'){this.play('bail',.109,1.07);this.play('cast',.199,1+.19*f.force,.047)}
     if(event==='splash'){this.play('water',gain,1.17);this.play('bail',.056,.96,.07)}
-    if(event==='strike'){this.play('pop',.251,.86);this.play('bail',.145,.668,.04)}
+    if(event==='strike'){
+      // A deep bite is heard through the tackle, without a surface pop.
+      const surface=clamp(1.05-f.depth*.95);
+      if(surface>.1)this.play('pop',.251*surface,.86);
+      this.play('bail',.145,.668,.04)
+    }
     if(event==='hook'){this.play('cast',.109,1.49);this.play('drag',.118,1.46)}
     if(event==='pop')this.play('pop',gain*.712,1.065);
+    if(event==='bottom'){
+      const stone=f.water.rock;
+      this.play('bottom',gain*(.68+.42*stone),.84+.41*stone)
+    }
     if(event==='escape'||event==='recall')this.play('bail',.124,1.37);
     if(event==='lifting'||event==='returned')this.play('water',.231,.904)
   }

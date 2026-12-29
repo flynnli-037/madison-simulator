@@ -1,3 +1,4 @@
+import {nearPoint,pointBlocked,pointDeck,pointExit,restorePoint} from './progress-point.js';
 import {nearWhite,courtDeck,courtRail,courtExit} from './white-site.js';
 import {ashmanApproach,ashmanBlocked,ashmanExit,ashmanLevel,nearAshman} from './ashman.js';
 
@@ -35,7 +36,7 @@ const across=(o,x,z)=>(z-o.z)*o.c-(x-o.x)*o.s;
 const height=(o,u)=>o.mid+u*(o.b+u*o.a);
 const nearest=(x,z)=>x> -107&&x<92&&z>765&&z<878||
   x> -2380&&x< -2015&&z>362&&z<466||x> -1380&&x< -1360&&z>1103&&z<1157;
-export {nearest as nearOverpass};
+export const nearOverpass=(x,z)=>nearest(x,z)||nearPoint(x,z);
 
 export function restoreLinks(w){
   for(const link of portals){
@@ -47,7 +48,9 @@ export function restoreLinks(w){
   // into the ground mask. Otherwise cross-track paint cuts across a road.
   w.overhead=new WeakSet();
   for(const [k,,,name,p] of w.roads){
-    if(name==='Alicia Ashman Overpass'){w.overhead.add(p);continue}
+    if(name==='Alicia Ashman Overpass'||name==='Alumni Way'&&nearPoint(p[0],p[1])){
+      w.overhead.add(p);continue
+    }
     const x=p[0],z=p[1],u=p.at(-2),v=p.at(-1);
     if(!nearest(x,z)||!nearest(u,v))continue;
     for(const o of overpasses){
@@ -71,6 +74,7 @@ function clearance(o,z){
 
 export function restorePassages(w){
   ashmanApproach(w);
+  restorePoint(w);
   const [x0,z0]=w.bounds;
   // Cut every opening before setting grades at the abutments. Adjacent
   // rail and bicycle bridges can otherwise cut into each other's ends.
@@ -107,6 +111,7 @@ function plate(x,z,pad=0){
   for(const o of overpasses)if(Math.abs(along(o,x,z))<=o.l+pad&&Math.abs(across(o,x,z))<=o.r+pad)return o;
 }
 export function upperLevel(x,z){
+  if(nearPoint(x,z))return pointDeck(x,z);
   if(nearWhite(x,z))return courtDeck(x,z);
   if(nearAshman(x,z))return ashmanLevel(x,z);
   const o=plate(x,z);
@@ -114,6 +119,7 @@ export function upperLevel(x,z){
 }
 export function upperBlocked(x,z,r,last){
   if(last===undefined)return false;
+  if(nearPoint(x,z))return pointBlocked(x,z,r,last);
   if(nearWhite(x,z))return courtRail(x,z,r,last);
   if(nearAshman(x,z))return ashmanBlocked(x,z,r,last);
   const o=plate(x,z,r);
@@ -125,6 +131,7 @@ export function upperBlocked(x,z,r,last){
 }
 export function upperExit(state,target=state.target){
   const {x,z,foot}=state;
+  if(nearPoint(x,z))return pointExit(state);
   if(nearWhite(x,z))return courtExit(state);
   if(nearAshman(x,z))return ashmanExit(state,target);
   const o=plate(x,z);

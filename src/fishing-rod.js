@@ -349,7 +349,7 @@ export class RodRig{
     const rebound=casting?sin(clamp((age-.36)/.337)*Math.PI):0;
     const pulse=f.hooked?clamp(f.tension):0;
     const dip=f.aiming&&!f.lane?.133:0;
-    const snap=f.phase==='strike'?.056*sin(age*23):0;
+    const snap=f.phase==='strike'?.134*(f.tension-.39):0;
     const crank=.71+f.spool*TAU;
     const factor=reduced?.26:1;
     const idle=sin(1.31*f.clock)*.009+.0051*sin(2.47*f.clock);
@@ -380,8 +380,13 @@ export class RodRig{
     this.rig[0].compose(this.grip,this.pose,one);
     const bend=.025+.045*f.tension+.36*pulse+.195*(f.phase==='strike'?f.tension:0);
     const jitter=sin(f.clock*15.6)*f.kick*.046+sin(f.clock*24)*.022*pulse;
+    // A jig comes to rest, briefly lifting the loaded tip. The small
+    // recoil belongs to the blank, not the wrist or the whole view.
+    const elapsed=f.clock-f.bottomAt;
+    const tap=f.phase==='retrieve'&&elapsed<.39?
+      .073*sin(elapsed*23.8)*Math.exp(-elapsed*9.7):0;
     this.curve.set(.091*side+.023*factor*jitter,
-      -bend+factor*(.183*flick-.101*rebound-.064*load+jitter));
+      -bend+factor*(.183*flick-.101*rebound-.064*load+jitter+tap));
     this.landing(f,cam,t,viewportHeight,h);
     this.wind(crank,f);
     this.hand(1,this.grip,this.twist.copy(this.pose).multiply(gripA));

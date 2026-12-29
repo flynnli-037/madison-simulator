@@ -5,7 +5,7 @@ import { destinationGroup, TEACHING } from './destinations.js';
 const academicByFootprint=new Map(TEACHING.map(p=>[p.osm,p]));
 const landmarks=new Set([343,443,457]); // Red Gym, observatory and Science Hall
 const featured=new Set([348,352,363,366,378,394,405,417,431,471,481,482,490,648,650,729,740]);
-const group=p=>p.category==='academic'?'academic':'food';
+const group=destinationGroup;
 const parent=p=>p?.building||p;
 const ink=color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)?color:'#465c91';
 
@@ -203,6 +203,18 @@ export class SiteLayer {
       b.firstChild.style.transform='rotate('+(Number.isFinite(peer.yaw)?peer.yaw:0)+'deg)';
       this.position(b,spot.x,spot.y,ctx.measureText(name).width+7,17,available,occupied);
     }
+    // In Games, keep the two non-landmark sites visible even at the
+    // lakefront cluster. Normal visits keep the existing label budget.
+    const d=this.atlas.directory;
+    if (d.group==='games'&&!d.query&&d.mapLabels) {
+      for (const {place} of d.rows) {
+        if (!place.category||this.shown.has(place.id)) continue;
+        const pos=anchor(place,'#953737');
+        if (!pos) continue;
+        const b=this.button(place.id,place);
+        this.position(b,pos.x,pos.y,ctx.measureText(place.name).width+5,mobile?25:29,available,occupied);
+      }
+    }
     ctx.restore();
   }
 
@@ -210,7 +222,7 @@ export class SiteLayer {
     const {directory:d,w,h}=this.atlas;
     const focus=parent(this.focus);
     if (d.mapLabels) {
-      const query=!!d.query||d.group==='academic'&&d.classrooms;
+      const query=!!d.query||d.group==='games'||d.group==='academic'&&d.classrooms;
       const many=k>1.35;
       const size=mobile?11:11.7;
       ctx.save();

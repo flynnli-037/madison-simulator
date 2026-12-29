@@ -496,6 +496,22 @@
   box-shadow:0 0 0 1.7px #fffaf0,0 1.5px 5px #35241054;
 }
 .atlas-site i svg { width:calc(var(--pin-size) * .69); height:calc(var(--pin-size) * .69) }
+/* Fit four tabs in the existing sidebar, down to a 320px viewport. */
+.atlas-tabs:has([data-action="group-games"]:not([hidden])) button { font-size:12px; min-height:36px; gap:3px }
+.atlas-tabs:has([data-action="group-games"]:not([hidden])) button:not([data-action="group-games"]) svg { display:none }
+.atlas-games { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
+.atlas-games button {
+  display:flex; align-items:center; justify-content:center; gap:6px; flex:1 1 auto;
+  min-height:41px; padding:7px 10px; color:#543618; background:#f8e7bf;
+  border-radius:12px; font:680 13px/1.2 var(--atlas-type)
+}
+.atlas-games button:is(:hover,:focus-visible) { background:#ffdb82; color:#3e2204 }
+.atlas-result.games:not(.atlas-active) .atlas-emblem { color:#8f4323; background:#f8e7bf }
+.atlas-site.games { --spot:#953737 }
+@media(max-height:455px),(max-width:385px){
+  .atlas-games { margin-top:7px }
+  .atlas-games button { font-size:12px; padding:6px 8px; gap:4px }
+}
 .atlas-site.food { --spot:#9a4918 }
 .atlas-site.compact i { width:10px; height:10px }
 .atlas-site.compact i svg { display:none }

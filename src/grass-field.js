@@ -150,4 +150,53 @@ export const grassFinish=`
   // No screen-space dither, moving grain or thresholded blade highlights.
   float roughGrass=dot(growth.yzw,vec3(.018,.069,.082))
                   +dot(fescue,vec4(.064,.148,.197,.238));
-  lawn=max(vec3(.023),grassTone+lawn)*(1.+stripe+roughGrass);`;
+  lawn=max(vec3(.023),grassTone+lawn)*(1.+stripe+roughGrass);
+
+  // At grazing angles the ground footprint of a pixel can be 10 to 20
+  // times its width. As the mesh tufts sink back into the lawn, sample
+  // their upright profile across two sets of fixed, perpendicular rows.
+  vec3 toEye=(cameraPosition-vP)/d;
+  float pitch=max(.025,dot(toEye,vN)/max(.4,vN.y));
+  float width=d*max(length(dFdx(toEye)),length(dFdy(toEye)));
+  float live=smoothstep(3.16,6.12,d)*(1.-smoothstep(.042,.094,width));
+  live*=1.-smoothstep(.014,.17,max(max(m.r,m.g),m.b));
+  live*=1.-smoothstep(.296,.521,pitch);
+  if(live>.001){
+    mat2 axes=mat2(.9483,.3174,-.3174,.9483);
+    vec2 beam=axes*toEye.xz;
+    vec2 face=abs(beam);
+    // Intersect the ray 29 mm above the local grade. Its lateral slope
+    // locates the same stems in adjacent rows as the camera moves.
+    vec2 crown=axes*(p+toEye.xz*(.029/pitch));
+    vec2 stride=vec2(.218,.244);
+    vec2 strip=crown/stride,row=floor(strip),t=strip-row;
+    // A pixel's transverse width selects the mip. Its longitudinal
+    // footprint tells us when several rows merge into the distant turf.
+    vec2 rowInv=1./max(vec2(.38),face);
+    vec2 weight=smoothstep(vec2(.38),vec2(.81),face);
+    weight*=inversesqrt(max(.001,dot(weight,weight)));
+    weight*=1.-smoothstep(vec2(.412),vec2(2.482),width*face/(pitch*stride));
+    // Keep the variance of neighbouring samples constant between rows,
+    // otherwise the low contrast stripes are visible from the hilltop.
+    weight*=inversesqrt(1.-2.*t*(1.-t));
+    // The same growth field bends the blades. Each row samples a
+    // different strip of fine tufts from the two shortest bands.
+    vec2 lean=.107*fescue.gr+.065*growth.rg;
+    vec2 acrossRow=lean+stride*beam.yx*sign(beam)*rowInv;
+    vec2 anchor=crown.yx+.056*fescue.rg+.027*fescue.ba;
+    vec2 shift=vec2(.07237,.03178),rake=vec2(.4578,.1463);
+    vec2 fiber=vec2(0.);
+    for(int k=0;k<2;k++){
+      if(weight[k]>.001){
+        float lod=log2(max(1.,48.*width*rowInv[k]));
+        vec2 uv0=row[k]*shift+anchor[k]*rake;
+        vec2 offset=acrossRow[k]*rake;
+        vec2 a0=textureLod(grassMap,uv0-t[k]*offset,lod).ba;
+        vec2 a1=textureLod(grassMap,uv0+(1.-t[k])*offset+shift,lod).ba;
+        fiber+=(mix(a0,a1,t[k])-.5)*weight[k];
+      }
+    }
+    float curl=dot(fiber,vec2(.149,.474));
+    lawn*=1.+live*clamp(curl,-.26,.37);
+    lawn+=vec3(.064,.037,.013)*live*smoothstep(.061,.196,curl);
+  }`;

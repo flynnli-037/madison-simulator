@@ -6,7 +6,11 @@
 
 Explore the University of Wisconsin–Madison on a sunny October day. Walk up Bascom Hill, ride along the lakeshore, cast a lure from the Terrace, or sail past the Memorial Union. Pick any of 17 landmarks, including Picnic Point and Camp Randall Stadium, or search for a building or classroom.
 
-Choose **Activities** on the title screen or pause menu to pick a starting point. **Set sail** puts you at the Union docks. **Go fishing** equips your rod at Goodspeed Family Pier. **Take a seat** starts you at a table facing the lake. Food stops open their menus automatically.
+Pick a **Quick play** card to start bowling, cornhole, five field goals at Camp Randall or the Bascom Hill flamingo hunt. The **Games** button or **6** opens the full list from the title screen or while exploring. In an online visit, choose a game from the same menu to stay connected. Bowling, cornhole, field goals and pool support local play on one device.
+
+On the **Campus map**, choose **Games** to see the venues, or search for a game by name. Pick the game on the location card to start playing. **Set route** keeps you on campus and shows the way there. For cornhole, follow it to [Lakefront Green in Alumni Park](https://odysa.github.io/madverse/?start=alumni-park&mode=walk).
+
+Choose a lake or campus activity to jump straight in. **Set sail** puts you at the Union docks. **Go fishing** equips your rod at Goodspeed Family Pier. **Take a seat** starts you at a table facing the lake. Food stops open their menus automatically.
 
 This is an independent game, unaffiliated with the university. The opening image is an illustration. The world you enter is rendered live in 3D.
 
@@ -54,7 +58,7 @@ These frames come from the live WebGL game. The links open the corresponding sta
 
 ## Find the flock
 
-[Start on Bascom Hill](https://odysa.github.io/madverse/?start=bascom&hunt=flamingos) or choose **Activities → Find the flock**. Seven pink lawn flamingos are hiding between the hill and the lake. Walk or ride up to a bird, then tap it or press **C**. Each discovery returns 48 flamingos to the lawn.
+[Start on Bascom Hill](https://odysa.github.io/madverse/?start=bascom&hunt=flamingos) or choose **Games → Find the flock**. Seven pink lawn flamingos are hiding between the hill and the lake. Walk or ride up to a bird, then tap it or press **C**. Each discovery returns 48 flamingos to the lawn.
 
 Read a clue by tapping the pink counter. **Need a hint? → Show route** marks the next stop. Follow the line yourself or use **G** to go there automatically. You can find the birds in any order. The hunt saves each find in your browser and **Hunt again** lets you replay without erasing your collection. See the whole hill after the seventh find, or leave the hunt from the pause menu.
 
@@ -74,7 +78,7 @@ For a first trip, choose **Picnic Point** on the map, **Set route** and **Follow
 
 ### Race the clock
 
-Choose **Activities → Games** or try [Terrace Sprint](https://odysa.github.io/madverse/?race=terrace) (5 gates, 269 m) and [West Reach](https://odysa.github.io/madverse/?race=reach) (8 gates, 532 m). Start sailing and steer between the flags in order, or tap the water between each pair. Check the map for the course. Tap the clock to see your splits, restart or sail freely from here. Your fastest run on each course stays in this browser.
+Choose **Games** or try [Terrace Sprint](https://odysa.github.io/madverse/?race=terrace) (5 gates, 269 m) and [West Reach](https://odysa.github.io/madverse/?race=reach) (8 gates, 532 m). Start sailing and steer between the flags in order, or tap the water between each pair. Check the map for the course. Tap the clock to see your splits, restart or sail freely from here. Your fastest run on each course stays in this browser.
 
 These are original courses for Madverse, inspired by [fleet racing on Lake Mendota](https://news.wisc.edu/content/uploads/2025/04/Hoofers-Race2024-09-28XS-7062.jpg). The [racing guide](tests/sailing.md#racing-off-the-union) explains timing, missed gates and controls.
 
@@ -89,6 +93,10 @@ Start with a rod on [the Lakeside Steps](https://odysa.github.io/madverse/?start
 - Aim at a ripple. Hold **Space** or **Cast** and release to throw. Hold again to reel.
 - When **Strike!** appears, release and press again. Ease off in the red and reel in the green. Tap the camera beside a landed fish or press **P** to take a photo before release. Toggle **Catch** with **N** to frame just the lake.
 - Press **L** or tap the lure to change tackle or check personal bests. Press **J** again to put the rod away.
+
+For three short challenges, choose **Mendota Fishing Trip** in Games or tap the lure and open **Trip**. [Start at Goodspeed Family Pier](https://odysa.github.io/madverse/?trip=mendota) and get a bite on the spoon. [Cast at Willow Creek](https://odysa.github.io/madverse/?trip=willow) and set a hook on the surface popper. [Fish the drop-off near Picnic Point](https://odysa.github.io/madverse/?trip=point) and wait for the jig to touch bottom before you land and release a fish on that cast. Each stop sets up the rod and gives you cues. Tap **Next** or press **Space** to continue.
+
+Completed stops are saved in this browser when storage is available. You can replay any stop or choose **Free fishing here** to get your usual lure back. The shallows and fishing tactics draw on [UW’s Willow Creek Delta guide](https://lakeshorepreserve.wisc.edu/visit/places/willow-creek-delta/) and the [Wisconsin DNR’s yellow perch guide](https://dnr.wisconsin.gov/topic/fishing/species/yperch.html). Locations, depths and fish behavior are game estimates.
 
 The [fishing guide](docs/fishing.md) covers the six lures, seven species and local catch log. Friends can see the rod and line. Your records stay on your device.
 
@@ -109,6 +117,28 @@ On foot or in a chair, press **Space** or tap **Eat** or **Drink** for one bite 
 | ![A chicken finger and a paper basket overlooking the Terrace stage](docs/screenshots/chicken.jpg) | ![Latte in a red ceramic cup on the lawn below Bascom Hall](docs/screenshots/latte.jpg) |
 
 The [menu guide](docs/dining.md) includes sources for the 84 items. **Game price** marks an estimate. **Archive** marks an older or seasonal item. See how the [food illustrations](docs/counter-art.md), [handheld meals](docs/snack.md) and [kitchens behind the glass](docs/shop-windows.md) were made.
+
+## Kick field goals at Camp Randall
+
+[Try five kicks](https://odysa.github.io/madverse/?start=stadium&fieldgoal=1) from 23 to 50 yards, or press **Enter** at the stadium map pin. Tap the field to aim, adjust power and press **Kick**. On a phone, swipe up from the ball to aim and set power in one motion. The arrow keys adjust aim and power, **Shift** makes smaller adjustments and **Space** kicks or advances. Watch a slow-motion replay from the sideline or take turns with a friend on the same device.
+
+This is a virtual practice session. [Real field access is limited](https://uwbadgers.com/sports/2015/8/21/GEN_2014010149). The north tunnel, suites and west upper deck follow [UW Athletics’ photos](https://uwbadgers.com/facilities/camp-randall-stadium/4) and the [2024 aerial](https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/uwbadgers.com/images/2024/10/21/AERIAL.jpg). Seating, signage, wind and ball motion are estimates.
+
+## Bowl at the Sett
+
+[Go bowling](https://odysa.github.io/madverse/?start=union&bowling=1) or press **Enter** at the Union South map pin. Tap a pin or drag across the lane to aim. Adjust hook and speed, then tap **Bowl**. On a keyboard, aim with **←** and **→**, hold **Shift** for fine aim, set speed with **↑** and **↓**, curve the ball with **A** and **D**, then press **Space**.
+
+Press **V** or tap the camera to see the full approach. Start with three frames or choose a full ten-frame game. The second player takes turns on the same device. **Esc** returns you to campus. You can come back to the lane to finish the game during this visit.
+
+[Sett Recreation](https://union.wisc.edu/visit/union-south) has bowling on the lower level of Union South. The game opens a lane directly from the outdoor arrival point. The [eight lanes](https://union.wisc.edu/visit/union-south/the-sett-at-union-south), center aisle, outer supports and four projection surfaces follow the [approach photo](https://terraceviews.org/wp-content/uploads/2021/03/Bowling-NEW.jpg) and [reverse view](https://union.wisc.edu/sites/default/files/image/2025-05/SunburstFest-US2015-AM-20150831-Sunburst-55-1.jpg). The lane finishes, room dimensions, lighting and ball physics are estimates. The screens show original images and your score.
+
+## Play cornhole in Alumni Park
+
+[Start a round](https://odysa.github.io/madverse/?start=terrace&mode=walk&bags=1) or walk to the boards on the lakeside lawn just east of the Terrace and press **Enter**. Tap the board or use the arrow keys to aim. Hold **Shift** for fine adjustments. **C** centers the target, **L** changes between a slide and a lob, and **Space** tosses a bag. On touchscreens use **Slide**, **Lob** and **Toss**. Open the mode menu to practice or let a second player take turns on this device.
+
+Each side throws four bags. A bag on the board scores one, a bag through the hole scores three. Subtract the lower total from the higher one. A tie sends each side back for one more toss. **Esc** returns to campus. The round is local even when you visit campus online.
+
+The [Wisconsin Union’s Backyard Games](https://union.wisc.edu/events-and-activities/event-calendar/event/backyard-games) include cornhole at the Terrace. The lawn and teal finish follow [UW’s October 2022 Family Weekend photo](https://news.wisc.edu/family-weekend-a-time-to-share-campus-fun/familyweekend_terrace22_5818/). Board dimensions, the casual 15-foot spacing and cancellation scoring draw on the [American Cornhole Association’s rules](https://www.playcornhole.org/pages/rules). The lane position, throws, wind and one-inning format are game estimates. The campus backdrop stays still during a round.
 
 ## Take a seat on the Terrace
 
@@ -401,7 +431,7 @@ The first check validates building geometry at all three detail levels. The port
 
 Use `node tests/directory.mjs --all` to check search, labels and land routes to the academic stops. With the dev server on port 5174, `node tests/directory-ui.mjs` exercises the map controls on desktop and touch screens.
 
-Run `URL=http://127.0.0.1:5174/ node tests/activities.mjs` with Vite to check the Activities grid across phone and desktop sizes. Use `node tests/activities-live.mjs` or `MOBILE=1 node tests/activities-live.mjs` to play through all 12 choices in a single session. Set `CHROME` to your Chromium binary if needed. Activity previews use screenshots from the game and menu illustrations. Run `node scripts/activities.mjs` with FFmpeg to rebuild them.
+Run `URL=http://127.0.0.1:5174/ node tests/activities.mjs` with Vite to check the Games grid across phone and desktop sizes. Use `node tests/activities-live.mjs` or `MOBILE=1 node tests/activities-live.mjs` to play through all 12 choices in a single session. Set `CHROME` to your Chromium binary if needed. Activity previews use screenshots from the game and menu illustrations. Run `node scripts/activities.mjs` with FFmpeg to rebuild them.
 
 Run `node tests/flamingo-hunt.mjs`, `node tests/flamingo-flock.mjs`, `node tests/flamingo-map.mjs` and `node tests/flamingo-trail.mjs` for progress, rendering, map markers and the seven approaches. With Vite running, use `node tests/flamingo-layout.mjs`, `node tests/flamingo-live.mjs` and `MOBILE=1 node tests/flamingo-live.mjs` for the journal and full trail. The live test advances the guide between frames.
 
@@ -441,7 +471,7 @@ The terrain and some roof and canopy heights use public-domain U.S. Geological S
 
 Use **Lakeside Steps** to enter on the lower walk at Memorial Union, then move toward the water to step down through the three broad tiers. **Lake Mendota** starts on Goodspeed Family Pier. New visits show the L-shaped swimming dock and marina slips alongside the autumn colors. Turn off **Settings → Summer piers** for the October shoreline with those docks put away. The browser remembers your choice. Removing a dock while standing on it returns you to the lower walk.
 
-The modeled shore is an interpretation of UW photographs and plans. References include the [2023 October aerial](https://news.wisc.edu/content/uploads/2024/04/Aerial-Memorial-Union-2023-10-22JM-4182.jpg), [UW lakefront plan](https://news.wisc.edu/content/uploads/2020/05/UW-Lakefront.pdf), [daytime view of the steps](https://news.wisc.edu/content/uploads/2026/09/Convocation-Ice-Cream-2026-09-01TW-0248.jpg) and [June view from the lake](https://news.wisc.edu/content/uploads/2026/08/Memorial-Union-Lake-Life-2026-06-12TW-0076.jpg). Exact dimensions and seasonal layouts are estimates. Those reference images are separate from the game.
+[Walk the shore from the Terrace to Goodspeed](docs/lakefront.md) to compare directions, landmarks, dock layouts and real access hours. The modeled shore is an interpretation of UW photographs and plans. References include the [2023 October aerial](https://news.wisc.edu/content/uploads/2024/04/Aerial-Memorial-Union-2023-10-22JM-4182.jpg), [UW lakefront plan](https://news.wisc.edu/content/uploads/2020/05/UW-Lakefront.pdf), [daytime view of the steps](https://news.wisc.edu/content/uploads/2026/09/Convocation-Ice-Cream-2026-09-01TW-0248.jpg) and [June view from the lake](https://news.wisc.edu/content/uploads/2026/08/Memorial-Union-Lake-Life-2026-06-12TW-0076.jpg). Exact dimensions and seasonal layouts are estimates. Those reference images are separate from the game.
 
 The [wooded bicycle trail](https://news.wisc.edu/content/uploads/2021/11/09Campus_Fall21_4633.jpg), [autumn vine](https://news.wisc.edu/content/uploads/2026/11/Fall-Campus-2026-10-27TW-1043.jpg) and [Willow Creek bridge](https://news.wisc.edu/content/uploads/2026/11/Fall-Campus-2026-10-27TW-1663.jpg) photographs informed the treatment of the Temin Path. The positions and colors of individual branches, vines and leaves are procedural.
 

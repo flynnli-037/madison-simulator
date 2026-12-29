@@ -58,9 +58,17 @@
 }
 .depth-sounder{
   position:absolute;top:calc(var(--top) + 61px);right:var(--edge);
-  border-radius:17px;display:flex;align-items:center;gap:10px;
+  border-radius:17px;display:grid;gap:8px;
   max-width:221px;padding:9px 16px 10px 13px;
 }
+.sound-sample,.trip-goal{display:flex;align-items:center;gap:10px}
+.trip-goal:not([hidden])+.sound-sample{padding-top:7px;border-top:1px solid #fff4da36}
+.trip-goal b,.trip-goal small{display:block}
+.trip-goal small{font-size:12px;font-weight:650;color:#ffdc98}
+.trip-goal b{font-size:14px;line-height:1.24;margin-top:2px}
+.trip-goal.earned b{color:#bce3bf}
+#fishing-hud.stop-complete .line-cue{background:#1e483fef;color:#fff5e3}
+#fishing-hud.stop-complete #fishing-action{background:#ffdb90}
 .depth-sounder i{display:grid;color:#ffd393}
 .depth-sounder strong,.depth-sounder span{display:block}
 .depth-sounder strong{font-size:14px;line-height:1.4;font-weight:720}
@@ -96,14 +104,14 @@
   padding:6px 7px;border-radius:39px;max-width:100%
 }
 #fishing-tackle,#fishing-action,#fishing-stop{border-radius:99px;flex:none}
-#fishing-tackle{justify-content:flex-start;width:232px;padding:0 14px 0 3px;gap:11px;height:51px;text-align:left}
+#fishing-tackle{justify-content:flex-start;width:232px;padding:0 9px 0 3px;gap:8px;height:51px;text-align:left}
 #fishing-tackle i{
   display:grid;place-items:center;flex:none;
   width:56px;height:43px;border-radius:24px;background:#fff4d9
 }
 #fishing-tackle .bait{width:52px;display:block;overflow:visible}
 #fishing-tackle strong,#fishing-tackle small{display:block}
-#fishing-tackle strong{font-size:15px;letter-spacing:-.015em}
+#fishing-tackle strong{font-size:14px;letter-spacing:-.015em}
 #fishing-tackle em{display:none;font-style:normal}
 #fishing-tackle small{font-size:12px;font-weight:550;color:#fff0d4cc}
 #fishing-tackle>svg{opacity:.72;margin-left:auto}
@@ -169,7 +177,7 @@
 @media(max-width:900px),(pointer:coarse){
   #fishing-action kbd{display:none}
   #fishing-action{width:112px}
-  #fishing-tackle{width:217px}
+  #fishing-tackle{width:224px}
   .line-cue{font-size:13px}
 }
 @media(min-width:666px) and (max-width:805px){
@@ -180,11 +188,12 @@
     top:calc(var(--top) + 67px);border-radius:16px;
     gap:8px;padding:8px 12px;max-width:calc(100vw - var(--atlas-diameter) - 46px)
   }
-  .depth-sounder strong{font-size:13px}
+  .sound-sample,.trip-goal{gap:7px}
+  .trip-goal small{font-size:11px}
+  .depth-sounder strong,.trip-goal b{font-size:13px}
   .depth-sounder span{font-size:12px}
   #nav:not([hidden])~#fishing-hud .depth-sounder{top:calc(var(--top) + 126px)}
-  #fishing-tackle{width:178px;gap:8px;padding-right:7px}
-  #fishing-tackle strong{font-size:14px}
+  #fishing-tackle{width:178px;padding-right:7px}
   #fishing-tackle strong b{display:none}
   #fishing-tackle strong em{display:block}
   #fishing-tackle>svg{width:14px}
@@ -200,7 +209,7 @@
   .tackle-bar{gap:4px;padding:5px}
   #fishing-stop{width:41px}
   #fishing-action{width:91px;height:46px;font-size:15px}
-  #fishing-tackle{width:153px;gap:8px;padding-left:0;height:46px}
+  #fishing-tackle{width:153px;padding-left:0;height:46px}
   #fishing-tackle small{font-size:11px}
   .line-cue{padding:8px 13px;gap:9px;white-space:normal;font-size:13px;text-align:center}
   .strain{flex:none;width:105px}
@@ -217,7 +226,10 @@
 }
 @media(max-height:520px) and (orientation:landscape){
   .depth-sounder{top:calc(var(--top) + 48px);padding-block:6px}
-  .depth-sounder strong{font-size:12px}
+  .depth-sounder strong,.trip-goal b{font-size:12px}
+  .trip-goal small{font-size:11px}
+  .depth-sounder{gap:4px}
+  .trip-goal:not([hidden])+.sound-sample{padding-top:4px}
   .depth-sounder span{font-size:11px}
   #fishing-tackle strong b{display:none}
   #fishing-tackle strong em{display:block}
@@ -273,7 +285,7 @@
 .bait-pick strong{font-size:15px;line-height:1.25;font-weight:740}
 .bait-pick small{font-size:11.5px;color:#665a45;line-height:1.32;font-weight:560;margin-top:4px}
 .bait-pick b{font-size:12px;font-weight:670;line-height:1.33;margin-top:6px;color:var(--sage)}
-.bait-pick:hover,.fish-spots button:hover,.fish-reset:hover{background:#efdfc46e}
+.bait-pick:hover,.fish-spots button:hover,.fish-reset:hover,.trip-stops button:hover{background:#efdfc46e}
 .bait-pick[aria-pressed=true]{background:#e5ecde91;border-color:#38795bbb}
 .bait-pick>svg{position:absolute;color:var(--sage);top:8px;left:9px;opacity:0;stroke-width:2.4px}
 .bait-pick[aria-pressed=true]>svg{opacity:1}
@@ -281,6 +293,29 @@
   display:flex;border-radius:20px;margin:12px auto 0;
   font-size:14px;gap:7px;padding:9px 16px
 }
+.trip-score{
+  display:flex;align-items:center;gap:12px;color:var(--sage);
+  margin-bottom:11px;font-size:15px;letter-spacing:-.012em
+}
+.trip-score i{
+  display:grid;place-items:center;width:40px;height:40px;flex:none;
+  border-radius:50%;background:#e6ebdd
+}
+.trip-score span{display:block;margin-top:2px;font-size:13px;color:#655944;line-height:1.34}
+.trip-score.finished{padding:13px;border-radius:15px;background:#244f40;color:var(--cream)}
+.trip-score.finished span{color:#fff8e8}
+.trip-score.finished i{color:#493014;background:#ffdb90}
+.trip-stops{display:grid;gap:7px}
+.trip-stops button{
+  border:1px solid #795d3226;background:#f8f1e391;border-radius:16px;
+  gap:14px;text-align:left;letter-spacing:-.012em;padding:13px 11px 13px 13px
+}
+.trip-stops button i{display:block;flex:none;width:16%}
+.trip-stops .bait{display:block;overflow:visible;width:100%}
+.trip-stops b,.trip-stops small{color:var(--sage);font-size:12px;font-weight:720}
+.trip-stops b{margin-left:auto;display:flex;align-items:center;flex:none;gap:3px}
+.trip-stops strong{display:block;font-size:16px;margin:2px 0}
+.trip-stops span span{display:block;font-size:13px;color:#635740;font-weight:530;line-height:1.36}
 .fish-spots{display:grid;gap:6px}
 .fish-spots button{gap:13px;padding:11px 13px 11px 9px}
 .fish-spots button>svg{margin-left:auto;color:#6c6051}
@@ -347,6 +382,10 @@
   #fishing-box .tabs{margin-bottom:15px}
   #fishing-box .tabs button{font-size:13px;gap:4px}
   #fishing-box .tabs svg{display:none}
+  .trip-stops button{position:relative;gap:10px;padding:9px}
+  .trip-stops b{position:absolute;top:12px;right:8px}
+  .trip-stops strong{font-size:15px}
+  .trip-stops span span{font-size:12px}
   .bait-pick{flex-direction:column;align-items:stretch;gap:3px;padding:8px 11px 12px}
   .bait-pick i{width:100%;height:53px}
   .bait-pick .bait{height:50px;width:110px}
@@ -365,6 +404,8 @@
 @media(max-width:365px){
   #fishing-box .panel-inner{padding:15px}
   #fishing-box .tabs button{font-size:12px;white-space:nowrap}
+  .trip-stops button{gap:8px}
+  .trip-stops b,.trip-stops small{font-size:11px}
   .bait-pick{padding-inline:7px}
   .bait-pick small,.bait-pick b{font-size:11px}
   .bait-pick .bait{height:46px;width:91px}

@@ -10,6 +10,7 @@ import {Terrace} from '../src/terrace.js';
 import {Street} from '../src/street.js';
 import {Player} from '../src/player.js';
 import {Fishing} from '../src/fishing.js';
+import {fishingStops} from '../src/fishing-trip.js';
 import {FishingLine} from '../src/fishing-sim.js';
 import {castLane,openLane,throwDistance,linePoint,runWidth,bankStop,atRod,fishingDepth} from '../src/fishing-water.js';
 import {lakeDepth} from '../src/mendota-depth.js';
@@ -66,6 +67,13 @@ function verify(lane){
 }
 for(const summer of [false,true]){
   season(summer);
+  for(const stop of fishingStops){
+    s.mode=stop.mode;player.relocate(stop);
+    assert.deepEqual([s.x,s.z,s.yaw],[stop.x,stop.z,stop.yaw]);
+    const lane=openLane(w,s);
+    assert.equal(lane?.yaw,stop.yaw);
+    verify(lane)
+  }
   for(const pin of PLACES){
     s.mode='walk';player.relocate(pin);
     const options=picker.spots();

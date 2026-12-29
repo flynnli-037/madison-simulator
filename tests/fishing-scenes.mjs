@@ -43,7 +43,7 @@ try{
     if(mobile)await hit('#go-fishing');else await key('j')
   }else if(direct)assert(await page.evaluate(()=>tour.game.fishing.active),'starting with a fishing link');
   if(!direct){
-    const name={kayak:'kayak',steps:'Lakeside Steps',pier:'Goodspeed'}[spot];
+    const name={kayak:'Fish from a kayak',steps:'Lakeside Steps',pier:'Goodspeed'}[spot];
     assert(name);
     await hit('#fishing-box [data-spot]:has-text("'+name+'")')
   }

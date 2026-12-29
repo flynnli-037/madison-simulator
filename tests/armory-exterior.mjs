@@ -267,22 +267,43 @@ function roof({cast,points},lod){
       }
     }
   }
-  // Nine equal risers on a changing slope. Check the centreline of
-  // travel and the back of each tread where the survey rises fastest.
-  let d=5.177;
+  // Nine equal risers on a changing slope. Check the feet at the front,
+  // middle and back of each tread from one handrail to the other, and the
+  // back of each tread where the survey rises fastest.
+  let d=5.177,clear=0;
   for(let j=0;j<9;j++){
     const run=j<6?.287:.558,x=-18.514-d-.5*run;
-    const p=roomPoint(x,-34.568),y=w.floor(p.x,p.z)-floor;
+    const p=roomPoint(x,-34.568);
     const t=cast([x,3,-34.568],[x,0,-34.568]);
     assert(!w.collide(p.x,p.z,.34));
     assert.equal(t.id,STAIR);
     assert(close(t.p.y,.424+(j+1)*.158));
-    assert(Math.abs(t.p.y-y)<.17,'west stair rises above the walking plane');
+    for(let i=-31;i<=31;i++)for(const v of [.05,.5,.95]){
+      const q=roomPoint(-18.514-d-v*run,-34.568+i*.1);
+      const y=w.floor(q.x,q.z)-floor;
+      if(w.collide(q.x,q.z,.219))continue;
+      clear++;
+      assert(Math.abs(t.p.y-y)<.1,'feet '+(t.p.y-y).toFixed(2)+' m inside west step '+j)
+    }
     d+=run;
     for(let i=-35;i<=35;i++){
       const q=roomPoint(-18.514-d,-34.568+i*.1);
       assert(t.p.y>w.altitude(q.x,q.z)-floor+.009,'ground through stair '+j)
     }
+  }
+  // Only the ledge at the south end of the top step is out of reach.
+  assert(clear>1650,'west stair blocked '+clear);
+  // Both handrails are solid from one rolled end to the other. The feet
+  // never jump from the walk above to the doors, nor out to the lawn.
+  for(const s of signs)for(let d=5.24;d<8.59;d+=.05){
+    const p=roomPoint(-18.514-d,-34.568+s*3.381);
+    assert.equal(w.collide(p.x,p.z,.05),'wall','open handrail on the west stair')
+  }
+  for(let u=-4.6;u<4.6;u+=.05)for(let d=3.9;d<10;d+=.05){
+    const [a,b,c]=[[u,d],[u+.05,d],[u,d+.05]].map(([u,d])=>roomPoint(-18.514-d,-34.568+u));
+    if(w.collide(a.x,a.z,.219))continue;
+    for(const q of [b,c])if(!w.collide(q.x,q.z,.219))
+      assert(Math.abs(w.floor(a.x,a.z)-w.floor(q.x,q.z))<.06,'ledge beside the west stair at '+[u,d])
   }
 }
 

@@ -304,10 +304,10 @@ function westLink(m){
 
 function westStair(m,w,x,z,face){
   if(!m.buildingLod)rails(m,x,z);
-  // Inside the existing westStair landing in landmark-floor.js, six
-  // short treads meet three deeper ones on the gentler upper grade.
-  // All nine risers are equal. Set the tops above the high edge of the
-  // ground triangles and allow for the projecting tread caps up close.
+  // Six short treads meet three deeper ones on the gentler upper grade.
+  // All nine risers are equal. hall-steps.js repeats them for the feet.
+  // Set the tops above the high edge of the ground triangles and allow
+  // for the projecting tread caps up close.
   m.at(x,floor,z,angle-PI*.5);
   const cap=m.buildingLod?0:.054;
   steps(m,0,1.372-cap,-6.899,7.116,6,1.722,.948,false,0xc5b8a7);

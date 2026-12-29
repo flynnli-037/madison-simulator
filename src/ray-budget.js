@@ -22,9 +22,10 @@ export class RayBudget{
     this.cameraStill=this.hold>=(software?4:11);
     pos.copy(p);look.copy(camera.quaternion);this.last.fov=camera.fov;
     if(!automatic||software){this.level=2;return}
-    // Avoid reallocating textures for an isolated long frame, pipeline
-    // compilation, a location jump or a suspended tab.
-    if(dt<=.001||dt>.21)return;
+    // Each frame counts once, however long. An isolated long frame, pipeline
+    // compilation, a location jump or a suspended tab cannot reallocate
+    // textures alone.
+    if(dt<=.001)return;
     this.frames++;
     this.debt+=dt>.039?1:dt<.0205?-1:0;
     if(this.frames===52){

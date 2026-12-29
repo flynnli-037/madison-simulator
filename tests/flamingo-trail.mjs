@@ -40,6 +40,8 @@ assert.equal(first.pin,home.id);
 assert(gap(first,home)<12);
 assert(Math.abs(wrap(Math.atan2(first.x-home.x,home.z-first.z)-home.yaw*RAD))<3*RAD);
 assert(gap(FLAMINGOS.at(-1),home)<55);
+const green=FLAMINGOS.find(b=>b.id==='badger');
+assert(green.x<115.56&&gap(green,{x:117.57,z:14.77})<7,'Across the path from Well Red');
 for(const bird of FLAMINGOS){
   const {x,z,yaw,id}=bird;
   assert.match(id,/^[a-z]+(?:-[a-z]+)*$/);
@@ -85,9 +87,10 @@ function follow(from,to){
   state.target={pitch:0,...to};
   const route=atlas.routeTo(state.target,state);
   assert(guide.start(),label);
-  let metres=0,seconds=0;
+  let metres=0,seconds=0,maxZ=-Infinity;
   while(guide.active){
     metres+=guide.tick(.2);
+    maxZ=Math.max(maxZ,state.z);
     seconds+=.2;
     assert(seconds<route.distance+40,label+' stalled');
     assert.equal(world.collide(state.x,state.z,state.mode==='walk'?.219:.302),null,label)
@@ -95,7 +98,15 @@ function follow(from,to){
   assert.equal(guide.reason,'arrived',label);
   assert(gap(state,to)<.015,label+' missed');
   if(to.bird)assert(Math.abs(state.pitch-to.pitch)<.1,label+' look angle');
-  return {metres,seconds}
+  return {metres,seconds,maxZ}
+}
+// Measure the detour from the actual endpoints. The bird by Well Red
+// is now at the east end of Lakefront Green. Going around the buildings
+// would also take us considerably farther south than the lower walk.
+function alongShore(a,b,route){
+  const label=state.mode+' '+a.id+' to '+b.id;
+  assert(route.maxZ<20,label+' left the waterfront at '+route.maxZ);
+  assert(route.metres<gap(a,b)+26,label+' detour of '+(route.metres-gap(a,b))+' m')
 }
 for(const mode of ['walk','bike','recumbent']){
   state.mode=mode;
@@ -108,7 +119,7 @@ for(const mode of ['walk','bike','recumbent']){
     const err=wrap(destination.yaw*RAD-Math.atan2(spot.x-destination.x,destination.z-spot.z));
     assert(Math.abs(err)<.001);
     const route=follow(photo,destination);
-    if(spot.id==='park-street')assert(route.metres<160,'Detour around Memorial Union');
+    if(spot.id==='park-street')alongShore(photo,destination,route);
     if(photo!==pin)follow(pin,destination);
     photo=destination
   }
@@ -153,6 +164,6 @@ for(const mode of ['walk','bike','recumbent']){
   const east=overlook(FLAMINGOS[4],world,mode),landing=overlook(FLAMINGOS[5],world,mode);
   for(const [a,b] of [[east,landing],[landing,east],[pins.get('steps'),landing]]){
     const route=follow(a,b);
-    assert(route.metres<160,'Summer piers blocked the shoreline walk')
+    alongShore(a,b,route)
   }
 }

@@ -197,7 +197,42 @@ try{
   assert(packed.model.opaque.attributes.enclosure.array.some(k=>k>0));
   assert.equal(requests.length,4);
   packed.dispose();stable();
-  console.log(JSON.stringify({draws,shadows,depths,loads:requests.length,lateDecode:true}))
+  // The network is out at the first order. The food in view gets its files
+  // eight seconds later without a new order. A new order does not wait.
+  const clock=performance,contact=MENDOTA_FILES['art/snack/contact.gz'];
+  let ahead=0;
+  globalThis.performance={now:()=>clock.now()+ahead};
+  MENDOTA_FILES['art/snack/contact.gz']='data:';
+  const lost=new Snack(game);
+  lost.hold('globe/chicken');
+  const shade=lost.model.opaque.attributes.enclosure;
+  await waitForArt(5);
+  requests[4].reject(Error('offline'));
+  assert.equal(await lost.ready,false);
+  assert(lost.render(renderer,camera,0));
+  ahead=8000;
+  MENDOTA_FILES['art/snack/contact.gz']=contact;
+  assert(!lost.render(renderer,camera,0,hidden));
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(requests.length,5,'asked too early or out of view');
+  game.force=false;
+  assert(lost.render(renderer,camera,0));assert(lost.render(renderer,camera,0));
+  await waitForArt(6);
+  requests[5].reject(Error('offline'));
+  assert.equal(await lost.ready,false);
+  assert(shade.version>0&&game.force);
+  assert(lost.hold('dottys/wings'));
+  await waitForArt(7);
+  requests[6].resolve();
+  assert(await lost.ready);
+  assert.equal(lost.paint.u.pantry.value.image.src,requests[6].url);
+  ahead=60000;
+  assert(lost.hold('canes/box'));assert(lost.render(renderer,camera,0));
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(requests.length,7);assert.equal(lost.paint.due,Infinity);
+  globalThis.performance=clock;
+  lost.dispose();stable();
+  console.log(JSON.stringify({draws,shadows,depths,loads:requests.length,lateDecode:true,recovered:true}))
 }finally{
   delete globalThis.document;
   delete globalThis.Image;

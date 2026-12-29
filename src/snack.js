@@ -20,9 +20,9 @@ function mesh(name,geometry,paint){
 // the bag or mutate a world pose, so photos and visibility changes are safe.
 export class Snack{
   constructor(game){
-    this.game=game;this.model=null;
-    this.ready=Promise.resolve(false)
+    this.game=game;this.model=null
   }
+  get ready(){return this.paint?.ready??Promise.resolve(false)}
   get active(){return !!this.model}
   // Only the visible serving and its last successful bite leave this view.
   get presence(){return this.active?{kind:this.model.info.kind,bite:this.bite}:undefined}
@@ -44,7 +44,6 @@ export class Snack{
     this.scene=new T.Scene();
     this.rig??=new SnackRig();
     this.paint??=new SnackPaint(this.game,this.rig);
-    this.ready=this.paint.ready;
     const order=this.model=serving(info);
     this.bite=0;
     this.rig.select(info,order.spec,count);
@@ -116,6 +115,6 @@ export class Snack{
   dispose(){
     this.clear();this.paint?.dispose();this.paint=null;
     this.arms?.dispose();this.arms=null;
-    this.scene=null;this.rig=null;this.sound=null;this.ready=Promise.resolve(false)
+    this.scene=null;this.rig=null;this.sound=null
   }
 }

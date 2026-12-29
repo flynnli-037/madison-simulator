@@ -8,7 +8,7 @@ import * as T from 'three';
 import {Campus} from '../src/geo.js';
 import {Player} from '../src/player.js';
 import {Terrace} from '../src/terrace.js';
-import {west,deckLevel,topOfStairs,waterline} from '../src/waterfront.js';
+import {west,deckLevel,topOfStairs,waterline,lowerStart,lowerFlight} from '../src/waterfront.js';
 const data=id=>gunzipSync(readFileSync(new URL('../public/world/'+id+'.gz',import.meta.url)));
 const h=data('height');
 const world=new Campus(JSON.parse(data('campus')),new Int16Array(h.buffer,h.byteOffset,h.length/2));
@@ -45,7 +45,46 @@ near(state.foot,west.top);
 assert.equal(walk('Back to plaza',-12.8,8.2,90,8,7,.167),west.sideCount);
 near(state.foot,topOfStairs);
 walk('West seam',6,4,90,10,9,.001);
-walk('Bandstand',17.3,6.56,90,4,1.5,.161);
+// Stops at the handrail between the lower stairs, which is solid from end
+// to end like the other four. All five are low enough to jump over.
+walk('Bandstand',17.3,6.56,90,4,1.2,.161);
+assert(state.x<18.84);
+for(const x of [10.2,18.84,34.09,46.54,56.25])
+  for(let z=lowerStart(x)-.24;z<lowerStart(x)+lowerFlight.n*lowerFlight.run+.24;z+=.03){
+    assert.equal(world.collide(x,z,.05),'railing');
+    assert(!world.collide(x,z,.05,world.floor(x,z)+1.2),'no jump over the handrail at '+[x,z])
+  }
+// Walk the centre and run near both rails. Check the top tread and
+// the deck separately, then turn around and descend without a jump.
+const stage=(x,z)=>[26.54+x*Math.cos(.129)-z*Math.sin(.129),10.483+x*Math.sin(.129)+z*Math.cos(.129)];
+for(const [s,yaw] of [[-1,97.4],[1,277.4]]){
+  const along=()=>s*((state.x-26.54)*Math.cos(.129)+(state.z-10.483)*Math.sin(.129));
+  for(const v of [.54,1.32,2.1]){
+    const [x,z]=stage(s*7,v);
+    player.relocate({x,z,yaw,pitch:-14});
+    for(const inward of [true,false]){
+      if(!inward)state.yaw=(yaw+180)%360;
+      player.keys.add('KeyW');
+      let tread=inward?3:0;
+      for(let i=0;i<126;i++){
+        const eye=player.eye;
+        player.tick(1/90,v!==1.32);
+        assert(!player.airborne&&Math.abs(player.eye-eye)<.045,'missed a stage step');
+        const u=along();
+        if(tread>=0&&tread<4&&Math.abs(u-(5.15+.301*tread))<.03){
+          assert(Math.abs(state.foot-topOfStairs-(4-tread)*.148)<.04,'stage tread '+tread);
+          tread+=inward?-1:1
+        }
+        if(inward?u<4.4:u>6.6)break
+      }
+      player.stop();
+      assert.equal(tread,inward?-1:4,'cross all four treads');
+      assert(inward?along()<4.4&&player.perched:along()>6.6&&!player.perched);
+      near(state.foot,topOfStairs+(inward?.6:0))
+    }
+  }
+  for(let x=5;x<6.23;x+=.03)for(const v of [.135,2.49])assert.equal(world.collide(...stage(s*x,v),.05,3),'wall')
+}
 walk('East path',66.45,16.1,270,5,4,.012);
 walk('Lower walk',63,7.67,90,27,24,.001);
 walk('Temin approach',-29,-9.64,103,16,14,.01);

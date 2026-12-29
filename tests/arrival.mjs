@@ -102,6 +102,39 @@ for(const q of [0,1,2]){
   stream.clear()
 }
 
+// Travel can move less than a single walking update, even to the other
+// side of a detail boundary. A short jump must schedule the same blocks
+// as a cold start. Distant upgrades behind the camera can still be queued.
+let hops=0,nearUpgrades=0;
+for(const q of [0,1,2]){
+  const stream=new WorldStream(new T.Scene(),world,light,q);
+  stream.walk.update=()=>{};
+  stream.build=j=>stream.active.set(j.id,{lod:j.lod,node:null});
+  for(const a of entries)for(const b of entries){
+    if(a===b||Math.hypot(a.x-b.x,a.z-b.z)>=15)continue;
+    hops++;
+    stream.clear();aim(b);stream.step(b.x,b.z,true,camera);
+    const cold=new Map(stream.active);
+    stream.clear();aim(a);stream.step(a.x,a.z,true,camera);
+    const previous=new Map(stream.active);
+    aim(b);await stream.prime(b.x,b.z,camera);
+    for(const [id,{lod}] of cold){
+      if(!id.startsWith('b'))continue;
+      const old=previous.get(id),now=stream.active.get(id);
+      assert(now,id+' missing after a short hop');
+      if(old?.lod===lod)assert.equal(now,old,id+' unnecessarily rebuilt');
+      if(lod===0){
+        if(old?.lod>0)nearUpgrades++;
+        assert.equal(now.lod,0,id+' late detail on arrival at '+b.id)
+      }
+    }
+    stream.step(b.x,b.z,true,camera);
+    assert.deepEqual(stream.active,cold,a.id+' → '+b.id)
+  }
+  stream.clear()
+}
+assert(nearUpgrades>0,'Cover a short hop across a near building boundary');
+
 // Build the real default architecture. Keep every initial mesh across a
 // stationary reversal and ensure no block is submitted twice.
 const scene=new T.Scene(),stream=new WorldStream(scene,world,light,0);
@@ -133,4 +166,4 @@ for(const j of blocks){
 assert.equal(scene.children.filter(c=>nodes.has(c.name)).length,nodes.size);
 stream.clear();
 assert([...nodes.values()].every(node=>!node.parent));
-console.log({arrivals,blocks:nodes.size,buildings:blocks.reduce((n,j)=>n+j.items.length,0)})
+console.log({arrivals,hops,nearUpgrades,blocks:nodes.size,buildings:blocks.reduce((n,j)=>n+j.items.length,0)})

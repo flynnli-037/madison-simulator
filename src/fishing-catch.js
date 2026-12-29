@@ -57,18 +57,29 @@ export const centimeters=mm=>(mm/10).toFixed(1)+' cm';
 const bell=(x,width)=>Math.exp(-.5*(x/width)**2);
 const {sin,cos}=Math;
 
+// Visibility and feeding use the same moving patches, even between casts.
+export function schoolAt(x,z,time){
+  return clamp(1.3*(.48+.24*sin(x*.224+z*.092+time*.072)+.28*cos(z*.316-time*.104-x*.084))-.25)
+}
+
+// A ledge is part of the lake bed, regardless of which way we cast.
+// Exclude dry neighbours rather than reading a bank as a steep drop.
+function relief(depth,a,b){
+  return Math.max(a>0?Math.abs(a-depth):0,b>0?Math.abs(b-depth):0)
+}
+
 // The soundings describe the basin. Patches of cover, gravel and the
 // schools moving between them are game conditions, not survey records.
 export function waterAt(world,lane,distance,side=0,time=0){
   if(!lane)return null;
   const {x,z}=linePoint(lane,distance,side);
   const depth=lakeDepth(world,x,z);
-  const ahead=lakeDepth(world,x+6*lane.u,z+6*lane.v);
-  const back=lakeDepth(world,x-6*lane.u,z-6*lane.v);
-  const slope=clamp(Math.max(Math.abs(ahead-depth),Math.abs(depth-back))*.96);
+  const dx=relief(depth,lakeDepth(world,x+6,z),lakeDepth(world,x-6,z));
+  const dz=relief(depth,lakeDepth(world,x,z+6),lakeDepth(world,x,z-6));
+  const slope=clamp(Math.hypot(dx,dz)*.96);
   const patch=.5+.25*sin(x*.127-z*.194+.6)+.25*cos(z*.112+x*.068+2.1);
   const cover=bell(depth-1.4,1.64)*(.16+.84*patch);
-  const school=clamp(1.3*(.48+.24*sin(x*.224+z*.092+time*.072)+.28*cos(z*.316-time*.104-x*.084))-.25);
+  const school=schoolAt(x,z,time);
   const rock=clamp(.2+.36*cos(z*.096-x*.14)+slope*.54);
   const name=depth>9?'Open basin':slope>.76&&depth>1.3?'Drop-off':depth<.48?'Shallows':
     cover>.6?'Weed line':rock>.59?'Gravel bar':depth<2.75?'Shallow shelf':depth<5.8?'Outer shoal':'Deep shelf';
@@ -173,12 +184,12 @@ export class AnglerLog{
     }catch{this.storage=null}
   }
   select(lure){this.lure=lure;this.write()}
-  landed(catchInfo){
+  landed(catchInfo,lure=this.lure){
     const id=catchInfo.species.id;
     const entry=this.entries[id]||{count:0,mm:0};
     catchInfo.best=catchInfo.mm>entry.mm;
     if(catchInfo.best){
-      entry.mm=catchInfo.mm;entry.lure=this.lure.id;entry.note=readNote(catchInfo.note)
+      entry.mm=catchInfo.mm;entry.lure=lure.id;entry.note=readNote(catchInfo.note)
     }
     entry.count++;
     this.entries[id]=entry;this.total++;

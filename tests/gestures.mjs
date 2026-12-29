@@ -5,6 +5,7 @@ import {chromium} from 'playwright';
 const fixture=`
 import '/src/style.css';
 import '/src/hud.css';
+import '/src/activities.css';
 import '/src/panels.css';
 import '/src/atlas.css';
 import '/src/room-ui.css';
@@ -61,6 +62,19 @@ try{
               const o=el.getBoundingClientRect();
               if(o.width&&r.right>o.left&&r.left<o.right&&r.top<o.bottom&&r.bottom>o.top)
                 issues.push([el.id||el.dataset.do||el.className,route,reply]);
+            }
+          }
+          const play=document.getElementById('games-button');
+          const box=play.getBoundingClientRect();
+          if(!route&&!reply&&innerHeight>=450&&!box.width)issues.push('games hidden');
+          if(box.width){
+            const at=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+            if(!play.contains(at)||box.width<44||box.height<44)issues.push('games blocked');
+            for(const el of document.querySelectorAll('#tools,#hud button,#nav,#compass,.location')){
+              if(el===play)continue;
+              const o=el.getBoundingClientRect();
+              if(o.width&&box.right>o.left&&box.left<o.right&&box.top<o.bottom&&box.bottom>o.top)
+                issues.push(['games',el.id||el.dataset.do||el.className,route,reply])
             }
           }
           g.clearReply();

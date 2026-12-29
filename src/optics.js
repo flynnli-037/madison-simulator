@@ -133,7 +133,7 @@ uniform sampler2D lightField;
   uniform float localStrength;
 #endif
 uniform vec2 pitch;
-uniform float frameTime,exposure,afternoon;
+uniform float frameTime,exposure,afternoon,spatialWeight;
 vec3 tone(vec3 c){
   // The meter brightens shade on wooded paths. Compress highlights
   // per channel so the white sails and sunlit sky retain their shape.
@@ -160,9 +160,33 @@ vec3 lowpass(vec2 v){
   vec3 c=texture2D(colorBuffer,v+vec2(0.,pixel.y)).rgb;
   vec3 d=texture2D(colorBuffer,v-vec2(0.,pixel.y)).rgb;
   vec3 av=(a+b+c+d)*.25;
-  float contrast=max(abs(luma(a-b)),abs(luma(c-d)));
-  float edge=smoothstep(.15,.52,contrast);
-  return mix(clamp(color+(color-av)*.132,vec3(.0),vec3(3.28)),mix(color,av,quality>.5?.119:.286),edge);
+  // The two sky samples next to a wire can agree even though its
+  // center is dark. Include a color difference for red and green leaves
+  // that happen to have nearly equal luminance.
+  vec3 delta=color-av;
+  vec3 difference=abs(delta);
+  float ridge=max(abs(luma(delta)),.29*max(difference.x,max(difference.y,difference.z)));
+  float across=max(abs(luma(a-b)),abs(luma(c-d)));
+  // Accumulated frames and photos resolve energy later. Keep fine
+  // texture here and avoid sharpening isolated points into glints.
+  if(spatialWeight==0.){
+    float edge=smoothstep(.15,.52,max(across,ridge));
+    return clamp(color+delta*mix(.132,-.096,edge),vec3(.0),vec3(3.28));
+  }
+  // On a single exposure, distinguish the quarter-step residual of a
+  // clean edge from a diagonal corner or an isolated sample. Keep at
+  // least half the central weight so a checkerboard cannot flip polarity.
+  float contrast=max(across,2.*ridge);
+  float shape=ridge/max(.03,ridge+.25*across);
+  float weight=smoothstep(.027,.147,contrast);
+  float amount=spatialWeight*(.105+.395*smoothstep(.426,.81,shape));
+  // Recover some brightness from narrow highlights without spreading
+  // the full radiance of the sky across a dark silhouette.
+  vec3 energy=.25*(a*a+b*b+c*c+d*d);
+  vec3 rms=sqrt(mix(color*color,energy,amount));
+  vec3 filtered=mix(mix(color,av,amount),rms,.665);
+  vec3 detail=color+clamp(delta*.064,vec3(-.008),vec3(.008));
+  return clamp(mix(detail,filtered,weight),vec3(.0),vec3(3.28));
 }
 void main(){
   vec2 v=st;
@@ -232,7 +256,7 @@ export class Optics{
       keyInEye:{value:new T.Vector3()},afternoon:{value:0},
       quality:{value:1},pixel:{value:new T.Vector2()},pitch:{value:new T.Vector2()},
       plane:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},clip:{value:new T.Vector2()},
-      frameTime:{value:0},exposure:{value:1},
+      frameTime:{value:0},exposure:{value:1},spatialWeight:{value:0},
       focusPoint:{value:new T.Vector2(.5,.5)},photoTaps:{value:22}
     };
     this.temporal=new Temporal(this.u);
@@ -321,6 +345,10 @@ export class Optics{
     this.targets(r.domElement.width,r.domElement.height,q);
     this.temporal.start(cam,this.image.width,this.image.height,still);
     u.frameTime.value=time;u.quality.value=q;
+    // Frames with no history, sample coverage or photo exposures need
+    // a spatial resolve. A new history gets a lighter seed for detail.
+    const single=still<0&&!this.capturing&&!this.samples&&!u.historyMix.value;
+    u.spatialWeight.value=single?(this.history?.76:1):0;
     const p=cam.projectionMatrix.elements;
     u.plane.value.set(1./p[0],1./p[5]);u.clip.value.set(cam.near,cam.far);
     const t=u.sunUV.value.copy(this.sun).transformDirection(cam.matrixWorldInverse);

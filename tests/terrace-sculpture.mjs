@@ -22,17 +22,36 @@ const w=new Campus(JSON.parse(load('campus')),new Int16Array(h.buffer,h.byteOffs
 const scene=new T.Scene(),light={solid:new T.ShaderMaterial(),u:{},compact:true};
 const terrace=new Terrace(scene,w,light),root=terrace.root;
 const art=root.getObjectByName('Alumni Park sculpture'),g=art.geometry;
-assert.equal(art.material,light.solid);
+assert(art.material.isShaderMaterial&&!art.material.transparent);
+assert.equal(art.material.uniforms,light.u);
 assert(art.frustumCulled&&g.boundingSphere.radius<1.5);
-assert.equal(w.collide(92,12.5),'monument');
-assert.equal(w.solid.get(92,12.5).filter(o=>o.type==='monument'&&o.x===92&&o.z===12.5).length,1);
+// Check the mapped point independently of the model's placement.
+const east=117.57,south=14.77;
+assert.notEqual(w.collide(92,12.5),'monument');
+assert.equal(w.collide(east,south),'monument');
+assert.equal(w.solid.get(east,south).filter(o=>o.type==='monument'&&o.x===east&&o.z===south).length,1);
+assert(Math.hypot(g.boundingSphere.center.x-east,g.boundingSphere.center.z-south)<.4);
+assert.equal(w.collide(115.56,15.63,.46),null,'Approach from the lakeside path');
 const triangles=g.index.count/3;
-assert.equal(triangles,8236);
+// Allow the sculpted face, folded sleeves and book bindings, but keep
+// the statue indexed, within its culling volume, in a single draw call.
+assert(triangles>0&&triangles<=16384);
+assert.equal(g.groups.length,0);
+const v=new T.Vector3();
+for(const attr of Object.values(g.attributes)){
+  assert.equal(attr.count,g.attributes.position.count);
+  assert(attr.array.every(Number.isFinite))
+}
+for(let i=0;i<g.attributes.position.count;i++){
+  assert(g.boundingSphere.distanceToPoint(v.fromBufferAttribute(g.attributes.position,i))<1e-5);
+  assert(Math.abs(v.fromBufferAttribute(g.attributes.normal,i).length()-1)<1e-4)
+}
+assert(g.index.array.every(i=>i<g.attributes.position.count));
 function submitted(camera){
   if(!root.visible)return [];
   camera.updateMatrixWorld();
   const f=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  return root.children.filter(o=>o.visible&&o.material===light.solid&&camera.layers.test(o.layers)&&f.intersectsObject(o))
+  return root.children.filter(o=>o.visible&&(o.material===light.solid||o.material===art.material)&&camera.layers.test(o.layers)&&f.intersectsObject(o))
 }
 const phone=new T.PerspectiveCamera(77,390/812,.065,11200);
 const {x,z,pitch,yaw}=PLACES.find(p=>p.id==='terrace');
@@ -45,7 +64,7 @@ assert.equal(start.length,1);
 assert(!start.includes(art));
 // No duplicate vertices left in the stage and seat wall mesh.
 const p=start[0].geometry.attributes.position;
-for(let i=0;i<p.count;i++)assert(Math.hypot(p.getX(i)-92,p.getZ(i)-12.5)>1);
+for(let i=0;i<p.count;i++)assert(Math.hypot(p.getX(i)-east,p.getZ(i)-south)>1);
 phone.fov=10;phone.updateProjectionMatrix();phone.lookAt(g.boundingSphere.center);
 const photo=submitted(phone);
 assert(photo.includes(art),'Full sculpture in a telephoto view');
@@ -57,22 +76,23 @@ function collect(){
   return nearbyGeometry({scene,light,terrace,lake:{}},phone.position,32,known)
 }
 assert(!collect().keys.includes(g.id),'Distant compact ray field skips the sculpture');
-terrace.update(90,7);
-phone.position.set(90,w.floor(90,7)+1.71,7);
-phone.lookAt(90,phone.position.y,-20);
+terrace.update(115,9);
+phone.position.set(115,w.floor(115,9)+1.71,9);
+phone.lookAt(115,phone.position.y,-20);
 assert(!submitted(phone).includes(art));
 // Facing away must still allow the sculpture to cast shadows and
 // appear in the reflection of a nearby window.
 const shadow=new T.OrthographicCamera(-36,36,36,-36,1,270);
 shadow.layers.set(1);
 for(const sun of [[.654203,.601815,.458079],[-.863976,.275637,.421389]]){
-  followSun(shadow,{width:1536,height:1536},new T.Vector3(...sun).normalize(),90,0,9,140);
+  followSun(shadow,{width:1536,height:1536},new T.Vector3(...sun).normalize(),115,0,9,140);
   assert(submitted(shadow).includes(art))
 }
 const {added,bytes}=collect();
+assert(bytes<448*1024,'Budget for a single local ray copy');
 assert.equal(added.length,1);assert.equal(added[0].id,g.id);
 assert.equal(added[0].kind,'solid');
 assert(buildField(added,phone.position.toArray(),24000,32).histogram.solid>0);
-terrace.update(-500,50);terrace.update(90,7);
+terrace.update(-500,50);terrace.update(115,9);
 assert(root.visible&&art.visible&&art.parent===root&&art.geometry===g);
 console.log({culledAtStart:triangles,extraCallsInView:photo.length-start.length,rayBytesSkippedAtStart:bytes});

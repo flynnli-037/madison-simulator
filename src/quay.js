@@ -5,6 +5,7 @@ import {random,PI} from './geo.js';
 import {waterline,deckLevel,topOfStairs,lowerStart,lowerFlight,seats,stepRun,
   flights,center,stageRadius,arc,west,sideStairs} from './waterfront.js';
 import {common,relief,material,objVert} from './light.js';
+import {landingEdges,parkStart} from './quay-grade.js';
 
 // Lake-facing stone darkens where it is regularly wet. Give the cut blocks
 // independent end joints, beveled nosing and a narrow shadow at the rear.
@@ -20,7 +21,8 @@ void main(){
   vec3 N=normalize(vN),V=normalize(cameraPosition-vP);
   vec2 p=vP.xz;
   float id=floor(vTile+.5);
-  float tile=dot(p,vec2(.98116,.19318));
+  // The cut ends run north-south, perpendicular to the long risers.
+  float tile=id==4.&&abs(N.z)<.0001?p.y:dot(p,vec2(.98116,.19318));
   float ripple=tex(31.,p*.159+vP.y*.077).r-.5;
   float value=1.;
   vec3 col;
@@ -93,12 +95,12 @@ void main(){
 
 const up=[0,1,0];
 function horizontal(b,x,X,z,Z,c,C,y,k,kind=3){
-  b.quad([x,y,z],[X,y,Z],[X,y,C],[x,y,c],k,kind,1,1,0,0,up)
+  b.span([x,y,z],[X,y,Z],[X,y,C],[x,y,c],k,kind,1,1,0,0,up)
 }
 function face(b,x,X,z,Z,lo,hi,k,kind=4,u=0,width=1){
   const h=.011,zn=unit([Z-z,0,x-X]);
   b.quad([x,lo,z],[X,lo,Z],[X,hi-h,Z],[x,hi-h,z],k,kind,width,1,u,0,zn);
-  b.quad([x,hi-h,z],[X,hi-h,Z],[X,hi,Z+h],[x,hi,z+h],
+  b.span([x,hi-h,z],[X,hi-h,Z],[X,hi,Z+h],[x,hi,z+h],
     shade(k,1.097),kind,width,1,u,0,unit([zn[0],1.07,zn[2]]));
 }
 function stair(b,x,X,z,Z,y,top,count,run,k){
@@ -155,7 +157,7 @@ function pavingSection(b,x,X,r){
     stair(b,x,X,north,north,deckLevel,landing,n,run,stone);
     horizontal(b,x,X,north+n*run,north+n*run,upper,upper,landing,0xffffff);
     stair(b,x,X,upper,upper,landing,top,n,run,stone);
-    horizontal(b,x,X,upper+n*run,upper+n*run,40.01,40.01,top,0xffffff);
+    horizontal(b,x,X,upper+n*run,upper+n*run,40,40,top,0xffffff);
     return
   }
   const curved=plaza&&Math.abs(mid-center)<stageRadius;
@@ -163,7 +165,7 @@ function pavingSection(b,x,X,r){
   let y=topOfStairs,start=flights[0].z,end=start;
   if(curved)stageApron(b,x,X);
   else{
-    const a=plaza?lowerStart(x):10.22,c=plaza?lowerStart(X):10.22;
+    const a=plaza?lowerStart(x):parkStart,c=plaza?lowerStart(X):parkStart;
     horizontal(b,x,X,z+stepRun*3+.011,Z+stepRun*3+.011,a,c,deckLevel,white);
     if(!plaza)return;
     const {n,run}=lowerFlight;
@@ -181,21 +183,57 @@ function pavingSection(b,x,X,r){
     stair(b,x,X,f.z,f.z,y,f.top,f.n,f.run,stone);
     start=end=f.z+f.n*f.run;y=f.top
   }
-  horizontal(b,x,X,start,end,40.01,40.01,4.26,white);
+  horizontal(b,x,X,start,end,40,40,4.26,white);
 }
-// The return walls seal the edge of each landing at a change of grade.
-function returnWall(b,w,x,z,Z){
-  const n=Math.ceil((Z-z)/.12);
-  for(let i=0;i<n;i++){
-    const a=z+(Z-z)*i/n,c=z+(Z-z)*(i+1)/n;
-    const l=w.altitude(x-.008,(a+c)*.5),r=w.altitude(x+.008,(a+c)*.5);
-    if(Math.abs(l-r)<.005)continue;
-    const lo=Math.min(l,r)-.045,hi=Math.max(l,r);
-    b.quad([x,lo,a],[x,lo,c],[x,hi,c],[x,hi,a],0xddd9cc,4,1,1,0,0,[l>r?1:-1,0,0])
+// Collect the actual ends of each tread, bevel and landing where they
+// meet another flight or the sloping approach. The bandstand's curved
+// edge in particular cannot be reconstructed by offset height samples.
+class Quay extends Batch{
+  joins=new Map([west.edge,west.corner,center-stageRadius,center+stageRadius,64,144]
+    .map(x=>[x,{left:[],right:[]}]));
+  span(a,b,c,d,...style){
+    this.joins.get(a[0])?.right.push([a,d]);
+    this.joins.get(b[0])?.left.push([b,c]);
+    this.quad(a,b,c,d,...style)
+  }
+  close(w){
+    for(const line of landingEdges(w)){
+      const x=line[0][0],join=this.joins.get(x);
+      const side=x===west.edge?join.left:join.right;
+      for(let k=1;k<line.length;k++)side.push([line[k-1],line[k]])
+    }
+    const at=(a,b,z)=>a[1]+(b[1]-a[1])*(z-a[2])/(b[2]-a[2]);
+    for(const [x,{left,right}] of this.joins){
+      let i=0,j=0;
+      while(i<left.length&&j<right.length){
+        const [a,b]=left[i],[c,d]=right[j];
+        const z=Math.max(a[2],c[2]),Z=Math.min(b[2],d[2]);
+        if(Z>z+.000001)this.wall(x,z,Z,at(a,b,z),at(a,b,Z),at(c,d,z),at(c,d,Z));
+        if(b[2]<=d[2])i++;
+        if(d[2]<=b[2])j++
+      }
+    }
+    this.joins.clear()
+  }
+  wall(x,z,Z,l,L,r,R){
+    const a=l-r,b=L-R;
+    if(Math.max(Math.abs(a),Math.abs(b))<.000001)return;
+    // The approach crosses a step midway through each horizontal face.
+    // Split there to keep the triangle on the exposed side in both halves.
+    if(a*b<0){
+      const t=a/(a-b),middle=z+t*(Z-z),y=l+t*(L-l);
+      this.wall(x,z,middle,l,y,r,y);
+      this.wall(x,middle,Z,y,L,y,R);
+      return
+    }
+    const joint=Z-z>.05;
+    this.quad([x,Math.min(l,r)-.004,z],[x,Math.min(L,R)-.004,Z],
+      [x,Math.max(L,R),Z],[x,Math.max(l,r),z],
+      0xddd9cc,4,joint?1:0,1,joint?0:.5,0,[a+b>0?1:-1,0,0])
   }
 }
 export function shorePaving(group,w,light){
-  const b=new Batch(),r=random(8473);
+  const b=new Quay(),r=random(8473);
   const xs=[west.edge,west.corner,west.join,8,center-stageRadius,center+stageRadius,55.7,64,66.4,83.4,95.1,114.5,124.9,140.8,144];
   for(let j=1;j<xs.length;j++){
     const a=xs[j-1],d=xs[j]-a;
@@ -204,14 +242,10 @@ export function shorePaving(group,w,light){
     // Preserve the seed sequence for every block east of the bandstand.
     if(a===center-stageRadius)for(let i=count;i<arcSegments;i++)r()
   }
-  returnWall(b,w,64,waterline(64),40);
-  returnWall(b,w,144,waterline(144),waterline(144)+9);
-  returnWall(b,w,west.edge,waterline(west.edge),9);
-  returnWall(b,w,west.corner,west.north,40);
+  b.close(w);
   const rails=new Batch();
   westAccess(b,rails,w);
   for(const x of [center-stageRadius,center+stageRadius]){
-    returnWall(b,w,x,lowerStart(x),lowerStart(x)+4.5);
     // A crosswise jump through the stage cheek can span several risers.
     for(let z=lowerStart(x)+.04;z<arc(x)+.2;z+=.126)w.circle(x,z,.061,'railing')
   }

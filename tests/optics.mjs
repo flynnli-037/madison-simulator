@@ -1,0 +1,125 @@
+// One pixel per neighborhood, using the actual outdoor finish shader.
+// This probe needs WebGL 2 but no Vite server, world assets or GPU timers.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {Matrix4,PerspectiveCamera,Vector3} from 'three';
+import {Optics} from '../src/optics.js';
+
+// Exercise the real history and target changes without uploading a campus.
+const renderer={domElement:{width:320,height:180},setRenderTarget(){},render(){}};
+const camera=new PerspectiveCamera(65,16/9,.1,500);
+const optics=new Optics(renderer,new Vector3(0,1,0),false,false,{u:{sunVP:{value:new Matrix4()}}});
+optics.reflections.render=optics.rays.render=()=>{};
+const frame=(q,still)=>{
+  optics.render(null,camera,0,q,still);
+  return optics.u.spatialWeight.value
+};
+const full=frame(0),seed=frame(1),resolved=frame(1);
+assert.equal(full,1);assert.equal(resolved,0);assert(seed>0&&seed<1);
+camera.position.x+=40;camera.updateMatrixWorld();
+assert.equal(frame(1),seed);
+assert.equal(frame(1),resolved);
+assert.equal(frame(2),resolved,'4x MSAA has its own sample coverage');
+optics.compact=true;
+assert.equal(frame(2),seed,'High on a compact device without MSAA');
+assert.equal(frame(1,0),resolved,'First of four still exposures');
+assert.equal(frame(1,1),resolved);
+optics.autoAA=true;
+assert.equal(frame(0),seed);assert.equal(frame(0),resolved);
+optics.autoAA=false;
+assert.equal(frame(0),full);assert.equal(frame(0),full);
+optics.capturing=true;
+assert.equal(frame(0),resolved);
+
+
+const src=optics.final.fragmentShader;
+const luma=src.match(/float luma\([^}]*\}/)[0];
+const filter=src.slice(src.indexOf('vec3 lowpass('),src.lastIndexOf('void main(){'));
+assert(optics.localFinish.fragmentShader.includes(filter));
+assert.equal(filter.match(/texture2D\(colorBuffer,/g).length,5);
+
+// Each sample is center, west, east, north, south. The last pair of colors
+// have almost identical luminance despite the hue change.
+const red=[.785,.166,.126],green=[.174,.378,.272];
+const samples={
+  flat:[.45,.45,.45,.45,.45],detail:[.46,.45,.45,.45,.45],
+  ramp:[.5,.32,.68,.5,.5],sun:[1.42,1.42,1.42,1.42,1.42],
+  bright:[.92,.13,.13,.13,.13],dark:[.13,.92,.92,.92,.92],
+  wire:[.1,.8,.8,.1,.1],line:[.1,.1,.1,.8,.8],
+  edge:[.1,.1,.8,.1,.1],corner:[.1,.8,.1,.8,.1],
+  tint:[red,green,green,green,green]
+};
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',
+  args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--ignore-gpu-blocklist']});
+try{
+  const page=await browser.newPage();
+  const rows=await page.evaluate(({samples,filter,luma,weights})=>{
+    const cells=Object.values(samples),n=cells.length,canvas=document.createElement('canvas');
+    canvas.width=n;canvas.height=1;
+    const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
+    const program=gl.createProgram();
+    function attach(type,code){
+      const shader=gl.createShader(type);gl.shaderSource(shader,code);gl.compileShader(shader);
+      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program,shader)
+    }
+    attach(gl.VERTEX_SHADER,`#version 300 es
+      void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`);
+    attach(gl.FRAGMENT_SHADER,`#version 300 es
+      precision highp float;
+      #define texture2D texture
+      uniform highp sampler2D colorBuffer;
+      uniform vec2 pixel;
+      uniform float spatialWeight;
+      out vec4 answer;
+      ${luma}
+      ${filter}
+      void main(){
+        vec2 p=vec2(gl_FragCoord.x*3.*pixel.x,.5);
+        float scale=texture2D(colorBuffer,p).r>1.?.25:1.;
+        answer=vec4(scale*lowpass(p),1.);
+      }`);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);gl.disable(gl.DITHER);
+    const width=3*n,data=new Float32Array(width*3*4);
+    cells.forEach((values,j)=>{
+      const center=width+j*3+1;
+      const at=[center,center-1,center+1,center+width,center-width];
+      values.forEach((v,k)=>data.set(Array.isArray(v)?v:[v,v,v],at[k]*4))
+    });
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for(const kind of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,kind,gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,width,3,0,gl.RGBA,gl.FLOAT,data);
+    const loc=k=>gl.getUniformLocation(program,k);
+    gl.uniform2f(loc('pixel'),1/width,1/3);
+    function run(weight){
+      gl.uniform1f(loc('spatialWeight'),weight);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      const out=new Uint8Array(n*4);
+      gl.readPixels(0,0,n,1,gl.RGBA,gl.UNSIGNED_BYTE,out);
+      if(gl.getError())throw Error('Failed to sample outdoor reconstruction');
+      return Object.fromEntries(Object.keys(samples).map((name,i)=>[name,
+        name==='tint'?Array.from(out.slice(i*4,i*4+3)):out[i*4]]))
+    }
+    return weights.map(run)
+  },{samples,filter,luma,weights:[full,seed,resolved]});
+  const [single,arrival,accumulated]=rows;
+  const near=(v,expected)=>assert(Math.abs(v-expected)<=1.5,v+' vs '+expected);
+  for(const r of rows){
+    near(r.flat,.45*255);near(r.sun,1.42*255/4);near(r.ramp,.5*255);
+    assert(r.detail>r.flat&&r.detail-r.flat<=4);
+    near(r.line,r.wire)
+  }
+  // The two endpoints of a narrow post may agree, while both differ
+  // sharply from its center. Sharpening this case exaggerates glitter.
+  assert(single.dark>110&&single.bright<195&&single.dark<=single.bright+1);
+  assert(single.edge<single.corner&&single.edge<single.wire&&single.edge<49);
+  assert(single.tint[0]>single.tint[1]&&single.tint[0]<184&&single.tint[1]>47);
+  assert(arrival.bright>single.bright&&arrival.bright<accumulated.bright);
+  assert(arrival.dark<single.dark&&arrival.dark>accumulated.dark);
+  assert(accumulated.bright>single.bright+26&&accumulated.dark<single.dark-26);
+  assert(accumulated.wire<single.wire-12);
+  assert(accumulated.bright<=236&&accumulated.dark>=32,'A subpixel point should never be sharpened');
+  console.log('Checked',Object.keys(samples).length,'neighborhoods at three reconstruction settings.')
+}finally{await browser.close()}

@@ -76,6 +76,7 @@ function configure(texture){
 
 export class SnackPaint{
   constructor(game,rig){
+    this.game=game;
     const swatch=game.kayak?.mat?.uniforms?.swatch?.value;
     this.ownSwatch=swatch?null:clothSwatch();
     this.size=game.software||game.compact?256:448;
@@ -95,31 +96,46 @@ export class SnackPaint{
     this.paint=material(this.u,vertex,solid);
     this.depth=material(this.u,vertex,'void main(){gl_FragColor=vec4(0.);}',
       {defines:{PORTION_SHADOW:1},colorWrite:false});
-    // The small neutral texture keeps an unresolved network request from
-    // hiding a purchase. One map serves all the ingredients across orders.
-    const art=typeof Image==='undefined'?null:getImage('snack/pantry').catch(()=>null);
-    const contacts=typeof document==='undefined'?null:
-      unpack('snack/contact','art').then(contactTable).catch(()=>null);
+    this.load()
+  }
+  // The small neutral texture keeps an unresolved network request from
+  // hiding a purchase. One map serves all the ingredients across orders.
+  // A file that got lost is asked for again with the next order, or after
+  // eight seconds while the food is in view.
+  load(){
+    const {u,game}=this;
+    let lost=false;
+    const miss=()=>{lost=true;return null};
+    this.due=Infinity;
+    const art=this.painted||typeof Image==='undefined'?null:getImage('snack/pantry').catch(miss);
+    const contacts=this.contact||typeof document==='undefined'?null:
+      unpack('snack/contact','art').then(contactTable).catch(miss);
     this.ready=Promise.all([art,contacts]).then(([image,field])=>{
       if(this.disposed)return false;
-      this.contact=field;
-      if(this.current)field?.(this.current);
+      if(lost)this.due=performance.now()+8000;
+      if(field){
+        this.contact=field;
+        if(this.current)field(this.current)
+      }
       if(image){
-        this.u.pantry.value=configure(new T.Texture(image));
-        interim.dispose()
+        u.pantry.value.dispose();
+        u.pantry.value=configure(new T.Texture(image));
+        this.painted=true
       }
       if(this.current&&(image||field))game.force=true;
-      return !!image
+      return !!this.painted
     })
   }
   hold(order){
-    this.current=order;this.contact?.(order)
+    this.current=order;this.contact?.(order);
+    if(this.due<Infinity)this.load()
   }
   transparent(){
     return this.glass??=material(this.u,vertex,clear,
       {transparent:true,forceSinglePass:true,depthWrite:false})
   }
   update(game,view,rig,indoor,frozen){
+    if(performance.now()>=this.due)this.load();
     const {u}=this,{info,spec}=rig;
     u.eyePose.value.copy(view.matrixWorld);
     if(indoor)u.lamp.value.copy(warm);

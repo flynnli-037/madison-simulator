@@ -28,6 +28,14 @@ export function preparePiers(w){
   w.octoberPier=[[144.3,-40.8,151.6,-40.6,151.38,-32.27,146.8,-32.4,
     145.9,-.8,148.4,-.7,148.3,3.1,140.8,2.9,140.9,-1.1,143.2,-1]];
   w.mooredPier=original[0];
+  // Three survey samples rise through the permanent Goodspeed landing.
+  // At z=2, 82 cm allows the bank to reach the 89 cm path at z=4
+  // while staying below the 86 cm deck through its angled edge at z≈3.
+  const [x0,z0]=w.bounds;
+  for(let x=144;x<=148;x+=2){
+    const i=((2-z0)*w.cols+x-x0)/2;
+    w.elevation[i]=Math.min(w.elevation[i],82)
+  }
   // At Porter the mapped board ends stop on the bank, just short of
   // the ground survey's steep shoreline break. Carry both approaches up
   // to the .86 m contour. The surface, map and navigation share this rim.
@@ -152,6 +160,8 @@ export function waterfrontHeight(x,z,raw){
   return park(x,z,raw)
 }
 export function isShore(x,z){
+  // Keep the full spread of lawn clumps outside the pier apron too.
+  if(x>144&&x<=149&&z>=-1&&z<=3.7)return true;
   return x>=-24&&x<=144&&z>=-20&&z<=(x>64?10.22:40)
 }
 export function onTread(x,z){

@@ -13,6 +13,9 @@
 .outing+.outing{margin-top:21px}
 .outing h3{margin:0 0 8px;color:#854120;font-size:12px;font-weight:760;letter-spacing:.105em;text-transform:uppercase}
 .outing>div{display:grid;gap:11px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:631px){
+  .outing:first-of-type>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .outing button{
   border:1px solid #472e1b26;overflow:hidden;display:block;border-radius:13px;
   text-align:left;background:#fffcf7;line-height:1.21
@@ -66,4 +69,82 @@
 @media(min-width:850px) and (min-height:845px){
   .outing img{height:min(10vh,108px)}
   .outing+.outing{margin-top:15px}
+}
+
+#title .links [data-do=activities]{
+  background:var(--sun);color:#342717;font-weight:760;text-shadow:none;
+  min-height:44px;border-color:#ffe6a4
+}
+#title .links [data-do=activities] svg{color:inherit}
+#title .links [data-do=activities]:hover{color:#181007;background:#ffdc96}
+#featured{display:none;text-align:left}
+#featured h2{
+  display:flex;align-items:center;gap:13px;text-transform:uppercase;color:#ffe3ab;
+  font:750 11px/1 'DM Sans Variable',Arial,sans-serif;letter-spacing:.15em;
+  text-shadow:0 1px 5px #271507;margin:0 0 10px
+}
+#featured h2:after{content:"";height:1px;background:#fff2cd64;flex:1}
+#featured>div{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#featured button{
+  display:block;border-radius:12px;isolation:isolate;position:relative;overflow:hidden;
+  height:clamp(72px,10.3vh,96px);border:1px solid #ffffff69;background:#412a1d;
+  box-shadow:0 2px 9px #27110536;transition:border-color .2s,transform .2s
+}
+#featured img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;z-index:-2}
+#featured button::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(0deg,#130c06f5,rgba(19,12,6,.61) 28%,transparent 68%)
+}
+#featured button:hover,#featured button:focus-visible{border-color:#ffde9e;transform:translateY(-3px)}
+#featured span{position:absolute;inset:auto 1px 6px;font-size:14px;letter-spacing:-.02em;color:#fff9ed;font-weight:700;line-height:1.2}
+@media(min-width:751px) and (min-height:698px){
+  #featured:not([hidden]){display:block;margin-top:9px}
+}
+@media(min-width:661px) and (max-width:750px) and (min-height:741px),
+ (max-width:660px) and (min-height:610px) and (orientation:portrait){
+  #featured:not([hidden]){display:block;margin-top:3px}
+  #featured button{height:65px}
+  #featured span{font-size:13px;bottom:5px}
+  #featured>div{gap:6px}
+}
+@media(max-width:660px) and (orientation:portrait) and (min-height:610px){
+  #where{background:rgba(35,22,13,.59);padding-inline:10px;border-radius:18px}
+  #featured>div{gap:5px}
+}
+@media(max-width:660px) and (orientation:portrait) and (min-height:610px) and (max-height:715px){
+  #featured h2{font-size:10px;margin-bottom:5px}
+  #featured button{height:52px}
+  #featured span{bottom:4px}
+}
+@media(max-width:386px),(min-width:661px) and (max-width:750px){
+  #featured span{font-size:12px}
+}
+@media(max-width:349px){
+  #featured span{font-size:11px}
+}
+#games-button{
+  position:absolute;right:calc(var(--edge) + 124px);top:calc(var(--top) + 57px);
+  border-radius:24px;padding:0 15px;gap:7px;height:44px;color:#332316;
+  font-weight:750;background:var(--sun);border-color:#ffdb9b;font-size:14px;z-index:2
+}
+#games-button svg{width:21px;height:21px}
+#hud #games-button:hover{background:#ffdb97}
+@media(min-width:751px) and (min-height:571px){
+  #hud:has(#gesture-button.reply) #games-button{right:calc(var(--edge) + 144px)}
+}
+#hud:is(.flying,.fishing,.sail) #games-button{display:none}
+@media(max-width:969px){#hud:has(#nav:not([hidden])) #games-button{display:none}}
+@media(max-width:750px),(max-height:570px){
+  #games-button{right:calc(var(--edge) + 52px);top:calc(var(--top) + 50px);padding-inline:12px}
+  #hud:has(#gesture-button.reply) #games-button{display:none}
+}
+@media(max-width:665px){
+  #hud :is(#gesture-button,#games-button){top:calc(var(--top) + 59px)}
+}
+@media(max-width:360px),(max-height:445px){
+  #games-button{width:44px;padding:0}
+  #games-button span{display:none}
+}
+@media(max-height:379px),(max-width:465px) and (max-height:449px){
+  #games-button{display:none}
 }

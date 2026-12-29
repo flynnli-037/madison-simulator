@@ -17,7 +17,7 @@ try{
     await key('m');
     await click('[data-place=mendota]');await click('[data-action=travel]');
     await page.waitForSelector('#hud:visible');
-    await page.waitForFunction(()=>document.getElementById('area').textContent==='Lake Mendota');
+    await page.waitForFunction(()=>document.getElementById('area').textContent==='Goodspeed Family Pier');
     await shot(active?'august-docks':'october-docks');
     await key('m');await click('[data-place=steps]');await click('[data-action=route]');
     await page.waitForSelector('#nav:visible');

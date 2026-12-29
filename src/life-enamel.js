@@ -163,6 +163,9 @@ void main(){
   gl_FragColor=vec4(fogged(result,vP),1.);
 }`;
 
+// World to view first. In the other order, depths far from the middle of the map are
+// centimeters off, and the white of a stop sign shows through its red face.
+const vert=objVert.replace('projectionMatrix*viewMatrix*p','projectionMatrix*(viewMatrix*p)');
 export function finish(light){
-  return material({...light.u,wisconsin:{value:plates()},campusSignals:{value:new T.Vector4()}},objVert,frag)
+  return material({...light.u,wisconsin:{value:plates()},campusSignals:{value:new T.Vector4()}},vert,frag)
 }

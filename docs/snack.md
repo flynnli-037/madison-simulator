@@ -16,7 +16,7 @@ const equipped = game.snack.hold(item, remaining)
 
 - `hold` accepts the same item or key. Omit the count for a new serving. Restoring a count from the bag also restores bite marks, remaining pieces and drink level. An invalid selection or empty portion clears the hands. Repeating the current key preserves an active gesture. Use `clear()` first to swap in a second purchase of the same item during that gesture.
 - `taste(last = false)` returns `true` once when a gesture starts. Debit the bag only on success. Repeated inputs are ignored until the current gesture ends. The last portion lowers out of view and clears itself. Passing `true` also makes this the last gesture.
-- `active`, `key` and `busy` describe the view. `ready` resolves after the first material requests settle. The order stays visible with neutral material data if the surface texture cannot load.
+- `active`, `key` and `busy` describe the view. `ready` resolves after the latest material requests settle. The order stays visible with neutral material data if the surface texture cannot load. A lost file is asked for again with the next order, or after eight seconds while the food is in view.
 - `clear()` puts the serving away immediately. `quiet()` stops active and pending tasting sounds without changing the serving. Call it when a panel or pause suspends drawing. `dispose()` also releases the session's textures and materials.
 
 After the main world and cockpit passes, draw on the current target. Give the view the same active camera, delta in seconds and player state used for the frame.

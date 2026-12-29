@@ -1,12 +1,15 @@
-import {file,closest,clamp,dist} from './geo.js';
+import {closest,clamp,dist} from './geo.js';
+import {asset} from './game-assets.js';
 import {travelSpeed} from './travel-speeds.js';
 import {isAfloat} from './sailing-rules.js';
+
+const always=['steps','bell','bike','lake','grove'];
 
 /** Coordinate-based environmental mix. No audio context is opened until a gesture. */
 export class Outdoors {
   constructor(world,enabled){
     this.world=world;this.enabled=enabled;
-    this.buffers={};this.tracks={};this.prev=-1;this.bankDist=0;
+    this.buffers={};this.tracks={};this.due={};this.prev=-1;this.bankDist=0;
     this.px=Infinity;this.pz=Infinity;this.zone='title';
     this.layers=new Map();
   }
@@ -14,23 +17,39 @@ export class Outdoors {
     if(!this.enabled||!window.AudioContext)return;
     if(this.ctx){
       if(this.ctx.state==='suspended')await this.ctx.resume().catch(()=>{});
-      this.fade();return;
+      // A trip and the sound button ask at once for files that got lost.
+      for(const key in this.due)if(this.due[key]<Infinity)this.due[key]=0;
+      this.fade();return this.load();
     }
     const a=this.ctx=new AudioContext();
     this.mix=a.createGain();this.mix.gain.value=.0001;this.mix.connect(a.destination);
     await a.resume().catch(()=>{});
     this.fade();
-    await Promise.allSettled(['steps','bell','bike','lake','grove'].map(async key=>{
-      const r=await fetch(await file('sound/'+key+'.mp3'));
-      const buf=this.buffers[key]=await a.decodeAudioData(await r.arrayBuffer());
+    await this.load()
+  }
+  async load(){
+    const a=this.ctx;
+    await Promise.allSettled(always.map(async key=>{
+      const buf=await this.request(key);
+      if(!buf)return;
+      this.buffers[key]=buf;
       if(key!=='steps'&&key!=='bell'){
         const source=a.createBufferSource();source.buffer=buf;source.loop=true;
         const gain=a.createGain();gain.gain.value=0;
         source.connect(gain);gain.connect(this.mix);source.start();
         this.tracks[key]={source,gain:gain.gain};
       }
-    }));
-    this.fade()
+      this.fade()
+    }))
+  }
+  // Each file is asked for once. Only a failed download makes it due again,
+  // eight seconds later, so a sound can never arrive or start twice.
+  async request(name){
+    if(performance.now()<this.due[name])return;
+    this.due[name]=Infinity;
+    const raw=await asset('sound/'+name+'.mp3').catch(()=>null);
+    if(raw)return this.ctx.decodeAudioData(raw).catch(()=>null);
+    this.due[name]=performance.now()+8000
   }
   fade(){
     if(!this.mix)return;
@@ -63,26 +82,26 @@ export class Outdoors {
     this.play('steps',fast?.258:.167,(.892+Math.random()*.18)*(fast?1.118:1),index*.48,.48)
   }
   ring(){this.play('bell',.248,1)}
-  // Fetch activity sounds on first use. Keep a decoded buffer for the
-  // next visit. Silent layers do no audio processing after a short fade.
+  // Fetch activity sounds on first use, and again while they are needed if
+  // they got lost. Keep a decoded buffer for the next visit. Silent layers
+  // do no audio processing after a short fade.
   layer(name,level,rate=1){
     const a=this.ctx;
     if(!a)return;
     let track=this.layers.get(name);
     if(!track){
       if(!level||!this.enabled)return;
-      track={};
-      this.layers.set(name,track);
-      file('sound/'+name+'.mp3').then(url=>fetch(url)).then(r=>{
-        if(!r.ok)throw Error('No sound file');
-        return r.arrayBuffer()
-      }).then(raw=>a.decodeAudioData(raw)).then(buffer=>{
-        track.buffer=buffer;
-        if(this.enabled&&this.zone==='game'&&!document.hidden)this.layer(name,track.level,track.rate)
-      }).catch(()=>{track.unavailable=true})
+      this.layers.set(name,track={})
     }
     track.level=level;track.rate=rate;
-    if(!track.buffer)return;
+    if(!track.buffer){
+      if(level&&this.enabled)this.request(name).then(buffer=>{
+        if(!buffer)return;
+        track.buffer=buffer;
+        if(this.enabled&&this.zone==='game'&&!document.hidden)this.layer(name,track.level,track.rate)
+      });
+      return
+    }
     const now=a.currentTime;
     if(!level){
       if(!track.source||track.timer)return;
@@ -108,6 +127,7 @@ export class Outdoors {
   }
   update(s,rig){
     if(!this.ctx||this.zone!=='game'||!this.enabled)return;
+    if(always.some(key=>performance.now()>=this.due[key]))this.load();
     const sailing=s.mode==='sail',power=clamp(s.speed/4.15);
     this.layer('hall',this.indoor==='hall'?.63:0);
     this.layer('dinghy',sailing?.054+.6*power:0,.83+.32*power);
