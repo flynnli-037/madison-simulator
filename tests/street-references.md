@@ -103,6 +103,7 @@ The number is the OpenStreetMap way or relation used in the game.
 | 676067422 | Gray shop, 1400 block of Regent Street | [2025-09-25](https://api.panoramax.xyz/#focus=pic&pic=71aa3af2-e6a9-4fc8-a225-de09382ae370), [2025-11-26](https://api.panoramax.xyz/#focus=pic&pic=e2f0ebf2-7ff0-4a5b-ba49-74a7cdf56089) |
 | 676067430 | Tan-brick corner, 1400 block of Regent Street | [2025-09-25](https://api.panoramax.xyz/#focus=pic&pic=71aa3af2-e6a9-4fc8-a225-de09382ae370), [2025-11-26](https://api.panoramax.xyz/#focus=pic&pic=34c3e1ab-d578-42b3-9977-86360f939a16) |
 | 369451920 | Sconnie Bar | [2025-09-25](https://api.panoramax.xyz/#focus=pic&pic=378951dd-6225-4014-b508-53b2e2ed67c4), [2025-09-25](https://api.panoramax.xyz/#focus=pic&pic=63a58137-16db-4bca-911c-eb59a9880d40) |
+| 392534758 | Chopsticks, 1403 Regent Street | [2025-09-25](https://api.panoramax.xyz/#focus=pic&pic=8b6561d0-b831-4ebd-90a4-9ad887d2aa53), [2025-09-25](https://api.panoramax.xyz/#focus=pic&pic=e122e2de-78c4-4aa4-bbae-7ea81fc44ad9), [2025-11-26](https://api.panoramax.xyz/#focus=pic&pic=29930195-f590-470f-a4c7-79940bd899a3), [2025-11-26](https://api.panoramax.xyz/#focus=pic&pic=6683f4d5-0716-46ab-bc6e-f3d5f533cba5) |
 
 ## Buildings without a clear view
 
@@ -115,6 +116,7 @@ The number is the OpenStreetMap way or relation used in the game.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
 - Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Small apartment lots with up to three floors are treated as frame houses. So are small buildings without a use tag, unless they stand among shops and offices.
 - **Regent Street, south side (676067427 to 369451920)**: the photographs were taken from cars and show the fronts and the ends. The backs are plain walls. The Chinese lettering on the ends of the Hong Kong Station awning is left out, because the game's sign alphabet has Latin letters only. The board on the roof of Sconnie Bar carries plain color instead of an advertisement. Phone numbers are left off every sign.
+- **Chopsticks (392534758)**: the canopy, the parapet and the barrel vault follow the 2017 building returns that are linked below. The back wall repeats the west side.
 - **878041888** has a front porch in the photograph. Its mapped outline already reaches the sidewalk, so the model leaves the porch out.
 
 ## Grand Central and Extension roof levels

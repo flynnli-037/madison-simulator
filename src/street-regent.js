@@ -12,7 +12,7 @@ const stone=0xb5ad9d,steel=0xaeb1b0,yellow=0xe8c33f,blue=0x24408c,pine=0x24463b;
 
 /** A wall from l to r with openings. Each opening is listed from left to
  * right as {l,r,y,h} and is glazed, or filled by its own draw function. */
-function wall(m,l,r,y,h,skin,holes=[]){
+export function wall(m,l,r,y,h,skin,holes=[]){
   const [tile,tint]=skin,near=m.buildingLod===0;
   let x=l;
   for(const o of holes){
@@ -35,7 +35,7 @@ function casing(m,o,tint,w=.09){
   belt(m,o.l,o.r,o.y-w,o.y,.06,tint,ENAMEL)
 }
 /** One door leaf. Glass fills the upper part from the given fraction. */
-function leaf(m,l,r,g,h,d,tint,glass=.45,c=1,n=1){
+export function leaf(m,l,r,g,h,d,tint,glass=.45,c=1,n=1){
   face(m,l,r,g-.05,h,tint,ENAMEL,d);
   if(m.buildingLod===2)return;
   if(glass<1)glazing(m,l+.15,r-.15,g+(h-g)*glass,h-.16,d+.02,c,n,0xb4bfc0,c>1?PAINTED_SASH:IRON_SASH);
@@ -73,11 +73,11 @@ function shed(m,l,r,low,high,d,tint,stripe){
   m.tri([r,low,d],[r,low,.04],[r,high,.04],shade(tint,.85),ENAMEL)
 }
 /** A sign cabinet with a frame around a lit face. */
-function cabinet(m,x,y,w,h,tint,frame,d=.16){
+export function cabinet(m,x,y,w,h,tint,frame,d=.16){
   m.box(x,y,d/2,w,h,d,frame,ENAMEL);
   m.panel(x,y,d+.012,w-.14,h-.14,tint,ENAMEL)
 }
-function disc(m,x,y,z,r,tint,flat=1){
+export function disc(m,x,y,z,r,tint,flat=1){
   for(let i=0;i<8;i++){
     const p=k=>[x+Math.cos(k*Math.PI/4)*r,y+Math.sin(k*Math.PI/4)*r*flat,z];
     m.tri([x,y,z],p(i),p(i+1),tint)
