@@ -70,7 +70,7 @@ const x01Main={
   }
 };
 const x01Lobby={
-  pick:e=>[1,2,3,4,5][e.index]??0,
+  pick:e=>e.index,
   zones:[
     ...[[],[x01Balcony(4)],[],[x01Balcony(3.9),x01Window(3),x01Strip],[]].map((bays,i)=>[
       {h:5.2,n:1,wall:[B,sand],margin:.5,bays:[bay(3.4,2.9,3.9,.4,{c:2,r:2,glass:0x5f6c73,blind:false})]},
@@ -84,10 +84,12 @@ const x01Lobby={
       m.at(e.x,b[3],e.z,e.angle);
       m.box(e.len/2,5.15,.6,e.len+(i===3?2.4:0),.42,1.2,0xa3a8a9,ENAMEL)
     }
-    const e=wallOf(plan,4),x=e.len/2+.15,y=13.6;
+    // The glass corner hides this wall beyond the first two meters from the
+    // avenue, so the X has to fit between there and the corner.
+    const e=wallOf(plan,4),x=e.len-1.07,y=13.6;
     m.at(e.x,b[3],e.z,e.angle);
-    bar(m,[x-1.15,y-1.5],[x+1.15,y+1.5],.95,.02,.42,0x1f86b8);
-    bar(m,[x-1.15,y+1.5],[x+1.15,y-1.5],.95,.02,.44,0x1c78a8)
+    bar(m,[x-.7,y-1.25],[x+.7,y+1.25],.7,.02,.42,0x1f86b8);
+    bar(m,[x-.7,y+1.25],[x+.7,y-1.25],.7,.02,.44,0x1c78a8)
   }
 };
 

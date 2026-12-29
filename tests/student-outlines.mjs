@@ -61,5 +61,10 @@ for(const [id,model] of students){
   if(id===360724943){assert.equal(roof(-219,432),19.1);assert.equal(roof(-226,439),b[4])}
   if(id===159530353){assert.equal(roof(-519,805),10.95);assert.equal(roof(-519,800),b[4])}
 }
+// The lobby facades are listed in wall order. The balconies, windows and glass
+// face the avenue, and the wall shared with the tower stays plain.
+const x01=students.find(([id])=>id===360724943)[1].masses(buildings.find(b=>b[0]===360724943))[1][2];
+const upper=index=>x01.zones[x01.pick({index})].at(-1).bays?.length??0;
+assert.deepEqual([1,2,3,4,5].map(upper),[1,0,3,0,0],'X01 lobby facades');
 assert.equal(pieces,10);
 console.log(`${pieces} apartment volumes cover ${sections} sections of their original footprints`);
