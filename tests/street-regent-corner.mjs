@@ -19,7 +19,8 @@ const world=new Campus(JSON.parse(load('campus')),new Int16Array(heights.buffer,
 // triangle limits for the near and far models, and the direction of each sign.
 const expected={
   392534758:{doors:1,name:'Chopsticks',above:2.1,faces:[.73,-.69],near:900,far:260,signs:{CHOPSTICKS:[.73,-.69]}},
-  212096876:{doors:1,name:'Regent Mart',above:1.6,faces:[.74,-.67],near:600,far:120,signs:{REGENTMART:[.74,-.67]}}
+  212096876:{doors:1,name:'Regent Mart',above:1.6,faces:[.74,-.67],near:600,far:120,signs:{REGENTMART:[.74,-.67]}},
+  241508513:{doors:7,name:'Greenbush Bakery',above:7.1,faces:[0,1],near:5600,far:560,signs:{GREENBUSHBAKERY:[0,1],THEREGENTAPARTMENTSR:[1,0]}}
 };
 assert.deepEqual([...regentCorner.keys()].map(String).sort(),Object.keys(expected).sort());
 
@@ -63,3 +64,16 @@ for(const [id,{doors,name,above,faces,near,far,signs}] of Object.entries(expecte
   assert(counts[0]<near&&counts[1]<counts[0]&&counts[2]<counts[1]&&counts[2]<far,id+' triangles '+counts);
   console.log(id,name,counts.join(' / '))
 }
+
+// The map joins the low restaurants to the tower. The tower wall stands behind
+// them, so nothing may fill the space above their roof.
+const b=world.buildings.find(b=>b[0]===241508513),m=new Batch();
+building(m,b,world,0);
+let wall=0;
+for(let i=0;i<m.pos.length;i+=3){
+  const [x,y,z]=m.pos.slice(i,i+3);
+  if(x<-829||x>-806||y<b[3]+6||y>b[3]+22)continue;
+  assert(z<1004.4,'the tower fills the space above the restaurants');
+  if(z>1002.8)wall++
+}
+assert(wall>400,'the wall above the restaurants has no windows');

@@ -1,12 +1,13 @@
-/** Two buildings on Regent Street at Randall Avenue: the dark brick
- * restaurant at 1403 and Regent Mart. The elevations are drawn by hand from
- * the photographs that are listed in tests/street-references.md. Local x runs
- * from left to right as seen from outside the wall. */
+/** Three more buildings on Regent Street at Randall Avenue: the dark brick
+ * restaurant at 1403, Regent Mart, and The Regent Apartments across the
+ * street. The elevations are drawn by hand from the photographs that are
+ * listed in tests/street-references.md. Local x runs from left to right as
+ * seen from outside the wall. */
 import {shade} from './mesh.js';
 import {address,entrance,lettering} from './street-kit.js';
-import {belt,blade,face,glazing,recess} from './landmark-corridor-kit.js';
-import {CUT_STONE,ENAMEL,GLASS_BLOCK,IRON_SASH,SIDING,STREET_BRICK} from './landmark-surfaces.js';
-import {cabinet,leaf,wall} from './street-regent.js';
+import {belt,blade,face,glazing,recess,shelf} from './landmark-corridor-kit.js';
+import {CUT_STONE,ENAMEL,FAR_WALL,GLASS_BLOCK,IRON_SASH,LOUVRES,PANELS,SIDING,STREET_BRICK} from './landmark-surfaces.js';
+import {cabinet,disc,leaf,wall} from './street-regent.js';
 
 const ink=0x25272a,steel=0xaeb1b0,white=0xe9e8e1;
 
@@ -200,7 +201,202 @@ const mart={
   pick:e=>({3:1,0:2,2:3})[e.index]??0
 };
 
+/** The Regent Apartments: seven floors of recessed windows in a cream
+ * concrete frame, above an open ground floor. Fins between the windows give
+ * each section its color. Two blocks step forward from the long slab. */
+const cream=0xddd5bf,orange=0xb4482b,sun=0xe2c56f,ochre=0xaf8a61,umber=0x80623f,dusk=0x35332f;
+const slabBrick=[STREET_BRICK,0x6a5849];
+const storeys=7,first=3.35,roofline=22.05,pitch=(roofline-first)/storeys,inset=.85;
+// Colors of the wall at the back of the recess and of the fins.
+const plainEnd={back:0xe4dcc8,fin:orange},yellow={back:sun,fin:umber},buff={back:ochre,fin:cream};
+const strip={back:0xba4a2c,fin:null,windows:1};
+/** One section of the frame from l to r, with three windows on every floor. */
+function section(m,l,r,style){
+  const lod=m.buildingLod,near=!lod,d=near?-inset:0,n=style.windows??3,w=(r-l)/n;
+  if(lod===2){
+    m.quad([l,first,0],[r,first,0],[r,roofline,0],[l,roofline,0],style.back,FAR_WALL,n,storeys);
+    return
+  }
+  face(m,l,r,first,roofline,style.back,ENAMEL,d);
+  for(let k=0;k<storeys;k++){
+    const y=first+pitch*k;
+    for(let i=0;i<n;i++){
+      // The middle window is taller, with a louvred light above it.
+      const tall=n===3&&i===1,x=l+w*(i+.5),W=n===1?1:1.24,a=y+(tall?.62:.82),b=y+(tall?1.86:2.02);
+      glazing(m,x-W/2,x+W/2,a,b,d+.035,2,1,0xa9b4b4);
+      if(near&&tall)m.panel(x,b+.17,d+.035,W*.62,.3,0x55534c,LOUVRES)
+    }
+  }
+  if(style.fin!==null)for(let i=1;i<n;i++)
+    blade(m,l+w*i,.24,first,roofline,near?-.2:.05,style.fin,ENAMEL,d);
+  for(let k=0;k<=storeys;k++){
+    const y=first+pitch*k;
+    belt(m,l,r,y-.27,Math.min(y+.27,roofline+.02),near?-.05:.08,cream,ENAMEL,d)
+  }
+}
+/** Posts that divide the sections and reach the ground. */
+function posts(m,xs,foot,w=.78){
+  const near=!m.buildingLod;
+  for(const [x,W=w] of xs)blade(m,x,W,foot,roofline+.02,near?0:.1,cream,ENAMEL,near?-inset:0)
+}
+/** The open ground floor: a dark parking deck behind the posts. */
+function deck(m,l,r,foot,trim,depth=2.4){
+  const near=!m.buildingLod,d=near?-depth:0;
+  face(m,l,r,foot,first-.2,dusk,ENAMEL,d);
+  if(!near)return;
+  shelf(m,l,r,first-.27,d,-inset,shade(cream,.6),false,ENAMEL);
+  if(trim!==undefined)face(m,l,r,first-.85,first-.27,trim,ENAMEL,-inset-.02);
+  for(const [x,s] of [[l,1],[r,-1]]){
+    const a=s>0?0:d,b=s>0?d:0;
+    m.quad([x,foot,a],[x,foot,b],[x,first-.2,b],[x,first-.2,a],shade(cream,.62),ENAMEL)
+  }
+}
+/** Front and back of the long sections, as bays of equal width. */
+const run=(style,bays)=>(m,e,top,level,foot)=>{
+  const L=e.len,w=L/bays,h=.39;
+  deck(m,0,L,foot);
+  for(let i=0;i<bays;i++)section(m,i*w+h,(i+1)*w-h,style);
+  posts(m,Array.from({length:bays+1},(_,i)=>i===0?[h/2,h]:i===bays?[L-h/2,h]:[i*w]),foot);
+  face(m,0,L,roofline,top,cream,ENAMEL)
+};
+/** The two forward blocks: a narrow orange strip between two wide bays. The
+ * shop is in the bay beside the restaurants, the lobby in the other one. */
+const forward=(shopLeft,street)=>(m,e,top,level,foot)=>{
+  const L=e.len,near=!m.buildingLod,p=.78,s=2.1,w=(L-2*p-2*p-s)/2;
+  const A=[p,p+w],B=[2*p+w,2*p+w+s],C=[3*p+w+s,L-p];
+  section(m,...A,buff);section(m,...B,strip);section(m,...C,buff);
+  posts(m,[[p/2],[p*1.5+w],[p*2.5+w+s],[L-p/2]],foot);
+  face(m,0,L,roofline,top,cream,ENAMEL);
+  if(!street){for(const [l,r] of [A,B,C])deck(m,l,r,foot);return}
+  const [shop,lobby]=shopLeft?[A,C]:[C,A],d=near?-inset:0,g=level((B[0]+B[1])/2),head=first-.27;
+  // Lobby: a glass wall set back under the block, below a red fascia. The door
+  // stays within reach of the sidewalk, because the outline stops the player.
+  deck(m,...lobby,foot,0x7c2f28,1.5);
+  const c=(lobby[0]+lobby[1])/2,u=level(c),z=near?-1.48:.02;
+  if(m.buildingLod<2){
+    glazing(m,lobby[0]+.3,c-1,u+.1,2.75,z,3,1,0x9aa5a4);glazing(m,c+1,lobby[1]-.3,u+.1,2.75,z,3,1,0x9aa5a4);
+    leaf(m,c-.95,c,u,2.3,z,ink,.1);leaf(m,c,c+.95,u,2.3,z,ink,.1)
+  }
+  entrance(m,'The Regent Apartments',c,u,near?-1.48:0);
+  // The door to the stairs, with a red panel above.
+  face(m,...B,foot,head,0xbdb5a1,ENAMEL,d);
+  leaf(m,B[0]+.5,B[1]-.5,g,g+2.15,d+.02,ink,.15);
+  face(m,...B,g+2.3,head,0x8f3426,ENAMEL,d+.03);
+  // The shop, with a brick pier and its own door beside the restaurants.
+  const [l,r]=shop,q=level((l+r)/2),side=shopLeft?l:r-1.1,pier=shopLeft?l+1.1:r-1.7;
+  const [a,b]=shopLeft?[l+1.7,r]:[l,r-1.7];
+  face(m,l,r,foot,head,0xc9c1ad,ENAMEL,d);
+  leaf(m,side+.05,side+1.05,q,q+2.15,d+.02,0x6e7471,.12);
+  entrance(m,shopLeft?'':'Greenbush Bakery',side+.55,q,d);
+  if(m.buildingLod===2)return;
+  face(m,side,side+1.1,q+2.3,head,0x8f3426,ENAMEL,d+.03);
+  blade(m,pier+.3,.6,foot,head,d+.2,slabBrick[1],STREET_BRICK,d);
+  glazing(m,a+.05,b-.05,q+.35,shopLeft?head-.1:head-.62,d+.03,3,1,0xb6c1bf);
+  if(shopLeft)return;
+  face(m,a,b,head-.58,head,0xe0ac2f,ENAMEL,d+.12);
+  if(near)shelf(m,a,b,head-.58,d,d+.12,0x8a6a20,false,ENAMEL);
+  for(const x of [a+.25,b-.25])m.panel(x,head-.29,d+.13,.42,.44,0x2e6b46,ENAMEL);
+  lettering(m,'Greenbush Bakery',(a+b)/2,head-.29,d+.135,b-a-1.2,.36,0x2a2a22)
+};
+/** Dark brick set in the cream frame. The wide post is at the outer edge. */
+const brickSide=outer=>(m,e,top,level,foot)=>{
+  const L=e.len,a=outer?.5:.8,b=outer?.8:.5;
+  face(m,0,L,foot,top,cream,ENAMEL);
+  const [l,r]=outer===null?[.7,L-.7]:outer?[.12,L-b]:[a,L-.12];
+  face(m,l,r,outer===null?first-.1:Math.max(foot,.1),roofline-.25,slabBrick[1],STREET_BRICK,.03)
+};
+/** The ends of the slab. The south half at Randall Avenue has the sign. */
+const gableEnd=sign=>(m,e,top,level,foot)=>{
+  const L=e.len;
+  brickSide(null)(m,e,top,level,foot);
+  face(m,.9,L-.9,foot,first-.55,dusk,ENAMEL,.04);
+  if(!sign||m.buildingLod===2)return;
+  const x=L/2,y=6;
+  m.box(x,y,.14,5.1,1.75,.2,0xb9bfc0,ENAMEL);
+  m.panel(x,y,.25,4.98,1.63,0xdfe4e6,ENAMEL);
+  lettering(m,'The Regent',x-.72,y+.2,.285,3.3,.5,ink);
+  lettering(m,'Apartments',x-.2,y-.4,.285,2.1,.24,0x6c7274);
+  disc(m,x+1.78,y+.05,.285,.62,0x4c8a4f);
+  lettering(m,'R',x+1.78,y+.05,.32,.6,.6,white)
+};
+/** The stair bay between the two brick panels, with cream spandrels. */
+const stairs=ground=>(m,e,top,level,foot)=>{
+  const L=e.len;
+  face(m,0,L,foot,top,cream,ENAMEL);
+  if(m.buildingLod===2)return;
+  for(let k=0;k<=storeys;k++){
+    const y=k?first+pitch*(k-1):.25;
+    m.panel(L/2,y+1.42,.03,L-1.5,k?1.95:2.2,k?0xd8c795:ground,ENAMEL)
+  }
+};
+/** The one-storey restaurants between the forward blocks. The map joins them
+ * to the tower, so they are drawn here against its recessed wall. */
+function restaurants(m,b,lod,w){
+  const [x,z,X,Z]=dining,L=Math.hypot(X-x,Z-z),near=!lod,h=3.3,bays=3,W=L/bays;
+  m.at(x,b[3],z,Math.atan2(Z-z,X-x));
+  const level=u=>{const [i,,j]=m.point(u,0,.3);return w.floor(i,j)-b[3]};
+  const foot=Math.min(0,level(0),level(L/2),level(L))-.9,d=near?-.7:0,head=2.72;
+  m.quad([0,h,0],[L,h,0],[L,h,-4.05],[0,h,-4.05],0xa9a49b,10,L/4.25,1);
+  belt(m,-.02,L+.02,head,h+.12,.06,cream,ENAMEL,d);
+  for(let i=0;i<bays;i++){
+    const l=i*W+.25,r=(i+1)*W-.25,g=level((l+r)/2),door=i===1?[l+.2,l+1.2]:i===2?[r-1.2,r-.2]:[l+.2,l+1.2];
+    face(m,l,r,foot,g+.12,0xb0a996,ENAMEL,d);
+    const [a,c]=i===2?[l,door[0]-.1]:[door[1]+.1,r];
+    glazing(m,l,r,g+.12,head,d,lod===2?3:6,1,0xb6c1bf);
+    leaf(m,...door,g,g+2.15,d+.03,0xc3c6c2,.1);
+    entrance(m,'',(door[0]+door[1])/2,g,d);
+    if(lod<2&&i===1)glazing(m,a+.5,a+3.3,g+.12,head-.1,d+.03,4,4,0xb9c4c2);
+    if(near)face(m,(a+c)/2+1,(a+c)/2+1.08,g+.12,head,0xd6d2c4,ENAMEL,d+.04)
+  }
+  for(let i=0;i<=bays;i++)blade(m,Math.min(L-.25,Math.max(.25,i*W)),.5,foot,h,near?.03:.08,cream,ENAMEL,d);
+  if(lod===2)return;
+  // Kitchen fans and coolers stand on the low roof.
+  for(const [u,v,p,q,s] of [[3.2,-2.1,1.7,1,1.2],[9.4,-1.9,1.5,1.3,1.3],[14.6,-2,4.2,1.5,1.7],[20.6,-2.1,1.5,1.4,1.4]]){
+    m.box(u,h+.12+q/2,v,p,q,s,0x9aa09f,PANELS);
+    if(near)m.panel(u,h+.12+q*.55,v+s/2+.012,p*.7,q*.5,0x747a7a,LOUVRES)
+  }
+}
+/** Machine rooms on the forward blocks and the heads of the two stairs. */
+function regentRoof(m,b,plan,lod,w){
+  const y=b[3]+b[4],pale=0xd9d6cc;
+  const room=(x,X,z,Z,h,tint=pale)=>{m.at((x+X)/2,y,(z+Z)/2,0);m.box(0,h/2-.1,0,X-x,h+.2,Z-z,tint,ENAMEL,0,true)};
+  room(-850,-830.5,992.2,999.8,5.25);room(-842,-838,991.2,1000.6,6.95);
+  room(-804.4,-795,992.2,1000.8,5.25);room(-795,-790,993,1000.4,3.2);room(-790,-784,992.2,1000.8,5.25);
+  for(const [x,X,z,Z,s] of [[-888,-878.6,992.75,997.25,-1],[-757,-747,995.05,999.15,1]]){
+    room(x,X,z,Z,3.05,cream);
+    if(lod<2){
+      m.at(s>0?X:x,y,(z+Z)/2,-s*Math.PI/2);
+      m.panel(0,2.35,.03,Z-z-1.4,.6,0x6a5a4e,LOUVRES)
+    }
+  }
+  restaurants(m,b,lod,w)
+}
+// West end, then east end, of the wall that the restaurants stand against.
+const dining=[-830,1007.77,-804.6,1008.1];
+const elevation=[
+  brickSide(null),gableEnd(false),gableEnd(true),stairs(0xb4482b),stairs(0xd8c795),
+  brickSide(true),brickSide(false),run(plainEnd,1),run(yellow,3),run({back:0xe4dcc8,fin:orange},3),
+  forward(true,true),forward(false,true),forward(true,false),(m,e,top,level,foot)=>face(m,0,e.len,foot,top,cream,ENAMEL)
+];
+// Wall number to elevation. Walls 0 to 23 keep their numbers on the map.
+const regentWalls={0:1,32:1,14:1,18:2,34:3,16:4,
+  6:5,10:5,24:5,28:5,4:6,8:6,22:6,26:6,
+  1:7,13:7,19:7,31:7,3:8,11:8,21:8,29:8,7:9,25:9,
+  27:11,23:10,5:12,9:12};
+const regentApartments={
+  masses(b){
+    const p=b[6][0];
+    // The tower wall behind the restaurants, 3.7 m back from the sidewalk.
+    return [[[...p.slice(0,48),-804.6,1004.05,-830,1003.75,-830,1007.77,...p.slice(50)],b[4],tower]]
+  }
+};
+const tower={
+  zones:elevation.map(draw=>[{wall:[ENAMEL,cream],draw}]),pick:e=>regentWalls[e.index]??13,
+  crown:{type:'coping',h:.34,d:.07,tint:0xe3dcc8},roof:0xa9a49b,plant:null,extra:regentRoof
+};
+
 export const regentCorner=new Map([
   [392534758,chopsticksSpec],
-  [212096876,mart]
+  [212096876,mart],
+  [241508513,regentApartments]
 ]);
