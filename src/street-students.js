@@ -286,11 +286,13 @@ const humbucker={
   }
 };
 const hbTower={
-  // From the street: a balcony, windows, two wide balconies, then gray.
+  // From the street: a balcony, windows, two wide balconies, then gray. The
+  // east wall has one row of balconies beside the inner corner.
   split:e=>e.index===5?[part(e,0,4.4,1),part(e,4.4,12.4,0),part(e,12.4,24.8,1),part(e,24.8,e.len,2)]:
-    e.index===1?[part(e,0,8,2),part(e,8,12,3),part(e,12,e.len,0)]:null,
-  pick:e=>e.part??(e.index>=2?2:0),
-  zones:[hbWall(oat,hbWindow(3.1,1.6)),hbWall(oat,hbBalcony(4.9)),hbWall(smoke,hbWindow(3.6)),hbWall(oat,hbBalcony(4))],
+    e.index===2?[part(e,0,3.6,0),part(e,3.6,7.6,3),part(e,7.6,e.len,4)]:null,
+  pick:e=>e.part??(e.index>2?2:0),
+  zones:[hbWall(oat,hbWindow(3.1,1.6)),hbWall(oat,hbBalcony(4.9)),hbWall(smoke,hbWindow(3.6)),hbWall(oat,hbBalcony(4)),
+    [{h:3.4,n:1,wall:[S,0x5f5d5a],bays:[hbWindow(3.6)]},{h:16.4,n:5,wall:[S,smoke],margin:.5,bays:[hbWindow(3.6)]},{h:6.5,n:2,wall:[S,oat],margin:.5,bays:[hbWindow(3.6)]}]],
   crown:{type:'coping',tint:slip,h:.7,d:.2},plant:0x8a5a48
 };
 const hbStreet=(...bays)=>[

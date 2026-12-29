@@ -103,6 +103,7 @@ The number is the OpenStreetMap way or relation used in the game.
 - **The Lux (670996462)**: the curved front, the street side and part of the north side follow the photographs. A building site hides the south and east sides, which continue the gray metal walls.
 - **City View (102737840)**: the east side is only visible from far away.
 - **X01 (360724943)**: no photograph shows the south and west sides, which repeat the windows and balconies of the other two.
+- **Humbucker (159530353)**: no photograph shows the north side, which continues the plain windows of the west side.
 - **The Waterfront (603742823)**: only the southeast end is visible, from about 100 meters away. The other sides repeat it.
 - **Hub Bassett (1531128913)** was still under construction. Its dark panels over a brick base follow the unfinished building.
 - Every other apartment building, shop, hotel, ramp and house uses one of the general types at the end of `src/street-specs.js` and in `src/street-house.js`. The types summarise what these streets have in common. A particular building may look different in person. Low blocks on State Street always get a storefront, whatever their map tag says. Small apartment lots with up to three floors are treated as frame houses. So are small buildings without a use tag, unless they stand among shops and offices.
