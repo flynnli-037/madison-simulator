@@ -18,7 +18,8 @@ const world=new Campus(JSON.parse(load('campus')),new Int16Array(heights.buffer,
 // Doors and the way they face, how far the roof rises above the mapped height,
 // triangle limits for the near and far models, and the direction of each sign.
 const expected={
-  392534758:{doors:1,name:'Chopsticks',above:2.1,faces:[.73,-.69],near:900,far:260,signs:{CHOPSTICKS:[.73,-.69]}}
+  392534758:{doors:1,name:'Chopsticks',above:2.1,faces:[.73,-.69],near:900,far:260,signs:{CHOPSTICKS:[.73,-.69]}},
+  212096876:{doors:1,name:'Regent Mart',above:1.6,faces:[.74,-.67],near:600,far:120,signs:{REGENTMART:[.74,-.67]}}
 };
 assert.deepEqual([...regentCorner.keys()].map(String).sort(),Object.keys(expected).sort());
 

@@ -1,10 +1,11 @@
-/** The dark brick restaurant at 1403 Regent Street. The elevations are drawn
- * by hand from the photographs that are listed in tests/street-references.md.
- * Local x runs from left to right as seen from outside the wall. */
+/** Two buildings on Regent Street at Randall Avenue: the dark brick
+ * restaurant at 1403 and Regent Mart. The elevations are drawn by hand from
+ * the photographs that are listed in tests/street-references.md. Local x runs
+ * from left to right as seen from outside the wall. */
 import {shade} from './mesh.js';
 import {address,entrance,lettering} from './street-kit.js';
-import {blade,face,glazing,recess} from './landmark-corridor-kit.js';
-import {CUT_STONE,ENAMEL,GLASS_BLOCK,STREET_BRICK} from './landmark-surfaces.js';
+import {belt,blade,face,glazing,recess} from './landmark-corridor-kit.js';
+import {CUT_STONE,ENAMEL,GLASS_BLOCK,IRON_SASH,SIDING,STREET_BRICK} from './landmark-surfaces.js';
 import {cabinet,leaf,wall} from './street-regent.js';
 
 const ink=0x25272a,steel=0xaeb1b0,white=0xe9e8e1;
@@ -111,6 +112,95 @@ const chopsticksSpec={
   crown:{type:'coping',h:.12,d:.05,tint:ink},roof:0x8b8984,extra:chopsticksRoof
 };
 
+/** Regent Mart: a stone front under a brown shingle roof. A wide gable over
+ * the doors carries the sign. */
+const rubble=[CUT_STONE,0x7f6d5b],tan=[STREET_BRICK,0xc9b189],brown=0x3a2f2a,shingle=0x5b4a42;
+const eave=3.2,ridge=5.72,half=8.2;
+const peak=6.8,reach=5.6,crest=5.55;
+function martFront(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(6.1),sill=g+.42,head=2.72;
+  const pane=(l,r,c)=>({l,r,y:sill,h:head,c,n:1,d:.12,sash:IRON_SASH,glass:0xb5bdb8,sill:0xa79a87});
+  wall(m,0,L,foot,top,rubble,[
+    pane(3.4,5,2),
+    {l:5.05,r:7.25,y:g,h:head,d:.12,draw(d){
+      // Sliding doors in a pale frame.
+      face(m,5.05,7.25,g,head,0xd9d8d2,ENAMEL,d);
+      glazing(m,5.17,6.13,g+.1,g+2.05,d+.02,1,2,0xaab3b1);
+      glazing(m,6.17,7.13,g+.1,g+2.05,d+.02,1,2,0xaab3b1);
+      glazing(m,5.17,7.13,g+2.12,head-.08,d+.02,2,1,0xaab3b1);
+      entrance(m,'Regent Mart',6.15,g,d)
+    }},
+    pane(7.3,11.1,4),pane(14.7,18.1,3)
+  ]);
+  if(m.buildingLod===2)return;
+  // Ice boxes stand against the stone on both sides of the windows.
+  for(const [x,w] of [[1.9,1.5],[12.6,1.5]]){
+    const y=level(x)+.02;
+    m.box(x,y+.92,.42,w,1.84,.72,0xe3e6e8,ENAMEL);
+    m.panel(x,y+1.52,.79,w-.16,.44,0x3f86bd,ENAMEL);
+    if(near)m.panel(x,y+.68,.79,w-.16,1.05,0xb8c4ca,IRON_SASH,2,1)
+  }
+  // Fascia and soffit under the eave.
+  belt(m,-.05,L+.05,top-.28,top+.02,.55,brown,ENAMEL)
+}
+/** The end wall is a tan gable that stands a little above the roof. */
+function martEnd(m,e,top,level,foot){
+  face(m,0,e.len,foot,top,tan[1],STREET_BRICK);
+}
+/** The west end: dark boards between stone piers, below a dark gable. */
+function martWest(m,e,top,level,foot){
+  const L=e.len;
+  face(m,0,L,foot,top,0x3b3a36,SIDING);
+  if(m.buildingLod===2)return;
+  for(const x of [.4,L*.36,L*.68,L-.4])m.box(x,(foot+top)/2,.06,.8,top-foot,.2,rubble[1],CUT_STONE,3)
+}
+function martRoof(m,b,plan,lod){
+  const e=plan.walls.find(e=>e.index===3&&!e.ring),L=e.len,D=plan.walls.find(e=>e.index===2&&!e.ring).len;
+  m.at(e.x,b[3],e.z,e.angle);
+  const o=.55,left=.3,right=L+.35,k=(ridge-eave)/half,low=eave-k*o,t=.16;
+  const back=D+o,behind=ridge-(ridge-eave)/(D-half)*(back-half);
+  const slope=(z,y,Z,Y,s)=>s>0?m.quad([left,y,z],[right,y,z],[right,Y,Z],[left,Y,Z],shingle,13,(right-left)/3,3)
+    :m.quad([right,y,z],[left,y,z],[left,Y,Z],[right,Y,Z],shingle,13,(right-left)/3,3);
+  slope(o,low+t,-half,ridge+t,1);slope(-back,behind+t,-half,ridge+t,-1);
+  face(m,left,right,low-.06,low+t,brown,ENAMEL,o);
+  // The rake and the dark boards of the west gable.
+  const x=right;
+  m.quad([x,low-.06,o],[x,ridge-.1,-half],[x,ridge+t,-half],[x,low+t,o],brown,ENAMEL);
+  m.quad([x,ridge-.1,-half],[x,behind-.06,-back],[x,behind+t,-back],[x,ridge+t,-half],brown,ENAMEL);
+  m.tri([L+.03,eave-.02,0],[L+.03,eave-.02,-D],[L+.03,ridge,-half],0x34332f,SIDING,D/3,1);
+  // The tan wall closes the other end, with a stone pier on the street.
+  const cap=.32;
+  for(const [u,s] of [[-.02,-1],[left,1]]){
+    const f=[u,eave-.1,0],r=[u,eave-.1,-D],F=[u,eave+cap,0],R=[u,eave+cap,-D],P=[u,ridge+cap,-half];
+    if(s<0){m.quad(r,f,F,R,tan[1],STREET_BRICK,D/3,.15);m.tri(R,F,P,tan[1],STREET_BRICK,D/3,.8)}
+    else{m.quad(f,r,R,F,tan[1],STREET_BRICK,D/3,.15);m.tri(F,R,P,tan[1],STREET_BRICK,D/3,.8)}
+  }
+  m.quad([-.05,eave+cap,0],[left+.03,eave+cap,0],[left+.03,ridge+cap,-half],[-.05,ridge+cap,-half],0xb5aa96,CUT_STONE,.1,2.8);
+  m.quad([left+.03,eave+cap,-D],[-.05,eave+cap,-D],[-.05,ridge+cap,-half],[left+.03,ridge+cap,-half],0xb5aa96,CUT_STONE,.1,2.8);
+  m.box(.13,(eave+cap)/2-.4,.05,.62,eave+cap+.8,.3,shade(rubble[1],1.12),CUT_STONE,3);
+  // The sign gable, flush with the eave, runs back into the main roof.
+  const a=peak-reach,c=peak+reach,y0=low+.02,z=o+.02,into=-(crest-eave)/k,z0=o-.02;
+  m.tri([a+.35,y0+.12,z],[c-.35,y0+.12,z],[peak,crest-.12,z],0xcdc0a5,ENAMEL);
+  m.quad([a,y0+t,z0],[peak,crest+t,z0],[peak,crest+t,into],[a,y0+t,z0],shingle,13,2,2);
+  m.quad([peak,crest+t,z0],[c,y0+t,z0],[c,y0+t,z0],[peak,crest+t,into],shingle,13,2,2);
+  const rake=(p,q)=>m.quad([p[0],p[1]-.16,z+.05],[q[0],q[1]-.16,z+.05],[q[0],q[1]+t,z+.05],[p[0],p[1]+t,z+.05],brown,ENAMEL);
+  rake([a,y0],[peak,crest]);rake([peak,crest],[c,y0]);
+  if(lod===2)return;
+  m.box(peak+.15,4.18,z+.1,3.1,.92,.2,0x33201f,ENAMEL);
+  m.panel(peak+.15,4.18,z+.212,2.96,.78,0xb3262b,ENAMEL);
+  lettering(m,'Regent Mart',peak+.15,4.18,z+.225,2.7,.42,white);
+  // A lamp beside the sign and the kitchen fan on the roof.
+  m.cyl(peak-2.1,3.72,z+.3,.22,.3,white,lod?6:10,.08);
+  m.box(13.4,5.62,-half+1.1,.75,.5,.75,steel,ENAMEL);
+  m.oval(13.4,6,-half+1.1,.55,.34,.55,0xc3c6c4,lod?7:12,lod?3:5)
+}
+const mart={
+  eave,covered:true,crown:{type:'none'},extra:martRoof,
+  zones:[[{h:eave,wall:tan}],...[[rubble,martFront],[tan,martEnd],[[SIDING,0x3b3a36],martWest]].map(([skin,draw])=>[{h:eave,wall:skin,draw}])],
+  pick:e=>({3:1,0:2,2:3})[e.index]??0
+};
+
 export const regentCorner=new Map([
-  [392534758,chopsticksSpec]
+  [392534758,chopsticksSpec],
+  [212096876,mart]
 ]);
