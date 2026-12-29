@@ -29,8 +29,8 @@ function bar(m,[ax,ay],[bx,by],w,z0,z1,tint){
 }
 
 /* ---- X01 ----------------------------------------------------------------
- * Tan masonry with a glass corner on Brooks Street, and a five-floor block
- * over the lobby on University Avenue that carries the blue X. */
+ * Tan masonry with a glass corner on Brooks Street, and four floors
+ * over the lobby on University Avenue that carry the blue X. */
 const sand=0xc8a878,sky=0x86b0dc,chrome=0xd6dadb;
 const x01Glass=(o)=>curtain(2.9,2.9,{strip:[P,0x9fb4c4],sash:W,glass:sky,...o});
 const x01Strip=curtain(4.2,2.5,{strip:[P,0x9fb4c4],sash:W,glass:sky});
@@ -74,7 +74,8 @@ const x01Lobby={
   zones:[
     ...[[],[x01Balcony(4)],[],[x01Balcony(3.9),x01Window(3),x01Strip],[]].map((bays,i)=>[
       {h:5.2,n:1,wall:[B,sand],margin:.5,bays:[bay(3.4,2.9,3.9,.4,{c:2,r:2,glass:0x5f6c73,blind:false})]},
-      {n:5,wall:[B,sand],margin:.35,...(i&&!bays.length?{}:{bays:bays.length?bays:[x01Window(4),x01Window(4)]})}]),
+      // The floors line up with the tower. Plain brick finishes the top.
+      {h:12.4,n:4,wall:[B,sand],margin:.35,...(i&&!bays.length?{}:{bays:bays.length?bays:[x01Window(4),x01Window(4)]})},{h:1.5,n:1,wall:[B,sand]}]),
     [{wall:[B,sand]}]],
   crown:{type:'coping',tint:0xb99c70},roof:0xb9b2a4,plant:null,
   extra(m,b,plan,lod){
