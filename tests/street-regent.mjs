@@ -21,7 +21,8 @@ const expected={
   676067421:{doors:1,name:'',above:.7},
   676067426:{doors:1,name:'Kosharie',above:1.3},
   676067422:{doors:1,name:'',above:.8},
-  676067430:{doors:1,name:'',above:.3}
+  676067430:{doors:1,name:'',above:.3},
+  369451920:{doors:3,name:'Sconnie Bar',above:5}
 };
 assert.deepEqual([...regentShops.keys()].map(String).sort(),Object.keys(expected).sort());
 

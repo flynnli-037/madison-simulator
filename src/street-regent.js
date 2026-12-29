@@ -368,6 +368,115 @@ function wingFront(m,e,top,level,foot){
   shed(m,0,L,2.42,3.3,1.3,awningBlack,0x8d918f)
 }
 
+/** Sconnie Bar: dark clinker brick with red window frames. The long front
+ * faces north, and three more walls turn the corner towards the west. */
+const clinker=[STREET_BRICK,0x6f503f],barRed=0x7a2028,duct=0x202325;
+const redSash=(x,w,y=5.15,h=6.6)=>({l:x-w/2,r:x+w/2,y,h,c:1,n:2,sash:PAINTED_SASH,glass:0xcfd8da,trim:barRed});
+function sconnieFront(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2),l=2.65,r=11.45,sill=g+.38,head=g+3.05;
+  const mid=g+1.24,n=10,w=(r-l)/n;
+  wall(m,0,L,foot,3.9,clinker,[
+    {l:.75,r:1.85,y:g+.1,h:g+2.5,d:.7,draw(d){
+      leaf(m,.75,1.85,g+.1,g+2.2,d,0x2a2425,.35);face(m,.75,1.85,g+2.2,g+2.5,barRed,ENAMEL,d);
+      entrance(m,'Sconnie Bar',1.3,g+.1,d)
+    }},
+    {l,r,y:sill,h:head,d:.1,under:stone,draw(d){
+      face(m,l,r,sill,mid,barRed,ENAMEL,d);
+      glazing(m,l,r,mid,head,d,n,1,0xaab6ba)
+    }}
+  ]);
+  wall(m,0,L,3.9,top,clinker,[1.5,4,6.6,9.1,11].map((x,i)=>redSash(x,i===4?.72:.78)));
+  if(m.buildingLod<2){
+    // Red posts and rails, with the painted letters in the lower lights.
+    for(let i=0;i<=n;i++)blade(m,l+w*i,.09,sill,head,near?.03:.05,barRed,ENAMEL,-.1);
+    for(const y of [sill,mid,head-.55])belt(m,l,r,y,y+.07,near?.02:.05,barRed,ENAMEL,-.1);
+    for(const [i,k] of [...'GO BIG RED'].entries())
+      if(k!==' ')lettering(m,k,l+w*(i+.5),(sill+mid)/2+.03,near?-.07:.03,.62,.62,0xeceae2);
+    cabinet(m,6.1,4.42,5.1,.86,0x393d3f,0xb9bab6,.2);
+    lettering(m,'Sconnie',5.05,4.42,.23,2.8,.52,0xc23a35);
+    lettering(m,'Bar',7.55,4.42,.23,1.4,.52,0xf0eee6);
+    // Brick gable over the corner door.
+    m.tri([.5,2.85,.06],[2.1,2.85,.06],[1.3,3.65,.06],shade(clinker[1],1.15),STREET_BRICK,.6,.3);
+  }
+  shed(m,l-.15,r+.15,2.98,3.72,1.15,0x33373a);
+  if(near)for(let i=0;i<8;i++){
+    const x=l+.4+(r-l-.8)*i/7;
+    m.tube([x,3.92,.02],[x,3.96,.42],.018,.018,ink,4);
+    m.cyl(x,3.88,.45,.1,.12,0xd5d5d0,7,.04)
+  }
+}
+function sconnieCorner(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(1.7);
+  wall(m,0,L,foot,3.9,clinker,[{l:1.15,r:2.3,y:g+.12,h:g+2.65,d:.3,trim:barRed,draw(d){
+    leaf(m,1.15,2.3,g+.12,g+2.15,d,0x33363a,1.2);face(m,1.15,2.3,g+2.15,g+2.65,0x4a5458,IRON_SASH,d);
+    if(near)address(m,'1423',1.72,g+1.45,d+.03,.13,0xd9d4c2)
+  }}]);
+  entrance(m,'',1.72,g+.12,near?-.3:0);
+  wall(m,0,L,3.9,top,clinker,[redSash(1.72,1.15,5.1,6.65)]);
+  if(m.buildingLod===2)return;
+  m.box(4.35,5.4,.17,.42,6.3,.34,duct,ENAMEL);m.box(4.86,5.1,.12,.3,6.6,.24,duct,ENAMEL);
+  m.cyl(4.35,8.62,.17,.2,.16,steel,8)
+}
+function sconnieMiddle(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2);
+  wall(m,0,L,foot,3.9,clinker,[
+    {l:.75,r:1.75,y:g+.1,h:g+2.3,d:.2,trim:barRed,draw:d=>leaf(m,.75,1.75,g+.1,g+2.3,d,0x2d2426,.6)}
+  ]);
+  entrance(m,'',1.25,g+.1,near?-.2:0);
+  wall(m,0,L,3.9,top,clinker,[.85,1.95,3.05].map(x=>redSash(x,.92,5,6.4)))
+}
+function sconnieWest(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod;
+  wall(m,0,L,foot,3.9,clinker);
+  wall(m,0,L,3.9,top,clinker,[4.6,5.75].map(x=>redSash(x,.98,4.9,6.3)));
+  if(m.buildingLod===2)return;
+  for(const [x,w] of [[.6,.5],[1.2,.55],[1.85,.5]])m.box(x,5.9,.2,w,4.9,.4,duct,ENAMEL);
+  // Kitchen fans stand on the roof above the ducts.
+  for(const x of [.6,2]){
+    m.box(x,top+.35,-.55,.7,.5,.7,duct,ENAMEL);
+    m.cyl(x,top+.85,-.55,.42,.5,steel,near?14:8,.5);
+    m.cyl(x,top+1.17,-.55,.5,.14,shade(steel,1.08),near?14:8,.5)
+  }
+}
+/** The east wall over the parking lot is painted tan and carries two signs. */
+const tanPaint=[STREET_BRICK,0x9c8568];
+function sconnieEast(m,e,top,level,foot){
+  const L=e.len,y=4.7;
+  wall(m,0,L,foot,3.9,tanPaint,[{l:L-3.4,r:L-1.9,y:1.6,h:2.7,c:2,n:1,trim:barRed}]);
+  wall(m,0,L,3.9,top,tanPaint,[4.6,L-2.1].map(x=>redSash(x,.9)));
+  if(m.buildingLod===2)return;
+  for(const x of [L-7.6,L-4]){
+    cabinet(m,x,y,1.8,1.8,duct,0xc9c9c4,.18);
+    m.oval(x,y+.2,.2,.68,.52,.02,0xc23a35,12,4);
+    lettering(m,'Sconnie',x,y+.06,.235,1.5,.32,0xf0eee6);
+    lettering(m,'Bar',x,y-.5,.215,.62,.26,0xf0eee6)
+  }
+}
+/** The rooftop board faces east. From the street you see its steel back. */
+function billboard(m,b,plan,lod){
+  const e=plan.walls.find(e=>e.index===2&&!e.ring),top=b[4],L=13.6,x=e.len/2+.1,z=-1.7,low=top+.55,h=4.1;
+  m.at(e.x,b[3],e.z,e.angle);
+  const y=low+h/2,rust=0x8a5233;
+  m.box(x,y,z,L,h,.16,0x26292b,ENAMEL);
+  m.panel(x,y,z+.09,L-.24,h-.24,0xb9bbb6,ENAMEL);
+  m.panel(x-L*.22,y,z+.1,L*.52,h-.24,0x3f7d5b,ENAMEL);
+  if(lod===2)return;
+  for(const k of [0,1,2,3])m.box(x,low+.3+k*(h-.6)/3,z-.2,L,.13,.13,rust,ENAMEL);
+  for(let i=0;i<7;i++){
+    const u=x-L/2+.3+(L-.6)*i/6;
+    m.box(u,(top+low+h)/2,z-.32,.13,low+h-top,.13,rust,ENAMEL);
+    if(!lod)m.tube([u,top+.05,z-2],[u,low+h*.55,z-.35],.05,.05,rust,4)
+  }
+  if(!lod)m.box(x,low-.05,z+.55,L,.07,.8,0x777b7b,ENAMEL)
+}
+const plainBar={h:8.06,wall:clinker};
+const sconnie={
+  zones:[[plainBar],...[sconnieFront,sconnieCorner,sconnieMiddle,sconnieWest].map(draw=>[{...plainBar,draw}]),
+    [{h:8.06,wall:tanPaint,draw:sconnieEast}]],
+  pick:e=>({1:1,0:2,7:3,6:4,2:5})[e.index]??0,
+  crown:{type:'coping',h:.12,d:.05,tint:0x4a4038},roof:0x77736d,plant:null,extra:billboard
+};
+
 export const regentShops=new Map([
   [676067427,{masses:()=>[
     [[-890.8,1032.2,-881.7,1032.4,-881.75,1049.55,-885.5,1049.6,-885.5,1051.2,-887.4,1051.2,-887.4,1049.5,-889.8,1049.5,-889.7,1045,-891.1,1045],6.78,tallardMain],
@@ -381,5 +490,6 @@ export const regentShops=new Map([
     ...shop(3.95,tanBrick,tanFront),
     zones:[[{h:3.95,wall:tanBrick}],[{h:3.95,wall:tanBrick,draw:tanFront}],[{h:3.95,wall:tanBrick,draw:tanSide}]],
     pick:e=>e.index===1?1:e.index===2||e.index===3?2:0
-  }]
+  }],
+  [369451920,sconnie]
 ]);
