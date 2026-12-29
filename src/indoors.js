@@ -12,7 +12,8 @@ import {entrance,stepOut,nearestDoor,approach,validateInterior,indoorMeeting} fr
 const create={
   union:async options=>(await import('./rathskeller.js')).createRathskeller(options),
   college:async options=>(await import('./college-visit.js')).createCollege(options),
-  redgym:async options=>(await import('./redgym.js')).createRedGym(options)
+  redgym:async options=>(await import('./redgym.js')).createRedGym(options),
+  fugu:async options=>(await import('./fugu.js')).createFugu(options)
 };
 export class Indoors{
   constructor({game,hud,state,audio,atlas,friends,counters,guide}){

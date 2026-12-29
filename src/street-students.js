@@ -29,8 +29,8 @@ function bar(m,[ax,ay],[bx,by],w,z0,z1,tint){
 }
 
 /* ---- X01 ----------------------------------------------------------------
- * Tan masonry with a glass corner on Brooks Street, and a five-floor block
- * over the lobby on University Avenue that carries the blue X. */
+ * Tan masonry with a glass corner on Brooks Street, and four floors
+ * over the lobby on University Avenue that carry the blue X. */
 const sand=0xc8a878,sky=0x86b0dc,chrome=0xd6dadb;
 const x01Glass=(o)=>curtain(2.9,2.9,{strip:[P,0x9fb4c4],sash:W,glass:sky,...o});
 const x01Strip=curtain(4.2,2.5,{strip:[P,0x9fb4c4],sash:W,glass:sky});
@@ -70,11 +70,12 @@ const x01Main={
   }
 };
 const x01Lobby={
-  pick:e=>[1,2,3,4,5][e.index]??0,
+  pick:e=>e.index,
   zones:[
     ...[[],[x01Balcony(4)],[],[x01Balcony(3.9),x01Window(3),x01Strip],[]].map((bays,i)=>[
       {h:5.2,n:1,wall:[B,sand],margin:.5,bays:[bay(3.4,2.9,3.9,.4,{c:2,r:2,glass:0x5f6c73,blind:false})]},
-      {n:5,wall:[B,sand],margin:.35,...(i&&!bays.length?{}:{bays:bays.length?bays:[x01Window(4),x01Window(4)]})}]),
+      // The floors line up with the tower. Plain brick finishes the top.
+      {h:12.4,n:4,wall:[B,sand],margin:.35,...(i&&!bays.length?{}:{bays:bays.length?bays:[x01Window(4),x01Window(4)]})},{h:1.5,n:1,wall:[B,sand]}]),
     [{wall:[B,sand]}]],
   crown:{type:'coping',tint:0xb99c70},roof:0xb9b2a4,plant:null,
   extra(m,b,plan,lod){
@@ -84,10 +85,12 @@ const x01Lobby={
       m.at(e.x,b[3],e.z,e.angle);
       m.box(e.len/2,5.15,.6,e.len+(i===3?2.4:0),.42,1.2,0xa3a8a9,ENAMEL)
     }
-    const e=wallOf(plan,4),x=e.len/2+.15,y=13.6;
+    // The glass corner hides this wall beyond the first two meters from the
+    // avenue, so the X has to fit between there and the corner.
+    const e=wallOf(plan,4),x=e.len-1.07,y=13.6;
     m.at(e.x,b[3],e.z,e.angle);
-    bar(m,[x-1.15,y-1.5],[x+1.15,y+1.5],.95,.02,.42,0x1f86b8);
-    bar(m,[x-1.15,y+1.5],[x+1.15,y-1.5],.95,.02,.44,0x1c78a8)
+    bar(m,[x-.7,y-1.25],[x+.7,y+1.25],.7,.02,.42,0x1f86b8);
+    bar(m,[x-.7,y+1.25],[x+.7,y-1.25],.7,.02,.44,0x1c78a8)
   }
 };
 
@@ -326,11 +329,13 @@ const humbucker={
   }
 };
 const hbTower={
-  // From the street: a balcony, windows, two wide balconies, then gray.
+  // From the street: a balcony, windows, two wide balconies, then gray. The
+  // east wall has one row of balconies beside the inner corner.
   split:e=>e.index===5?[part(e,0,4.4,1),part(e,4.4,12.4,0),part(e,12.4,24.8,1),part(e,24.8,e.len,2)]:
-    e.index===1?[part(e,0,8,2),part(e,8,12,3),part(e,12,e.len,0)]:null,
-  pick:e=>e.part??(e.index>=2?2:0),
-  zones:[hbWall(oat,hbWindow(3.1,1.6)),hbWall(oat,hbBalcony(4.9)),hbWall(smoke,hbWindow(3.6)),hbWall(oat,hbBalcony(4))],
+    e.index===2?[part(e,0,3.6,0),part(e,3.6,7.6,3),part(e,7.6,e.len,4)]:null,
+  pick:e=>e.part??(e.index>2?2:0),
+  zones:[hbWall(oat,hbWindow(3.1,1.6)),hbWall(oat,hbBalcony(4.9)),hbWall(smoke,hbWindow(3.6)),hbWall(oat,hbBalcony(4)),
+    [{h:3.4,n:1,wall:[S,0x5f5d5a],bays:[hbWindow(3.6)]},{h:16.4,n:5,wall:[S,smoke],margin:.5,bays:[hbWindow(3.6)]},{h:6.5,n:2,wall:[S,oat],margin:.5,bays:[hbWindow(3.6)]}]],
   crown:{type:'coping',tint:slip,h:.7,d:.2},plant:0x8a5a48
 };
 const hbStreet=(...bays)=>[

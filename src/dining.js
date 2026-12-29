@@ -216,6 +216,19 @@ export const VENUES=[
       bite('samosa','Samosa',400,'One crisp pastry filled with potatoes, peas and cilantro.'),
       cup('lassi','Rose lassi',400,'A rose-flavored yogurt drink from the handwritten specials board.',true),
     ]),
+  site('fugu','Fugu Asian Fusion','West Gilman Street','411 W. Gilman St.','Utensils','dumplings',
+    [506.645,276.451,136.02,2],[516.5,288.1],
+    'Beloved UW-Madison Sichuan and Asian fusion spot just off State Street. Step inside for booths, hot pots and late-night favorites.',
+    ['Fugu','Sichuan','Szechuan','Chinese','dry pot','hot pot','spicy fish','Gilman','Chongqing','Dan Dan','wontons','Maos Braised Pork'],[
+      bite('dry-pot','Dry Hot Pot Beef',-1695,'Wok-charred Sichuan dry pot with beef, garlic, dried chilies and numbing peppercorns.'),
+      bite('spicy-fish','Twice-Cooked Spicy Fish',-1795,'Tender fish fillets flash-fried and tossed in blazing Sichuan chili sauce and scallions.'),
+      bite('braised-pork','Mao’s Braised Pork',-1595,'Melt-in-your-mouth caramelized pork belly in a rich savory-sweet house glaze.'),
+      bite('chongqing-chicken','Chongqing Spicy Chicken',-1550,'Crispy bite-sized chicken buried in fragrant dried red chilies and Sichuan peppercorns.'),
+      bite('wontons','Wontons in Red Chili Oil',-895,'Delicate pork wontons bathed in aromatic Sichuan chili oil and sweet soy.'),
+      bite('dandan','Sichuan Dan Dan Noodles',-1095,'Savory sesame-chili noodles topped with minced pork, preserved greens and scallions.'),
+      pint('tsingtao','Tsingtao Beer',-550,'Crisp Chinese lager served cold alongside spicy Sichuan dishes.'),
+      cup('jasmine-tea','Jasmine Iced Tea',-375,'Chilled fragrant jasmine tea to cool down the mala heat.'),
+    ]),
 ];
 export const PRODUCTS=new Map(VENUES.flatMap(site=>site.menu.map(item=>[item.key,{site,item}])));
 export const VENUE_BY_ID=new Map(VENUES.map(shop=>[shop.id,shop]));

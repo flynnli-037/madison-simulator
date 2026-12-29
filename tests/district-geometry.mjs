@@ -25,7 +25,7 @@ const env={altitude:(x,z)=>w.altitude(x,z),floor:(x,z)=>w.floor(x,z),street:w.st
 const mat=new T.MeshBasicMaterial({side:T.DoubleSide}),ray=new T.Raycaster();
 const models=new Map();
 const sideDoors=new Set([37749300,37727228]);
-const focus=new Set([1543013592,295708135,-18849422,49982700,38856039,37748615,39201160,39015616,37749302,39201161,38953076,1391651477,1531310168]);
+const focus=new Set([56997838,1543013592,295708135,-18849422,49982700,38856039,37748615,39201160,39015616,37749302,39201161,38953076,1391651477,1531310168]);
 const budget=[0,0,0];
 let count=0,doors=0,walked=0,treads=0;
 for(const b of w.buildings){
@@ -179,6 +179,24 @@ for(let k=3;k<25;k++){
   const t=(k+.47)/28,x=-917.571+60.711*t;
   const underside=cast(1543013592,[x,25.11,846.691],[0,1,0],8);
   near(underside.y,24.166+7.814*(1-(t*2-1)**2),.014,'Kellner eaves')
+}
+// Engineering Hall. Keep both the new directory approach under the
+// northern clerestory and the earlier route to the west door.
+walk(.37,[-841.1,518.1],[-841.1,535.5]);
+walk(.37,[-903,533.6],[-841.1,533.6],[-841.1,535.5]);
+walk(.37,[-940.31,606.65],[-918.87,606.86]);
+for(const [x,z,dx,dz] of [[-841.1,535.5,0,1],[-919.1,607.06,1,0],[-864.8,535.55,0,1]]){
+  const hit=cast(56997838,[x,w.floor(x,z)+1.61,z],[dx,0,dz],2.6);
+  assert.equal(hit.tile,GLASS,'Engineering Hall door at '+[x,z])
+}
+for(let z=518.5;z<535;z+=.5){
+  const y=w.floor(-841.1,z);
+  near(cast(56997838,[-841.1,y+.19,z],[0,-1,0],.23).y,y,z>520&&z<524?.149:.077,'Engineering Hall approach')
+}
+const engineering=w.buildings.find(b=>b[0]===56997838);
+for(const x of [-873,-855,-837,-819]){
+  const pt=cast(56997838,[x,engineering[3]+33,540],[0,-1,0],14);
+  near(pt.y-engineering[3],22.3,.15,'Engineering Hall silver crown')
 }
 // Door approaches from the directory, and a covered cut-through.
 walk(.37,[-217.8,-24.6],[-225.021,-25.21]);

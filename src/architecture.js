@@ -30,6 +30,7 @@ import {waterScience} from './district-water-science.js';
 import {hasler} from './district-hasler.js';
 import {bakke} from './district-bakke.js';
 import {levy} from './district-levy.js';
+import {engineeringFront,westPortal} from './district-engineering.js';
 import {vilas,mosse} from './landmark-brutalist.js';
 import {chadbourne,sellery} from './landmark-residence.js';
 import {universitySquare} from './landmark-university-square.js';
@@ -46,11 +47,12 @@ import {lutherId} from './luther-site.js';
 import {olive} from './landmark-oliv.js';
 import {northModels} from './henry-north.js';
 import {gorhamModels} from './henry-gorham.js';
+import {fuguExterior} from './fugu-exterior.js';
 
 const streetLandmarks=new Map([
   [lutherId,luther],
   ...northModels,...gorhamModels,[1059739111,olive],
-  [880849781,ovation],[425416196,globe],
+  [880849781,ovation],[425416196,globe],[102378509,fuguExterior],
   [102744378,frances],[102737839,gritty],
   [39201161,lathrop],[39015616,mcardle],[49982700,kohl],[-18849422,elvehjem],
   [37749302,hasler],[37749299,waterScience],
@@ -204,7 +206,10 @@ export function building(m,b,w,lod){
   if(id===37965574)pyleRoof(m,b);
   else m.flat(rings,top,roofColor,home?13:10,4.25);
   const langdon=id===37965574?pyleWall:null;
-  const portal=near&&!hasLandmark(id)&&id!==101606150&&id!==484383229&&academicDoors[id];
+  // Engineering Hall has a modelled entrance on the north and a second
+  // door cut into the standard west wall, just as before.
+  const portal=near&&!hasLandmark(id)&&id!==101606150&&id!==484383229&&
+    (id===56997838?westPortal:academicDoors[id]);
   const frontage=near&&id!==37965212&&(!decorated||portal)&&!small&&!langdon?streetFrontages(rings[0],w,portal):null;
   if(id===173709889&&frontage?.entry>=28&&frontage.entry<=32)frontage.front=null;
   const site=frontage?.front;
@@ -218,6 +223,7 @@ export function building(m,b,w,lod){
       if(a<.012)continue;
       const dx=(X-x)/a,dz=(Z-z)/a,nx=-dz,nz=dx,midX=(x+X)*.5,midZ=(z+Z)*.5;
       if(useCustomFace(id,midX,midZ))continue;
+      if(id===56997838&&p===rings[0]&&i===10){engineeringFront(m,b,w,lod);continue}
       if(id===37965212&&p===rings[0]&&i===14){slichter(m,b,w,lod);continue}
       if(id===173709889&&p===rings[0]&&dejopeFront(m,b,i/2,lod))continue;
       if(langdon&&p===rings[0]&&langdon(m,b,w,i/2))continue;

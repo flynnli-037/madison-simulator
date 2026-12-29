@@ -81,6 +81,11 @@ menu('globe',[
   ['chicken','bowl','momo',4],['vegetarian','bowl','vegetable',4],['noodles','bowl','noodles',4],
   ['pita','brat','pita',3],['samosa','tender','samosa',2],['lassi','cold','rose',3]
 ]);
+menu('fugu',[
+  ['dry-pot','bowl','noodles',4],['spicy-fish','bowl','noodles',4],['braised-pork','bowl','pork',4],
+  ['chongqing-chicken','tender','wing',4],['wontons','bowl','momo',4],['dandan','bowl','noodles',4],
+  ['tsingtao','beer','gold',4],['jasmine-tea','cold','lemon',4]
+]);
 
 export function snackFor(item){
   if(item?.type==='goods')return null;

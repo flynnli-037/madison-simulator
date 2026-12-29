@@ -26,7 +26,7 @@ export const academicDoors = {
   153640720:[-290.409,598.225,13], // Educational Sciences
   '-18849422':[48.601,317.824,0], // Elvehjem Building
   56997836:[-1073.2,426.05,6], // Engineering Centers
-  56997838:[-918.361,606.86,20], // Engineering Hall
+  56997838:[-841.104,535.989,5], // Engineering Hall, north arcade
   56997837:[-914.854,489.095,9], // Engineering Research
   153660095:[-1267.3,377.25,13], // Enzyme Institute
   101606150:[187.302,320.63,6], // Extension Building

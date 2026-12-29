@@ -50,7 +50,10 @@ test('shared paths select both sides; multiple inputs deduplicate work',()=>{
     includes(select([file]).node,'stops');
   const trees=select(['src/foliage.js']);
   includes(trees.browser,'leaf-lighting ray-shaders');
-  assert.ok(!trees.portable&&!trees.world&&!trees.film)
+  assert.ok(!trees.portable&&!trees.world&&!trees.film);
+  // The shading passes are checked on level ground.
+  for(const file of ['src/optics.js','src/local-light.js'])
+    includes(select([file]).browser,'optics ray-shaders')
 });
 
 test('the flock, map and HUD run the relevant hunt checks',()=>{

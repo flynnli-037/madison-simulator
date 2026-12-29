@@ -173,7 +173,9 @@ export function upperFloors(m,b,rise,lod){
       plantRoom(m,rings[0],y+low,y+top,lod);
       continue
     }
-    for(const p of rings)elevations(m,p,y+low,a=>{
+    for(const p of rings)elevations(m,p,y+low,(a,edge)=>{
+      // The north curtainwall at Engineering Hall spans both roof plates.
+      if(id===56997838&&i===5&&edge===2)return;
       if(a<2.06||!n)m.panel(a/2,h/2,0,a,h,0xc9c1b3,10);
       else if(id===107463295&&top===29.86)m.panel(a/2,h/2,0,a,h,0xb8d1df,IRON_SASH,Math.max(1,Math.round(a/1.7)),n*3);
       else if(kind==='rib'||kind==='redrib')ribs(m,a,h,n,lod,id,kind==='redrib');

@@ -44,7 +44,12 @@ export const INDOORS=[
   {id:3,slug:'redgym',name:'Red Gym',floor:2.86,sound:'hall',useSpawn:true,
     entries:[door('Red Gym',121.18633,106.76843,.91673,4)],
     tables:[[0,2,6,10],[5,7,12,17],[12,14,3,14]],
-    bounds:[111,47,143,106]}
+    bounds:[111,47,143,106]},
+  {id:4,slug:'fugu',name:'Fugu Asian Fusion',floor:5.48,sound:'hall',useSpawn:true,
+    entries:[door('Fugu Asian Fusion',506.645,276.451,136.02,2)],
+    tables:[[4,5,6,10],[6,7,14,17]],
+    attendants:[13],
+    bounds:[503,274,530,302]}
 ];
 export function findSite(key,start){
   const site=INDOORS.find(site=>site.id===key||site.slug===key);

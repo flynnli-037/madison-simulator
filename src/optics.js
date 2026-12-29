@@ -28,7 +28,9 @@ varying vec2 st;
 float depth(vec2 uv){
   return clip.x/(1.-texture2D(zBuffer,uv).r*(1.-clip.x/clip.y));
 }
-vec3 P(vec2 uv){return vec3((uv*2.-1.)*plane,-1.)*depth(uv);}
+// Each depth belongs to a whole pixel, so put the point at its center.
+// Between two pixels, always take the upper one.
+vec3 P(vec2 uv){uv=(floor(uv/pixel+.01)+.5)*pixel;return vec3((uv*2.-1.)*plane,-1.)*depth(uv);}
 float luma(vec3 c){return dot(c,vec3(.25,.67,.08));}
 float randomN(vec2 p){
   return fract(52.982*(fract(dot(p,vec2(.06711056,.00583715)))));
@@ -68,7 +70,10 @@ vec3 throughAir(vec3 p,float seed){
   return mix(vec3(.0073,.0076,.0079),vec3(.0217,.0173,.0114),afternoon)*amount;
 }
 vec3 tangentFor(vec3 p,vec2 direction){
-  vec3 d=P(st+direction)-p,b=p-P(st-direction);
+  // This pass is smaller than the picture. Step from the pixel of p, since
+  // a step from st can meet the same depth again and tilt level ground.
+  vec2 at=.5-.5*p.xy/(p.z*plane);
+  vec3 d=P(at+direction)-p,b=p-P(at-direction);
   return dot(d,d)<dot(b,b)?d:b;
 }
 float contact(float seed,vec3 p){

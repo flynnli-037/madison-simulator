@@ -1,6 +1,7 @@
 // One pixel per neighborhood, using the actual outdoor finish shader.
 // This probe needs WebGL 2 but no Vite server, world assets or GPU timers.
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {Matrix4,PerspectiveCamera,Vector3} from 'three';
 import {Optics} from '../src/optics.js';
@@ -121,5 +122,63 @@ try{
   assert(accumulated.bright>single.bright+26&&accumulated.dark<single.dark-26);
   assert(accumulated.wire<single.wire-12);
   assert(accumulated.bright<=236&&accumulated.dark>=32,'A subpixel point should never be sharpened');
-  console.log('Checked',Object.keys(samples).length,'neighborhoods at three reconstruction settings.')
+  console.log('Checked',Object.keys(samples).length,'neighborhoods at three reconstruction settings.');
+
+  // Level ground in the sun, through the real passes. The contact pass is
+  // smaller than the depth buffer it reads, so use sizes that do and do not
+  // divide evenly. Neighboring rows must match and a box must keep its shade.
+  const root=new URL('..',import.meta.url),field=await browser.newPage();
+  await field.route('**',route=>{
+    const {pathname}=new URL(route.request().url());
+    return route.fulfill(pathname==='/'?{contentType:'text/html',
+      body:'<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>'}:
+      {path:fileURLToPath(new URL('.'+pathname,root))})
+  });
+  await field.goto('http://localhost/');
+  const views=await field.evaluate(async()=>{
+    const T=await import('three'),{Optics}=await import('/src/optics.js');
+    const renderer=new T.WebGLRenderer(),gl=renderer.getContext();
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.065,11200);
+    const paint=new T.MeshBasicMaterial({color:0x808080});
+    const box=new T.Mesh(new T.BoxGeometry(.5,.5,.5).translate(0,.25,-4),paint);
+    scene.add(new T.Mesh(new T.PlaneGeometry(400,400).rotateX(-Math.PI/2),paint),box);
+    camera.position.y=1.7;camera.rotation.x=-.1;
+    // The shadow map lies elsewhere, which leaves everything here in the sun.
+    const light={u:{shadows:{value:null},sunVP:{value:new T.Matrix4().makeTranslation(9,9,9)}}};
+    const views=[];
+    for(const [name,q,software,compact] of [['High',2],['Balanced',1],['Performance',0],['Software',1,true],['Phone',2,false,true]]){
+      const optics=new Optics(renderer,new T.Vector3(.654,.602,.458),software,compact,light);
+      optics.reflections.render=optics.rays.render=()=>{};
+      for(const [w,h] of [[800,600],[641,359],[375,812]]){
+        renderer.setSize(w,h,false);
+        camera.aspect=w/h;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+        const draw=on=>{
+          box.visible=on;
+          optics.temporal.reset();optics.render(scene,camera,0,q);
+          const p=new Uint8Array(w*h*4);
+          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);
+          return p
+        };
+        const flat=draw(false);
+        let step=0,last;
+        for(let y=0;y<h*.3;y++){
+          let mean=0;
+          for(let x=0;x<w;x++)mean+=flat[(y*w+x)*4+1]/w;
+          if(y)step=Math.max(step,Math.abs(mean-last));
+          last=mean
+        }
+        // On the ground, 3 cm in front of the box.
+        const foot=new T.Vector3(0,0,-3.72).project(camera);
+        const at=(Math.floor((foot.y+1)*h/2)*w+(w>>1))*4+1;
+        views.push({name:name+' '+w+'x'+h,step,shade:flat[at]-draw(true)[at]})
+      }
+    }
+    if(gl.getError())throw Error('Failed to draw level ground');
+    return views
+  });
+  for(const {name,step,shade} of views){
+    assert(step<.25,name+' has stripes on level ground, '+step.toFixed(2)+' of 255 from row to row');
+    assert(shade>8,name+' lost the shade beside a box')
+  }
+  console.log('Level ground stays even in',views.length,'views, with at most',Math.max(...views.map(v=>v.step)).toFixed(2),'of 255 from row to row.')
 }finally{await browser.close()}
