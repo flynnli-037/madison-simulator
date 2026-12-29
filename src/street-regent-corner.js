@@ -13,20 +13,21 @@ const ink=0x25272a,steel=0xaeb1b0,white=0xe9e8e1;
 
 /** 1403 Regent Street: black brick over a red base, a wall of glass block, a
  * flat canopy, and a barrel vault behind the parapet. */
-const blackBrick=[STREET_BRICK,0x4a4644],mauve=[STREET_BRICK,0x77717a],soot=[STREET_BRICK,0x454347];
+const blackBrick=[STREET_BRICK,0x4a4644],mauve=[STREET_BRICK,0x6b676a],soot=[STREET_BRICK,0x454347];
 const red=0xb1302a,bowl=0xe2a13a;
 const base=1.05,porch=1.1,front=4.72;
 function redBase(m,l,r,foot,d=0){face(m,l,r,foot,base,red,STREET_BRICK,d+.015)}
 function chopsticksFront(m,e,top,level,foot){
   const L=e.len,near=!m.buildingLod,back=near?-porch:0,l=1.1,r=5.8,g=level(7.6);
   face(m,0,l,foot,top,blackBrick[1],STREET_BRICK);
-  redBase(m,0,l,foot);
+  // The foot of the corner pier is painted white.
+  face(m,0,l,foot,base,white,STREET_BRICK,.015);
   // Three lights of glass block between dark steel posts.
   face(m,l,r,foot,base,red,STREET_BRICK);
   face(m,l,r,3.86,top,blackBrick[1],STREET_BRICK);
   const w=(r-l)/3;
   for(let i=0;i<3;i++)
-    glazing(m,l+w*i,l+w*(i+1),base,3.86,near?-.08:0,m.buildingLod===2?2:7,m.buildingLod===2?3:13,0xc9cfbf,GLASS_BLOCK);
+    glazing(m,l+w*i,l+w*(i+1),base,3.86,near?-.08:0,m.buildingLod===2?2:7,m.buildingLod===2?3:13,0x868d80,GLASS_BLOCK);
   if(near)recess(m,l,r,base,3.86,.08,ink,ENAMEL);
   if(m.buildingLod<2)for(let i=0;i<4;i++)blade(m,l+w*i,.14,base,3.86,.05,ink,ENAMEL,-.08);
   if(near)cabinet(m,(l+r)/2+.35,1.62,.62,.62,white,ink,.06);
