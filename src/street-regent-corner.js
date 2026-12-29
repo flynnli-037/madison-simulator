@@ -182,8 +182,8 @@ function martRoof(m,b,plan,lod){
   // The sign gable, flush with the eave, runs back into the main roof.
   const a=peak-reach,c=peak+reach,y0=low+.02,z=o+.02,into=-(crest-eave)/k,z0=o-.02;
   m.tri([a+.35,y0+.12,z],[c-.35,y0+.12,z],[peak,crest-.12,z],0xcdc0a5,ENAMEL);
-  m.quad([a,y0+t,z0],[peak,crest+t,z0],[peak,crest+t,into],[a,y0+t,z0],shingle,13,2,2);
-  m.quad([peak,crest+t,z0],[c,y0+t,z0],[c,y0+t,z0],[peak,crest+t,into],shingle,13,2,2);
+  m.tri([a,y0+t,z0],[peak,crest+t,z0],[peak,crest+t,into],shingle,13,2,2);
+  m.tri([peak,crest+t,z0],[c,y0+t,z0],[peak,crest+t,into],shingle,13,2,2);
   const rake=(p,q)=>m.quad([p[0],p[1]-.16,z+.05],[q[0],q[1]-.16,z+.05],[q[0],q[1]+t,z+.05],[p[0],p[1]+t,z+.05],brown,ENAMEL);
   rake([a,y0],[peak,crest]);rake([peak,crest],[c,y0]);
   if(lod===2)return;

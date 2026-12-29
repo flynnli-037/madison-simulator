@@ -36,6 +36,7 @@ for(const [id,{doors,name,above,faces,near,far,signs}] of Object.entries(expecte
     building(m,b,world,lod);
     counts.push(m.idx.length/3);
     assert(m.pos.every(Number.isFinite),id+' has a broken vertex at level '+lod);
+    for(let i=0;i<m.ns.length;i+=3)assert(Math.abs(Math.hypot(...m.ns.slice(i,i+3))-1)<.01,id+' has a broken normal at level '+lod);
     let top=-Infinity;
     for(let i=0;i<m.pos.length;i+=3){
       const [x,y,z]=m.pos.slice(i,i+3);
