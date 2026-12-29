@@ -16,6 +16,7 @@ const world=new Campus(JSON.parse(load('campus')),new Int16Array(heights.buffer,
 
 // Number of street doors, and how far signs, lamps and fans may rise above the roof.
 const expected={
+  676067427:{doors:3,name:'',above:1.1},
   676067425:{doors:1,name:'Hong Kong Station',above:.6},
   676067421:{doors:1,name:'',above:.7},
   676067426:{doors:1,name:'Kosharie',above:1.3},

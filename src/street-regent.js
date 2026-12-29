@@ -258,7 +258,121 @@ function tanSide(m,e,top,level,foot){
   belt(m,0,L,.36,.43,.02,lintel,ENAMEL)
 }
 
+/** Tallard Apartments: a two-storey brick block with its gable to the street
+ * and a low wing under an awning on the east side. */
+const tallardBrick=[STREET_BRICK,0x7a5243],shutter=0x2c4a3c,awningBlack=0x2b2d2e;
+const tallardEave=5.42;
+function shutters(m,x,y,h,w=.84){
+  if(!m.buildingLod)for(const s of [-1,1])m.box(x+s*(w/2+.27),(y+h)/2,.03,.34,h-y+.12,.06,shutter,PANELS)
+}
+function upstairs(m,L,xs){
+  const near=!m.buildingLod,y=3.95,h=5.2;
+  wall(m,0,L,3.5,tallardEave,tallardBrick,xs.map(x=>({l:x-.42,r:x+.42,y,h,c:1,n:2,sash:PAINTED_SASH,glass:0xd2d9da,trim:near?white:undefined})));
+  for(const x of xs)shutters(m,x,y,h)
+}
+function tallardFront(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2)+.42;
+  wall(m,0,L,foot,3.5,tallardBrick,[
+    {l:.42,r:1.4,y:g,h:g+2.12,d:.2,trim:pine,draw:d=>leaf(m,.42,1.4,g,g+2.12,d,pine,.62)},
+    {l:2.2,r:3.75,y:g+.46,h:g+2.12,c:2,n:1,trim:0xc8c0ae,sill:stone},
+    {l:4.75,r:6.45,y:g+.46,h:g+2.12,c:2,n:1,trim:0xc8c0ae,sill:stone},
+    {l:7.75,r:8.7,y:g,h:g+2.12,d:.3,trim:ink,draw:d=>leaf(m,7.75,8.7,g,g+2.12,d,0x2d3230,.3)}
+  ]);
+  upstairs(m,L,[2.5,6.1]);
+  entrance(m,'',.91,g,near?-.2:0);entrance(m,'',8.22,g,near?-.3:0);
+  shed(m,7.3,L+.02,2.62,3.5,1.1,awningBlack,0x8d918f);
+  if(m.buildingLod===2)return;
+  face(m,0,L,foot,g-.02,stone,CUT_STONE,.05);
+  for(const x of [.91,8.22]){
+    m.box(x,(foot+g)/2,.3,1.35,g-foot,.6,stone,CUT_STONE);
+    if(near)m.box(x,(foot+g-.2)/2,.75,1.35,g-.2-foot,.3,shade(stone,.94),CUT_STONE)
+  }
+  // Two lit cabinets side by side over the ground floor windows.
+  const y=3.1,h=.72;
+  cabinet(m,1.9,y,3.3,h,cream,0x8c8b80);cabinet(m,5.25,y,3.3,h,0xeadb9a,0x8c8b80);
+  disc(m,.88,y,.185,.3,ink,.92);
+  lettering(m,'Tallard',.88,y,.195,.46,.1,cream);
+  lettering(m,"Madison's",2.35,y+.14,.18,1.5,.16,ink);
+  lettering(m,'Apartment Store',2.35,y-.12,.18,2.1,.15,ink);
+  lettering(m,'Apartments and Parking',5.25,y+.12,.18,2.95,.17,ink);
+  lettering(m,'Downtown and Campus',5.25,y-.16,.18,2.2,.12,0x5b5441)
+}
+/** The Madison Street side. Its left end is the corner with Regent Street. */
+function tallardWest(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(1)+.42;
+  wall(m,0,L,foot,3.5,tallardBrick,[
+    ...[3.6,7,10.4].map(x=>({l:x-.6,r:x+.6,y:g+.5,h:g+2.05,c:2,n:1,trim:near?white:undefined,sill:stone}))
+  ]);
+  upstairs(m,L,[3.6,7,10.4]);
+  shed(m,-.02,1.9,2.62,3.5,1.1,awningBlack,0x8d918f);
+  if(m.buildingLod===2)return;
+  face(m,0,L,foot,g-.02,stone,CUT_STONE,.05);
+  tallardSign(m,1.2)
+}
+function tallardSign(m,x){
+  cabinet(m,x,4.5,1.25,1.5,cream,0x8c8b80,.2);
+  disc(m,x,4.78,.225,.5,ink,.72);
+  lettering(m,'Tallard',x,4.85,.235,.72,.15,cream);
+  lettering(m,'Apartments',x,4.66,.235,.8,.11,cream);
+  lettering(m,'Shop our website',x,4.26,.225,1.02,.11,pine)
+}
+function tallardRoof(m,b,plan,lod){
+  // The ridge runs back from the street over the middle of the block.
+  const o=.72,x0=-891-o,x1=-881.7+o,z0=1032.2-o,z1=1049.55+o,c=(x0+x1)/2;
+  const y=b[3]+tallardEave,r=b[3]+b[4],drop=(r-y)*o/(4.65),e=y-drop,t=.2,brown=0x3c2d25,shingle=0x5a4a40;
+  m.at();
+  const len=(z1-z0)/3;
+  m.quad([x0,e+t,z0],[x0,e+t,z1],[c,r+t,z1],[c,r+t,z0],shingle,13,len,1.7);
+  m.quad([x1,e+t,z1],[x1,e+t,z0],[c,r+t,z0],[c,r+t,z1],shingle,13,len,1.7);
+  // Fascias, then the soffits that show from the sidewalk.
+  m.quad([x0,e,z0],[x0,e,z1],[x0,e+t,z1],[x0,e+t,z0],brown,ENAMEL);
+  m.quad([x1,e,z1],[x1,e,z0],[x1,e+t,z0],[x1,e+t,z1],brown,ENAMEL);
+  for(const [z,s] of [[z0,1],[z1,-1]]){
+    const q=(a,b)=>s>0?m.quad([b,b===c?r:e,z],[a,a===c?r:e,z],[a,(a===c?r:e)+t,z],[b,(b===c?r:e)+t,z],brown,ENAMEL)
+      :m.quad([a,a===c?r:e,z],[b,b===c?r:e,z],[b,(b===c?r:e)+t,z],[a,(a===c?r:e)+t,z],brown,ENAMEL);
+    q(x0,c);q(c,x1);
+    // Boarded gable above the brick.
+    const w=z+s*(o+.02),l=-890.95,R=-881.75;
+    if(s>0)m.tri([R,y,w],[l,y,w],[c,r-.02,w],brown,SIDING,3,1);
+    else m.tri([l,y,w],[R,y,w],[c,r-.02,w],brown,SIDING,3,1)
+  }
+  // The short stair bay at the back stands clear of the main roof.
+  m.flat([[-885.5,1049,-885.5,1051.2,-887.4,1051.2,-887.4,1049]],y,shingle,10,4);
+  if(lod===2)return;
+  m.quad([x0,e,z1],[x0,e,z0],[c,r,z0],[c,r,z1],shade(brown,.8),SIDING,len,1.5);
+  m.quad([x1,e,z0],[x1,e,z1],[c,r,z1],[c,r,z0],shade(brown,.8),SIDING,len,1.5);
+  m.box(c+.5,r+.25,1042,.95,1.5,.95,tallardBrick[1],STREET_BRICK,3);
+  m.box(c+.5,r+1.03,1042,1.08,.1,1.08,stone,CUT_STONE)
+}
+const tallardMain={
+  eave:tallardEave,covered:true,crown:{type:'none'},extra:tallardRoof,
+  zones:[
+    [{h:tallardEave,wall:tallardBrick}],
+    [{h:tallardEave,wall:tallardBrick,draw:tallardFront}],
+    [{h:tallardEave,wall:tallardBrick,draw:tallardWest}],
+    // Above the wing: a blank wall that carries the second sign.
+    [{h:tallardEave,wall:tallardBrick,draw(m,e,top,level,foot){
+      face(m,0,e.len,foot,top,tallardBrick[1],STREET_BRICK);
+      if(m.buildingLod<2)tallardSign(m,e.len-1.5)
+    }}]
+  ],
+  pick:e=>e.index===1?1:e.index===0?2:e.index===2?3:0
+};
+function wingFront(m,e,top,level,foot){
+  const L=e.len,g=level(L/2),near=!m.buildingLod;
+  wall(m,0,L,foot,top,tallardBrick,[
+    {l:.25,r:.95,y:g+.8,h:g+2.1,c:1,n:2,sash:PAINTED_SASH,trim:white},
+    {l:1.35,r:2.2,y:g+.12,h:g+2.15,d:.12,draw:d=>leaf(m,1.35,2.2,g+.12,g+2.15,d,0x2f3a34,.4)}
+  ]);
+  entrance(m,'',1.78,g+.12,near?-.12:0);
+  shed(m,0,L,2.42,3.3,1.3,awningBlack,0x8d918f)
+}
+
 export const regentShops=new Map([
+  [676067427,{masses:()=>[
+    [[-890.8,1032.2,-881.7,1032.4,-881.75,1049.55,-885.5,1049.6,-885.5,1051.2,-887.4,1051.2,-887.4,1049.5,-889.8,1049.5,-889.7,1045,-891.1,1045],6.78,tallardMain],
+    [[-881.7,1033.2,-879.2,1033.3,-879.3,1039.7,-880.2,1039.6,-880.4,1049.7,-881.75,1049.55],3.1,shop(3.1,tallardBrick,wingFront)]
+  ]}],
   [676067425,shop(3.24,[STREET_BRICK,0xa69d8c],hongKong)],
   [676067421,shop(4.43,darkBrick,brickShop,{front:3})],
   [676067426,shop(3.57,[STREET_BRICK,0xa69d8c],kosharie)],
