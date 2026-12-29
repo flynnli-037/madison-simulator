@@ -25,10 +25,10 @@ const recent=new Set([
   1531310168,1391651477,153060482,916831421,484383229,1000383053,
   490171328,894733524,-17899257,1543013592,1595830796,907777252,153640713,153630414
 ]);
-const special=new Set([56997838,412588608,37965574,-18858953,153060483,153060489,-2075103,
+const special=new Set([37516017,56997838,412588608,37965574,-18858953,153060483,153060489,-2075103,
   39201164,153640713,153063316,1531310168,1391651477,916831421,173709889,
-  37749302,37749299,37751511,173710620,173710621,37965212,39201161,38953076,39015616,49982700,38856039,37748615,39201160,295708135,-18849422,1543013592]);
-const flags=new Set([101606146,484383229,193492268,1000383053,153630414,101606150]);
+  37749302,37749299,37751511,173710620,173710621,37965212,39201161,38953076,39015616,49982700,38856039,37748615,39201160,295708135,-18849422,1543013592,153630414]);
+const flags=new Set([101606146,484383229,193492268,1000383053,101606150]);
 const format=h=>Number.isFinite(h)?h.toFixed(1):'';
 const average=a=>a.length?a.reduce((v,p)=>v+p,0)/a.length:null;
 const ratio=(a,b)=>b?Math.round(100*a/b)+'%':'';
@@ -204,6 +204,8 @@ export function report({rows}){
     '',
     '| Site | Evidence and interpretation |',
     '| --- | --- |',
+    '| [Stock Pavilion](https://www.openstreetmap.org/way/37516017) | The [National Register description](https://npgallery.nps.gov/NRHP/GetAsset/NRHP/85001504_text), [historic elevations](https://npgallery.nps.gov/NRHP/GetAsset/NRHP/85001504_photos), [north entrance](https://api.panoramax.xyz/#focus=pic&pic=39ac7765-a0ad-49f2-b251-60f91fd9b6a9) and [west return](https://api.panoramax.xyz/#focus=pic&pic=90680b9b-6b17-4bd0-b70f-43e8be8671fc) inform the gables, concrete trim and segmental arches. The 2024 county aerial and 2017 survey show a mixed membrane and tile roof. Fine details, rear doors and stair dimensions are estimated on the packed outline. |',
+    '| [Witte Residence Hall](https://www.housing.wisc.edu/undergraduate/residence-halls/witte/) | The [courtyard view](https://www.housing.wisc.edu/wp-content/uploads/sites/168/2026/05/2025-11-03-witte-exterior-1-1600x1067.jpg) and [11th floor](https://www.housing.wisc.edu/wp-content/uploads/sites/168/2026/06/Witte_11th_floor-1237x1600.png) show the double-height lounges, glazed top floor and stair towers. Dimensions are estimated on the packed outline. |',
     '| [Morgridge Hall](https://cai.wisc.edu/morgridge-hall/) and [Levy Hall](https://ls.wisc.edu/irving-and-dorothy-levy-hall) | [Morgridge aerial](https://news.wisc.edu/content/uploads/2025/08/CONSTRUCtION-Drone-CDIS-2025-06-05AD-36.jpg) and [Levy aerial](https://news.wisc.edu/content/uploads/2025/08/CONSTRUCTION-Drone-Irving-Dorothy-Levy-Hall-College-of-Letters-Science-2025-06-05AD-76.jpg) informed setbacks, cantilevers, screen walls and sheltered approaches. Dimensions and completed finishes are estimates. |',
     '| [Chazen Museum of Art](https://www.machado-silvetti.com/the-chazen-museum-of-art) | Architect’s plans and section, the [west entrance](https://news.wisc.edu/content/uploads/2025/10/Chazen_Study_Day_AD21-9086-1200x798.jpg), [bronze wall](https://chazen.wisc.edu/wp-content/uploads/2023/12/Chazen_exterior013-1024x683.jpg) and [Elvehjem](https://map.wisc.edu/api/v1/map_objects/375.geojson) informed the seven skylight boxes and open east, west and center paths beneath the gallery. Service-side windows are approximate. |',
     '| [Hasler Lab](https://limnology.wisc.edu/hasler-lab-overview/) | Recessed ground floor, deck and handrail preserve the [covered lakeside route](https://www.openstreetmap.org/way/533298161). |',

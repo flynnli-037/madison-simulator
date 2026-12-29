@@ -12,6 +12,7 @@ import {reveals} from './landmark-openings.js';
 import {bbox,dist,random} from './geo.js';
 import {hasLandmark,specialBuilding} from './landmarks.js';
 import {hipRoof,leafDoor} from './landmark-kit.js';
+import {stockPavilion} from './landmark-stock.js';
 import {grainger} from './landmark-grainger.js';
 import {morgridge} from './district-morgridge.js';
 import {dejopeFront} from './district-lakeshore.js';
@@ -33,6 +34,7 @@ import {levy} from './district-levy.js';
 import {engineeringFront,westPortal} from './district-engineering.js';
 import {vilas,mosse} from './landmark-brutalist.js';
 import {chadbourne,sellery} from './landmark-residence.js';
+import {witte} from './landmark-witte.js';
 import {universitySquare} from './landmark-university-square.js';
 
 import {streetBuilding as dressed} from './street-kit.js';
@@ -55,10 +57,11 @@ const streetLandmarks=new Map([
   [880849781,ovation],[425416196,globe],[102378509,fuguExterior],
   [102744378,frances],[102737839,gritty],
   [39201161,lathrop],[39015616,mcardle],[49982700,kohl],[-18849422,elvehjem],
+  [37516017,stockPavilion],
   [37749302,hasler],[37749299,waterScience],
   [1391651477,morgridge],[1531310168,levy],[916831421,bakke],
   [153060483,grainger],[153060489,vilas],[-2075103,mosse],
-  [39201164,chadbourne],[153640713,sellery],[153063316,universitySquare],
+  [153630414,witte],[39201164,chadbourne],[153640713,sellery],[153063316,universitySquare],
 ]);
 
 const mason=new Set([-17672451,37751913,39201168,37751914,37751417,158973590,37804099,-19355831,38855394,-18793475]);

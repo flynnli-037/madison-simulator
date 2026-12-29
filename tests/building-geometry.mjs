@@ -11,7 +11,7 @@ import {streetSpec} from '../src/street-specs.js';
 import {subdivide} from '../src/partitions.js';
 import {registerGlazing} from '../src/building-glazing.js';
 import {ARMORY,GAUGED_BRICK,TOWER_BOND,BASCOM_STONE,UNION_STONE,SEAM_ROOF,TILE_ROOF,SPLIT_STONE,CIVIC_STONE} from '../src/building-masonry.js';
-import {GLASS,IRON_SASH,PAINTED_SASH} from '../src/landmark-surfaces.js';
+import {BUFF_BRICK,GLASS,IRON_SASH,PAINTED_SASH} from '../src/landmark-surfaces.js';
 
 const load=n=>gunzipSync(readFileSync(new URL('../public/world/'+n+'.gz',import.meta.url)));
 const h=load('height'),w=new Campus(JSON.parse(load('campus')),new Int16Array(h.buffer,h.byteOffset,h.length/2));
@@ -23,6 +23,7 @@ const budgets=[
   [101606146,[9550,2750,1300],[CIVIC_STONE,IRON_SASH]],
   [37965574,[4000,1020,810],[CIVIC_STONE,PAINTED_SASH]],
   [-18858953,[2520,790,289],[IRON_SASH]],
+  [153630414,[7400,1450,530],[GLASS,IRON_SASH]],
   [295708135,[4000,400,240],[]]
 ];
 
@@ -117,6 +118,21 @@ for(const [id,budget,expected] of budgets){
       for(const [x,z,y] of [[150,103,7.97],[164,84,17.28],[174,93,21.04],[193,78,22.25]]){
         const roof=cast([x,34,z],[0,-1,0],38);
         assert(roof&&Math.abs(roof.y-y)<.19,'Pyle roof plateau '+[x,z,y])
+      }
+    }
+    if(id===153630414){
+      // The double-height lounge turns the corner. Both faces stay
+      // glazed across the spandrel heights of the neighbouring rooms.
+      for(const [i,f] of [[43,.072],[44,.63]])for(const y of [4.1,11.53,20.1,29.29]){
+        assert.equal(street(i,f,y)?.tile,IRON_SASH,'Witte lounge '+[lod,i,y])
+      }
+      assert.equal(street(34,.27,29.29)?.tile,IRON_SASH,'glazed eleventh floor');
+      assert.equal(street(12,.4,8)?.tile,BUFF_BRICK,'brick stair end');
+      if(!lod){
+        for(const [i,f] of [[1,.412],[27,.444]]){
+          const door=street(i,f,1.21);
+          assert(door?.tile===GLASS&&door.depth>1.1,'recessed Witte entrance '+i)
+        }
       }
     }
     if(id===295708135&&!lod){

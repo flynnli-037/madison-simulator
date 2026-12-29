@@ -376,11 +376,6 @@ export const streetSpecs=new Map(Object.entries({
       // The mosaic and its arcade take the whole wall above the doors.
       [paulBase,{wall:[B,0x8d5a4b]}]],
     crown:{type:'coping',tint:0xcdbd9e,h:.7,d:.24,tile:S},extra:mosaic},
-  // Witte: exposed-aggregate parapets and continuous dark ribbons.
-  153630414:{
-    zones:[{h:3.8,wall:[B,0x8d6b51],n:1,bays:[bay(5.2,1.5,2.5,.4,{c:1}),blank(1.4)],belt:0x6f5a49,beltTile:LOUVRES,beltDepth:.7,beltHeight:.6},
-      {wall:[S,0x7b6553],strip:[GRANITE,0xd6ccba],floor:2.72,margin:.12,bays:[bay(3.7,3.42,1.2,1.32,{c:3,tight:true})]}],
-    crown:{type:'coping',tint:0xc9bfac,h:.8,tile:S},plant:0xa79a86},
   // Hamel Music Center: folded buff concrete and a long black glass wall.
   484383229:{
     pick:e=>e.nz>.7&&e.len>20?1:0,

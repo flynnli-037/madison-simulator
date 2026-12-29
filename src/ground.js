@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {selleryPaint} from './district-sellery.js';
 import {mallBase,treeWells,mallFunctions,mallJoints,mallFinish} from './state-street.js';
 import {shoulderField} from './trail.js';
 import {walkPreamble,walkSample,walkJoints,walkEdges} from './walk-surface.js';
@@ -247,6 +248,8 @@ function splat(world,x,z,scale){
     shape(terrainColors[n],area[1]);
     if(world.islands.has(area))for(const p of world.islands.get(area))shape(terrainColors[0],p);
   }
+  if(x===0&&(z===512||z===640)&&world.selleryCourts)
+    selleryPaint(ctx,world.selleryCourts,scale,terrainColors[2],white);
   mallBase(ctx,x,z);
   for(const list of [[7],[3],[0,4,6,8],[1,2]]){
     for(const [k,w,m,,p] of roads)if(list.includes(k)&&m!==4){

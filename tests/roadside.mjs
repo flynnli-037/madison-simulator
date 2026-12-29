@@ -7,7 +7,9 @@ import {Roadside} from '../src/roadside.js';
 import {buildGround} from '../src/ground.js';
 import {lanes} from '../src/road-controls.js';
 import {oneWay} from '../src/oneway.js';
-import {Campus,closest} from '../src/geo.js';
+import {Campus,closest,dist,RAD,inPolygon} from '../src/geo.js';
+import {Street} from '../src/street.js';
+import {Player} from '../src/player.js';
 import {PLACES} from '../src/places.js';
 
 const data=n=>gunzipSync(readFileSync(new URL('../public/world/'+n+'.gz',import.meta.url)));
@@ -249,3 +251,34 @@ for(const [x,z] of dashes){
 console.log({chunks,high,planterVertices,stairVertices,bars:bars.length,peak,peakDepth,peakCalls,frames,worst});
 assert.deepEqual(problems,[]);
 assert(high>5000);
+
+const furniture=new Street(scene,world,{solid:new T.ShaderMaterial(),u:{}});
+const state={mode:'walk'},player=new Player(world,state,{step(){}},()=>{});
+// Walk directly and diagonally into the Sellery portico. A misplaced bed
+// could cover the doors without triggering a solid collision.
+const planted=(x,z)=>world.gardensGrid.get(x,z).some(p=>inPolygon([p],x,z));
+assert(planted(7,616));
+for(const mode of ['walk','bike'])for(const [x,z] of [[.55,622],[5.5,621]]){
+  state.mode=mode;
+  player.relocate({x,z,yaw:Math.atan2(.55-x,z-612.5)/RAD,pitch:0});
+  player.keys.add('KeyW');
+  for(let i=0;i<160;i++){
+    const old=state.foot;
+    player.tick(1/30);
+    const {x:u,z:v}=state;
+    assert(!planted(u,v)&&!world.onLawn(u,v)&&Math.abs(state.foot-old)<.025)
+  }
+  assert(Math.abs(state.x-.55)<.67&&state.z>612.68&&state.z<612.85)
+}
+const posts=[...furniture.tiles.near(37,636,24)].filter(o=>o.kind==='basketball');
+assert.equal(posts.length,4);
+for(const {x,z,a} of posts){
+  assert.equal(world.collide(x,z,.08),'furniture');
+  assert(!world.roadway(x,z));
+  const u=x-Math.sin(a)*12.23,v=z+Math.cos(a)*12.23;
+  assert(Math.min(dist(u,v,28.65,636.6),dist(u,v,46.45,636.95))<.01);
+  assert(!world.onLawn(u,v)&&!world.collide(u,v,.4))
+}
+assert(!world.onLawn(37.5,636.6));
+for(const [x,z] of [[19.9,622.5],[19.4,650.5]])for(let i=0;i<35;i+=.4)
+  assert(!world.collide(x+i,z+.02*i,.34),'blocked Sellery walk');

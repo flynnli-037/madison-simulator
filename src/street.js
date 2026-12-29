@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {courtFurniture} from './white-site.js';
+import {selleryPosts,selleryHoop,selleryGlass} from './district-sellery.js';
 import {Batch,shade} from './mesh.js';
 import {PI, TAU, RAD, bbox, clamp, closest, dist, Grid, inPolygon, random} from './geo.js';
 import {lamp as mallLamp,planter as mallPlanter,furnishMall,shelter} from './mall-furniture.js';
@@ -311,10 +312,14 @@ function lots(w,tiles){
 }
 function renderProps(group,surface,lod,world){
   const m=new Batch();
-  let glass;
+  let glass,panes;
   for(const o of group){
     m.at(o.x,o.y,o.z,o.a);
     switch(o.kind){
+      case 'basketball':
+        selleryHoop(m,lod);
+        if(lod<2)selleryGlass(panes??=new Batch(),o);
+        break;
       case 'mall-pot': mallPlanter(m,o,lod); break;
       case 'mall-light': mallLamp(m,lod); break;
       case 'bus_shelter': glass=shelter(m,o,lod,world); break;
@@ -334,14 +339,21 @@ function renderProps(group,surface,lod,world){
   }
   if(!m.idx.length)return null;
   const obj=m.mesh(surface,lod<2);
-  if(glass){
-    obj.add(glass);
-    obj.geometry.addEventListener('dispose',()=>{
-      glass.geometry.dispose();
-      glass.material.dispose()
-    })
+  if(glass)attachPane(obj,glass);
+  if(panes){
+    const tint=new T.MeshBasicMaterial({color:0x78aec0,transparent:true,opacity:.16,
+      depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+    attachPane(obj,panes.mesh(tint,false))
   }
   obj.name='Campus furnishings';return obj
+}
+
+function attachPane(obj,pane){
+  obj.add(pane);
+  obj.geometry.addEventListener('dispose',()=>{
+    pane.geometry.dispose();
+    pane.material.dispose()
+  })
 }
 
 function nearest(world,x,z,traffic){
@@ -489,6 +501,7 @@ function gather(w){
   furnishMall(w,tiles,add);
   courtFurniture(w,add);
   postStops(w,tiles,add);
+  selleryPosts(w,add);
   return tiles
 }
 

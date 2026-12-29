@@ -1,3 +1,4 @@
+import {selleryPaving} from './district-sellery.js';
 import {courtPaving,courtFloor,courtBlock,courtEntrance} from './white-site.js';
 import {finish,prepareScenery} from './scenery-build.js';
 import {asset} from './game-assets.js';
@@ -111,6 +112,7 @@ export class Campus {
     addHenry(this);
     francesSidewalks(this);
     courtPaving(this);
+    selleryPaving(this);
     yield;
     const [a,b,c,d]=this.bounds,cols=this.cols=(c-a)/2+1;
     for(let i=0;i<elevation.length;i+=cols)for(let j=i+1;j<i+cols;j++)elevation[j]+=elevation[j-1];
