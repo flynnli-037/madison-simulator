@@ -339,6 +339,12 @@ function tallardRoof(m,b,plan,lod){
   // The short stair bay at the back stands clear of the main roof.
   m.flat([[-885.5,1049,-885.5,1051.2,-887.4,1051.2,-887.4,1049]],y,shingle,10,4);
   if(lod===2)return;
+  // The second sign hangs above the wing. A wall that touches a lower block
+  // has no elevation of its own, so the sign is added here.
+  const east=plan.walls.find(e=>e.index===2&&!e.ring);
+  m.at(east.x,b[3],east.z,east.angle);
+  tallardSign(m,east.len-1.5);
+  m.at();
   m.quad([x0,e,z1],[x0,e,z0],[c,r,z0],[c,r,z1],shade(brown,.8),SIDING,len,1.5);
   m.quad([x1,e,z0],[x1,e,z1],[c,r,z1],[c,r,z0],shade(brown,.8),SIDING,len,1.5);
   m.box(c+.5,r+.25,1042,.95,1.5,.95,tallardBrick[1],STREET_BRICK,3);
@@ -349,14 +355,9 @@ const tallardMain={
   zones:[
     [{h:tallardEave,wall:tallardBrick}],
     [{h:tallardEave,wall:tallardBrick,draw:tallardFront}],
-    [{h:tallardEave,wall:tallardBrick,draw:tallardWest}],
-    // Above the wing: a blank wall that carries the second sign.
-    [{h:tallardEave,wall:tallardBrick,draw(m,e,top,level,foot){
-      face(m,0,e.len,foot,top,tallardBrick[1],STREET_BRICK);
-      if(m.buildingLod<2)tallardSign(m,e.len-1.5)
-    }}]
+    [{h:tallardEave,wall:tallardBrick,draw:tallardWest}]
   ],
-  pick:e=>e.index===1?1:e.index===0?2:e.index===2?3:0
+  pick:e=>e.index===1?1:e.index===0?2:0
 };
 function wingFront(m,e,top,level,foot){
   const L=e.len,g=level(L/2),near=!m.buildingLod;

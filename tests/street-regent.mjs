@@ -9,6 +9,7 @@ import {Batch} from '../src/mesh.js';
 import {building} from '../src/architecture.js';
 import {streetSpecs} from '../src/street-specs.js';
 import {regentShops} from '../src/street-regent.js';
+import {LETTERS} from '../src/landmark-surfaces.js';
 
 const load=name=>gunzipSync(readFileSync(new URL('../public/world/'+name+'.gz',import.meta.url)));
 const heights=load('height');
@@ -66,3 +67,14 @@ building(m,b,world,0);
 const letters=new Set;
 for(let i=0;i<m.pos.length/3;i++)if(m.ns[3*i]>.98&&m.pos[3*i]>-860.4)letters.add(m.tile[i]);
 assert(letters.size>1,'the Kosharie sign is missing from the east end');
+
+// Tallard Apartments has a sign on each side of the corner. The east one hangs
+// above the low wing.
+const t=new Batch(),tallard=world.buildings.find(b=>b[0]===676067427);
+building(t,tallard,world,0);
+for(const side of [-1,1]){
+  let n=0;
+  for(let i=0;i<t.pos.length/3;i++)
+    if(t.tile[i]===LETTERS&&side*t.ns[3*i]>.9&&t.pos[3*i+1]-tallard[3]>3.6)n++;
+  assert(n>40,'the Tallard sign is missing from the '+(side<0?'west':'east')+' wall')
+}
