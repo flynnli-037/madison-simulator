@@ -51,10 +51,12 @@ function inspect(x,z,q){
       if(h<.085)continue;
       high++;
       let nearest=Infinity,cross=Infinity;
-      for(const [k,width,mat,,line] of world.street.get(a,b)){
+      for(const [k,width,mat,name,line] of world.street.get(a,b)){
         if(width>24||mat===4)continue;
-        const gap=closest(line,a,b).dist-width*.5;
-        if(k===1||k===2)nearest=Math.min(nearest,gap);
+        // The State Street cross section is 24 ft curb to curb east of Lake.
+        const state=name==='State Street'&&mat===1&&a>213;
+        const gap=closest(line,a,b).dist-(state?3.66:width*.5);
+        if(k===1||k===2||state)nearest=Math.min(nearest,gap);
         if(k===3||k===5)cross=Math.min(cross,gap);
       }
       if(a>-68&&a< -59.75&&b>218.8&&b<233.3&&nearest>2.7){
@@ -78,7 +80,8 @@ function inspect(x,z,q){
   assert(street.active.size<=43);
 }
 const corners=[[-49,125],[-51,226],[96,129],[-51,412],[-67,544],[-483,102],
-  [-732,405],[-1133,741],[-1029,64],[-859,37],[-1530,57]];
+  [-732,405],[-1133,741],[-1029,64],[-859,37],[-1530,57],
+  [214,232],[344,235],[543,240],[677,242],[820,246],[973,248]];
 for(let q=0;q<3;q++){
   for(const [a,b] of corners)inspect(a,b,q);
   for(const {x,z} of PLACES)inspect(x,z,q);
@@ -109,6 +112,24 @@ function ink(x0,x1,z0,z1,audit=true){
   }
   return {yellow,white,red,green,dashes,stops};
 }
+// Look down onto the actual curb meshes at Gilman, then along the shops.
+inspect(554.5,239.8,2);
+const ray=new T.Raycaster();
+function streetHeight(x,z){
+  const y=world.altitude(x,z);
+  ray.set(new T.Vector3(x,y+1,z),new T.Vector3(0,-1,0));
+  const hit=ray.intersectObjects(street.group.children,false)[0];
+  return hit?hit.point.y-y:0
+}
+for(const [x,z] of [[538.04,238.76],[548.08,236.86],[547.22,242.865],[554.5,236.3],[554.5,243.5]])
+  assert(streetHeight(x,z)<.04,'raised curb across State Street at '+[x,z]);
+assert.equal(streetHeight(554.5,240),0,'keep the concrete visible between the crossing lines');
+for(const x of [553.34,555.66])
+  assert(streetHeight(x,240)>.01,'missing State Street crossing line');
+for(const side of [-1,1])
+  assert(streetHeight(572,240.17+side*3.78)>.09,'missing curb alongside State Street');
+inspect(-40,228,2);
+assert(streetHeight(-39.84,229.54)<.04,'curb on the Library Mall footpath');
 const university=ink(-86,-65,405,418);
 assert(university.white>90&&university.green>20&&university.red>55&&!university.yellow);
 const johnson=ink(-118,-86,538,552);

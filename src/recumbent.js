@@ -654,6 +654,7 @@ export class Recumbent{
     u.bikeFrame.value=this.root.matrix;
     u.crankTip.value=this.pedals[0].position;
     this.raising=this.turn=this.grade=this.speed=this.phase=0;
+    this.rolling=this.lastTravel=0;
     this.lastYaw=null;
     this.updatePose(.65,0,0)
   }
@@ -699,13 +700,16 @@ export class Recumbent{
     this.stroke=null
   }
   render(renderer,cam,p,dt,photo,reduced){
-    const up=p.state.mode==='recumbent'&&!photo;
+    const {state,distance=0,recumbentTravel=distance}=p;
+    const moved=recumbentTravel-this.lastTravel;
+    this.lastTravel=recumbentTravel;
+    const up=state.mode==='recumbent'&&!photo;
     this.raising=mix(this.raising,up?1:0,reduced?1:1-Math.exp(-12*dt));
     if(photo||this.raising<.01){
       this.lastYaw=null;this.speed=this.grade=this.turn=0;
       return
     }
-    const {state,distance=0}=p,aspect=cam.aspect,narrow=clamp(1.04-aspect);
+    const aspect=cam.aspect,narrow=clamp(1.04-aspect);
     const u=this.mat.uniforms,yaw=state.yaw*PI/180;
     const c=Math.cos(yaw),s=Math.sin(yaw);
     const speed=p.speed||0,orientation=this.lastYaw===null||dt===0;
@@ -729,13 +733,15 @@ export class Recumbent{
     this.grade=reduced?0:mix(this.grade,grade,damping*.77);
 
     if(!reduced){
-      const cadence=speed>.15?Math.min(11.5,1.8+speed*.38):0;
-      this.phase=(this.phase+cadence*dt)%TAU
+      // Forward is -Z in the cockpit. Both rotations follow signed travel.
+      const rate=dt>0?Math.abs(moved)/dt:0;
+      const cadence=rate>.15?Math.min(11.5,1.8+rate*.38):0;
+      this.rolling=(this.rolling+moved/.255)%TAU;
+      this.phase=(this.phase-Math.sign(moved)*cadence*dt)%TAU
     }
-    const crankAngle=distance>0&&this.phase===0?(distance*.85)%TAU:(this.phase+.65)%TAU;
+    const crankAngle=this.phase+.65;
     const steer=-turn*clamp(1.1/(speed+2.2),.06,.22);
-    const rolling=reduced?0:(distance/.255)%TAU;
-    this.updatePose(crankAngle,steer,rolling);
+    this.updatePose(crankAngle,steer,this.rolling);
 
     const bob=reduced?0:p.bob||0;
     const rumble=bob*riding*(.0012*Math.cos(distance*9.2)+.0007*Math.sin(distance*13.1));

@@ -34,6 +34,12 @@ for(const items of street.tiles.cells.values())for(const item of items){
   assert.equal(world.collide(item.x,item.z,.08),'furniture')
 }
 assert(trees>=45&&lights>=9&&pots>=10,'missing tree wells or street furniture');
+// A bike should fit just inside either curb, including at the racks
+// west of Gilman and the signal pole at Gorham.
+for(let x=218;x<860;x+=.25)for(const side of [-1,1]){
+  const z=streetCenter(x)+side*3.2;
+  assert(!world.collide(x,z,.34),'blocked edge of State Street at '+[x,z])
+}
 for(let x=214;x<673;x+=1.25){
   for(const side of [-1,1]){
     const z=streetCenter(x)+side*4.98;

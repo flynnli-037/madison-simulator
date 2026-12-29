@@ -14,7 +14,7 @@ const corners=[
   [-58.5,537.7,'W Johnson St',.4,'N Park St',98.5],
   [-82.2,675.1,'W Dayton St',1.1,'N Park St',95.3],
   [212,126.6,'Langdon St',1.3,'N Lake St',90],
-  [218.2,228.9,'State St',4,'N Lake St',92.6],
+  [218.2,227.5,'State St',4,'N Lake St',92.6],
   [77.8,231.8,'State St',-4.4,'East Campus Mall',91.3],
   [199.1,411.6,'University Ave',-1.1,'N Lake St',87],
   [200.6,557.9,'W Johnson St',0,'N Lake St',95.3],

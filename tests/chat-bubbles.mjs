@@ -66,19 +66,30 @@ async function exercise(touch){
   await page.evaluate(()=>document.fonts.ready);
   const shot=async name=>{if(out)await page.screenshot({path:out+'/'+name+'.jpg',quality:94})};
   const feed=page.locator('#chat-preview'),badge=page.locator('#tools .chat-count');
+  const checkIcon=async()=>{
+    const [button,icon]=await page.locator('#tools [data-do=chat]').evaluate(el=>
+      [el,el.querySelector('svg')].map(node=>{
+        const r=node.getBoundingClientRect();
+        return [r.x+r.width/2,r.y+r.height/2]
+      }));
+    assert(icon.every((v,i)=>Math.abs(v-button[i])<.5),
+      `chat icon at ${icon} is off center in button at ${button}`)
+  };
   const bubble=page.locator('.chat-bubble.shown'),rows=page.locator('#chat-preview li');
   const sizes=touch?[[320,480],[320,568],[375,667],[390,844],[430,932],[768,1024],[844,390],[667,375],[512,330],[568,320]]:
     [[747,574],[965,650],[1280,720],[1440,900]];
   for(const [width,height] of sizes){
     await page.setViewportSize({width,height});
+    await page.evaluate(()=>chat.hud.read());
+    await checkIcon();
     await page.evaluate(()=>{
-      chat.hud.read();
       anchor();
       say(9,'Anyone biking to Picnic Point?');
       say(4,'I’m at the red chairs.','Sam');
       say(3,'Meet by the water?','Mei');
     });
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    await checkIcon();
     const issues=await page.evaluate(()=>{
       const box=s=>document.querySelector(s)?.getBoundingClientRect();
       const clash=(a,b)=>b?.width&&b.height&&a.right>b.left+.5&&b.right>a.left+.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5;

@@ -132,6 +132,12 @@ Compare the street photographs above with the [Grand Central overhead](https://d
 
 The exact offsets, equipment, lettering, doors and windows are estimates. These changes leave the collision outlines and baked daylight data in place. `node tests/street-wings.mjs` checks all three rendered meshes against the same points used for the fit. This measures consistency with the survey. It does not independently verify the models.
 
+## State Street transit platforms
+
+[Eastbound stop 10078](https://www.openstreetmap.org/way/1310765325) and [westbound stop 10077](https://www.openstreetmap.org/way/1310765228) have separate open shelters. The eastbound glass, posts, seating, bin and tactile strip follow the [October 2025 street view](https://api.panoramax.xyz/#focus=pic&pic=110d4569-ea86-4657-a593-7f992e3a153d). Positions of the small fittings, canopy thickness, sign and bench details are estimates. The two signs show example destinations from the [Metro Rapid A schedule](https://www.cityofmadison.com/metro/routes-schedules/route-a). They do not display live bus arrivals.
+
+The [apartments](https://www.openstreetmap.org/way/425645645) and [shop at 542 State](https://www.openstreetmap.org/way/1441901390) have the same footprint in this survey. The game draws one exterior when those two outlines match. Both source records retain their survey indices.
+
 ## Doors
 
 `node tests/street-doors.mjs` lists the street doors of the named shops in world coordinates. The doors of State Street Brats and Raising Cane's were placed by counting windows and brick bays in the photographs, then matching those to the building outline. Expect an error of about a meter. The others are approximate: they stand at a regular place in each storefront, and can be several meters off.

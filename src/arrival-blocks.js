@@ -8,6 +8,7 @@ export function blocksFor(world){
   if(!index){
     const blocks=new Grid(128),permanent=[];
     for(const b of world.buildings){
+      if(b.sharedFacade)continue;
       if(b[0]===26720999)permanent.push(b);
       else blocks.insert(b,b.x,b.z)
     }

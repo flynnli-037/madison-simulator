@@ -45,7 +45,12 @@ assert(w.street.get(-1964,48).includes(bad));
 assert(!w.street.get(-1964,85).includes(bad),'road index retains the 78.8 m envelope');
 assert(!w.roadsGrid.get(-1964,-2).includes(bad));
 assert.notEqual(w.roadway(-1965.6,65),bad);
-assert.equal(w.roads.filter(r=>w.overhead.has(r[4])).length,16);
+// Progress Point carries Alumni Way over the lower walk in addition
+// to the original tunnel and bridge links.
+const elevated=w.roads.filter(r=>w.overhead.has(r[4]));
+const alumni=elevated.filter(r=>r[3]==='Alumni Way'&&r[4][0]===97);
+assert.equal(alumni.length,1);
+assert.equal(elevated.length-alumni.length,16);
 const crossings={};
 for(const road of w.roads)if(road[0]===5){
   const p=road[4],style=crossingTreatment(p)||'other';

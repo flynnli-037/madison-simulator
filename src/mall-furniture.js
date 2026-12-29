@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {random,TAU} from './geo.js';
 import {shade} from './mesh.js';
+import {back,front,span,atStop,backScreen,eastFrame,westFrame,canopy,eastStop} from './street-station.js';
 import {streetCenter} from './state-street.js';
 
 // Street furniture in the recesses beside the carriageway. Actual map
@@ -20,7 +21,7 @@ export function furnishMall(w,tiles,add){
   }
   // Repeated pairs at either end of the longer planted beds.
   for(const [x0,side] of [[246,-1],[253,1],[280,1],[291,-1],[312,1],[320.9,1],
-    [332,1],[335,-1],[348,-1],[356,-1],[369,-1],[380,1],[396,1],[436,1],[463,-1],[484,1],[512,-1],
+    [332,1],[335,-1],[348,-1],[356,-1],[369,-1],[380,1],[398.5,1],[436,1],[463,-1],[484,1],[512,-1],
     [696,1],[709,1],[725,-1],[731,-1],[750.8,-1],[762,1],[772,-1]]){
     for(const offset of [0,-.76,.76,-1.44,1.44]){
       const x=x0+offset,z=streetCenter(x)+side*5.66;
@@ -36,24 +37,30 @@ export function furnishMall(w,tiles,add){
       rack.seed=1310765228;
       for(const u of [-.7,.926])for(const v of [-.6,.6])w.circle(x+u,z+v,.231,'furniture',{height:1.05})
     }
-    stateStation(w,tiles)
+    stateStation(w,tiles,westFrame,false,add);
+    if(w.buildingsGrid.get(eastFrame.x,eastFrame.z).some(b=>b[0]===eastStop))
+      stateStation(w,tiles,eastFrame,true,add)
   }
 }
 const steel=0x202222,seam=0x343534;
 
-// Westbound State Street, stop 10077. OSM way 1310765228 has two open
-// ends 7.04 m apart. Its benches and waste bin already exist in the survey.
-const back=-1.57,front=.84,span=3.17;
-function stateStation(w,tiles){
-  const x=717.01,z=238.47,a=.0158,y=w.altitude(x,z);
-  const point=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)];
-  tiles.insert({kind:'bus_shelter',x,y,z,a},x,z);
-  // A single thin back screen. Leave the east–west aisle and the entire
-  // central boarding gap open, including for the widest bicycle.
-  const p=[...point(-span,back-.065),...point(span,back-.065),
-    ...point(span,back+.065),...point(-span,back+.065)];
+// OSM 1310765228 (west, 10077) and 1310765325 (east, 10078).
+// The two stops are in different 52 m batches. Each has one glass screen.
+function stateStation(w,tiles,frame,east,add){
+  const {x,z,a}=frame,y=w.altitude(x,z);
+  tiles.insert({kind:'bus_shelter',x,y,z,a,east},x,z);
+  for(const s of [-1,1])w.circle(...atStop(frame,span*s,front),.092,'furniture');
+  if(east){
+    // The east stop is at the edge of the playable area. Keep its
+    // western end and the through aisle clear of the seating.
+    const [bx,bz]=atStop(frame,.32,-.99);
+    tiles.insert({kind:'bench',x:bx,y:w.altitude(bx,bz),z:bz,a},bx,bz);
+    add('waste_basket',...atStop(frame,4.19,-1.12),a);
+    return
+  }
+  // The westbound benches and waste bin are mapped individually.
+  const p=backScreen(frame);
   w.solid.extent({type:'furniture',rings:[p]},p,.6);
-  for(const s of [-1,1])w.circle(...point(span*s,front),.092,'furniture');
   for(const o of tiles.near(x,z,5)){
     if(o.kind==='bench'&&Math.abs(o.x-x)<span&&Math.abs(o.z-z)<1.5)o.a=a
   }
@@ -63,6 +70,8 @@ function stateStation(w,tiles){
 // solid paint material. The traffic shader has no letter texture.
 function stationLabel(m,side,text,c,h,z,scale,ink){
   const glyphs={
+    1:[[0,4],[2,6],[2,0],[0,0],[4,0]],
+    P:[[0,0],[0,6],[4,6],[4,3],[0,3]],
     S:[[4,6],[0,6],[0,3],[4,3],[4,0],[0,0]],
     T:[[0,6],[4,6],[2,6],[2,0]],
     A:[[0,0],[2,6],[4,0],[3.33,2],[.67,2]],
@@ -91,21 +100,15 @@ function stationLabel(m,side,text,c,h,z,scale,ink){
 // https://chi.streetsblog.org/2025/01/14/taking-a-ride-on-madisons-new-and-quick-bus-rapid-transit-line
 export function shelter(m,o,lod,w){
   const frame=0x262d30,trim=0x50595a,blue=0x1e4871;
-  m.box(0,2.81,-.068,7.04,.36,3.19,frame);
-  m.box(0,3.012,-.068,7.11,.063,3.26,trim);
-  for(const x of [-span,span])for(const z of [back,front]){
-    m.box(x,1.21,z,.132,2.91,.132,frame);
-    if(!lod){
-      const [X,,Z]=m.point(x,0,z);
-      m.box(x,w.altitude(X,Z)-o.y+.018,z,.218,.077,.218,trim,-3);
-      m.box(x,2.542,z,.26,.192,.255,trim)
-    }
-  }
+  // The east frame is already part of the building batch. This keeps
+  // the canopy visible at distance and opaque up close without overlap.
+  if(!o.east)canopy(m,o,lod,w);
   if(lod===2)return;
   for(const s of [-1,1]){
     stationLabel(m,s,'STATE STREET',0,2.835,s>0?1.54:-1.676,.034,0xfbf9ed);
-    // Show the actual westbound destination without a simulated arrival time.
-    if(!lod)stationLabel(m,s,'A  JUNCTION',1.71,2.337,.831+s*.073,.027,[1.62,.913,.273]);
+    // Static termini only. Route A1 runs east to Sun Prairie.
+    // https://www.cityofmadison.com/metro/routes-schedules/route-a
+    if(!lod)stationLabel(m,s,o.east?'A1 SUN PRAIRIE':'A  JUNCTION',1.71,2.337,.831+s*.073,o.east?.022:.027,[1.62,.913,.273]);
     m.box(0,2.657,s>0?1.53:-1.667,6.99,.049,.026,blue,-2);
     m.box(0,2.62,s*.705,5.86,.042,.11,0xfff3c4);
     m.box(s*1.055,1.359,back,.047,2.55,.054,frame);

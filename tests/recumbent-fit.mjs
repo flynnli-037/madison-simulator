@@ -1,6 +1,8 @@
 // Geometry, contact and visibility checks independent of a graphics driver.
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {wrap} from '../src/geo.js';
+import {Player} from '../src/player.js';
 import {Recumbent} from '../src/recumbent.js';
 import {cleatMount} from '../src/recumbent-shoes.js';
 
@@ -164,6 +166,46 @@ const renderer={autoClear:true,clearDepth(){},render(scene,camera){
   camera.updateMatrixWorld(true);scene.updateMatrixWorld(true)
 }};
 const camera=new T.PerspectiveCamera(),clip=new T.Matrix4(),v=V();
+
+// Ride due north on level ground. Compare both rotations with the actual
+// displacement, including a slow frame that crosses from forward to reverse.
+const ride=new Player({collide:()=>false,floor:()=>0},{mode:'recumbent'},{},()=>{});
+ride.relocate({x:0,z:0,yaw:0,pitch:-3});
+const arm=()=>rider.pedals[0].position.clone().sub(rider.crank.position);
+rider.raising=1;
+rider.render(renderer,camera,ride,0,false,false);
+// Mounting after a walk must not feed the walking distance into the first stroke.
+const start=arm();
+ride.distance=5.8;
+rider.render(renderer,camera,ride,1/60,false,false);
+assert(start.distanceTo(arm())<1e-7&&rider.wheel.rotation.x===0,'jumped on mounting');
+
+function rideFrame(dt,reduced=false){
+  const before=arm(),wheel=rider.wheel.rotation.x,z=ride.state.z;
+  ride.tick(dt);
+  rider.render(renderer,camera,ride,dt,false,reduced);
+  const roll=wrap(rider.wheel.rotation.x-wheel);
+  if(reduced){
+    assert(before.distanceTo(arm())<1e-7&&roll===0,'reduced motion moved the pedals or wheel');
+  }else{
+    const dz=ride.state.z-z;
+    assert(near(roll,dz/.255),'wheel must follow signed travel');
+    if(Math.abs(dz)>.15*dt)assert(before.cross(arm()).x*dz>0,'pedal must follow signed travel');
+  }
+}
+ride.keys.add('KeyW');
+rideFrame(1/60,true);
+for(let i=0;i<130;i++)rideFrame(1/60);
+ride.keys.clear();
+ride.keys.add('KeyS');
+// Still net forward over this frame, despite ending with a negative velocity.
+ride.forward=.52;
+const beforeTurn=ride.state.z;
+rideFrame(.18);
+assert(ride.forward<0&&ride.state.z<beforeTurn,'expected a mid-frame reversal');
+for(let i=0;i<200;i++)rideFrame(1/60);
+rideFrame(1/60,true);
+
 const visible=p=>Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1;
 let views=0;
 for(const aspect of [.321,.39,.444,.50,.59,.635,.72,.87,1,1.36,16/9,2.5]){

@@ -45,6 +45,7 @@ import {markWindows} from './shop-windows.js';
 import {frances,gritty} from './frances.js';
 import {globe} from './landmark-globe.js';
 import {luther} from './landmark-luther.js';
+import {eastStop,eastCanopy} from './street-station.js';
 import {lutherId} from './luther-site.js';
 import {olive} from './landmark-oliv.js';
 import {northModels} from './henry-north.js';
@@ -52,7 +53,7 @@ import {gorhamModels} from './henry-gorham.js';
 import {fuguExterior} from './fugu-exterior.js';
 
 const streetLandmarks=new Map([
-  [lutherId,luther],
+  [eastStop,eastCanopy],[lutherId,luther],
   ...northModels,...gorhamModels,[1059739111,olive],
   [880849781,ovation],[425416196,globe],[102378509,fuguExterior],
   [102744378,frances],[102737839,gritty],

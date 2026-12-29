@@ -1,12 +1,16 @@
-// The 200–600 blocks of State Street have a continuous concrete bus
-// mall. OSM centerline widths describe the through path, not the full
-// width of the sidewalks, tree wells and furniture strips.
-// See tests/street-references.md for the open panorama references.
+// East of Lake the mapped walking/cycling paths run down a 24 ft
+// restricted-access concrete street. Keep the routing widths intact.
+// See tests/roadside-references.md for the cross section and photographs.
+export const stateHalfWidth=3.66;
+export function isStateRoad(name,p){
+  return name==='State Street'&&Math.min(p[0],p.at(-2))>=213.5
+}
 const axis=[
   [208.3,231.3],[213.5,231.8],[225,232.6],[278.2,233.5],[344.3,234.8],
   [378,235.7],[437.6,237.2],[477.6,238.2],[524.1,239.4],[543.3,239.9],
   [554.5,239.8],[662.7,242.1],[677.4,242],[689.1,242.6],[716.6,243],[768,244.5],
-  [794.2,245.2],[820.3,246.4],[842.4,245.3],[959.5,247.5],[1024,249.9]
+  [794.2,245.2],[820.3,246.4],[836.5,245.3],[842.4,245.3],[959.5,247.5],
+  [972.8,248.3],[986.7,249.2],[1024,249.9]
 ];
 export function streetCenter(x){
   for(let i=1;i<axis.length;i++){
@@ -20,6 +24,13 @@ export function streetCenter(x){
 }
 export function onStateMall(x,z){
   return z>219&&z<261&&x>=209&&x<=1024&&Math.abs(z-streetCenter(x))<10.68
+}
+// Only the arms crossing State itself use the concrete base. Paired
+// white lines replace the stripes from the Gilman junction eastward.
+export function stateCrossing(p){
+  const x=(p[0]+p.at(-2))*.5,z=(p[1]+p.at(-1))*.5;
+  if(x<220||x>1024||Math.abs(p[1]-p.at(-1))<6||Math.abs(z-streetCenter(x))>1)return '';
+  return x>=524?'state-lines':'state-zebra'
 }
 export function mallBase(ctx,x,z){
   if((z!==128&&!(z===256&&x>=768))||x<128||x>=1024)return;
@@ -59,7 +70,7 @@ float sawCut(float t,float spacing,float px){
 // pedestrian-mall paint. Keep wear tied to position, including in photos.
 vec3 mallConcrete(vec2 p,vec3 cement,vec3 detail,float px){
   vec2 a=vec2(p.x+.022*(p.y-236.),p.y-mallAxis(p.x));
-  float t=abs(a.y),kerb=t-3.42;
+  float t=abs(a.y),kerb=t-${stateHalfWidth};
   float apron=smoothstep(-px,px,kerb);
   float crack=sawCut(a.x,3.82,px);
   float grout=sawCut(a.x+.32,1.925,px);
@@ -68,21 +79,20 @@ vec3 mallConcrete(vec2 p,vec3 cement,vec3 detail,float px){
   float gutter=1.-smoothstep(.34-px,.37+px,abs(kerb));
   float groove=abs(abs(kerb)-.365);
   float crease=1.-smoothstep(.0,.01+px,groove);
-  float bevel=smoothstep(-.122-px,-.027+px,kerb)*(1.-smoothstep(-.03-px,.027+px,kerb));
   vec3 sidewalk=cement*vec3(1.066,.937,.871);
-  vec3 drive=cement*vec3(1.112,1.068,.976);
+  vec3 drive=cement*vec3(.756,.777,.799);
   vec3 c=mix(drive,sidewalk,apron);
-  c*=1.-.284*mix(max(center,crack),max(grout,pavement),apron);
-  c=mix(c,cement*vec3(1.128,1.112,1.072)*(1.-grout*.181),gutter);
-  c*=1.-min(1.,.032/px)*crease*.32-.31*min(1.,.135/px)*bevel;
-  // The little granite squares across the Frances Street crossing.
-  if(abs(a.x-340.)<4.8&&t>3.78&&t<6.13){
-    vec2 stone=vec2(a.x,abs(a.y)-3.78)/.391;
+  c*=1.-mix(.46*max(center,crack),.284*max(grout,pavement),apron);
+  c=mix(c,cement*vec3(1.01,1.,.98)*(1.-grout*.181),gutter);
+  c*=1.-min(1.,.032/px)*crease*.32;
+  // Small granite squares on the Frances and Gilman corner landings.
+  if((abs(a.x-340.)<4.8||abs(a.x-554.5)<3.3)&&kerb>.25&&kerb<2.7){
+    vec2 stone=vec2(a.x,kerb-.25)/.391;
     float k=hash12(floor(stone));
     c=cement*mix(vec3(.624,.581,.586),vec3(1.033,1.045,1.082),k)*
       (1.-.235*seam(stone,.01)*min(1.,.025/px));
   }
-  if(px<.18&&t<3.23&&a.x<541.){
+  if(px<.18&&t<3.23&&a.x<662.7){
     vec2 cell=floor((a+vec2(0.,3.23))/vec2(1.21,1.077));
     float r=hash12(cell+3.21),h=hash12(cell+71.95);
     vec2 local=(a+vec2(0.,3.23))-(cell+vec2(.22+.54*r,.23+.55*h))*vec2(1.21,1.077);
@@ -91,7 +101,7 @@ vec3 mallConcrete(vec2 p,vec3 cement,vec3 detail,float px){
     float ink=hash12(cell*1.531);
     vec3 paint=ink>.804?vec3(.227,.614,.795):ink>.605?vec3(.84,.316,.426):
       ink>.412?vec3(.893,.677,.276):ink>.183?vec3(.334,.701,.541):vec3(.725,.51,.741);
-    float fade=.23+.576*r;
+    float fade=(.23+.576*r)*(a.x>541. ? .59 : 1.);
     c=mix(c,paint*(.893+detail.r*.343),dotInk*fade*(1.-smoothstep(.076,.18,px)));
     // Cast iron utility covers set flush into the concrete.
     vec2 cover=vec2(mod(a.x+10.61,38.33)-19.165,a.y-1.78);
@@ -115,7 +125,7 @@ export const mallJoints=`
 `;
 export const mallFinish=`
   #ifdef STATE_MALL
-    if(onMall&&m.r>.51&&m.b<.36&&m.g<.24)
+    if(onMall&&m.r>.01&&m.b<.36&&m.g<.99)
       pavement=mallConcrete(p,pavement,detail.rgb,mallPixel);
   #endif
 `;

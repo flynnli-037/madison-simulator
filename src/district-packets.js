@@ -27,7 +27,7 @@ export function openDistrict(seed){
   // Neighborhood scans choose between shops and houses from the contents
   // of each bin. Match the main thread's bin edges even without the props.
   const solid=seed.solid=new Grid(seed.solidStep);
-  for(const b of seed.buildings)solid.extent({type:'building',rings:b.groundRings??porticoRings(b),b},b[6][0],.6);
+  for(const b of seed.buildings)if(!b.sharedFacade)solid.extent({type:'building',rings:b.groundRings??porticoRings(b),b},b[6][0],.6);
   return Object.setPrototypeOf(seed,Campus.prototype)
 }
 

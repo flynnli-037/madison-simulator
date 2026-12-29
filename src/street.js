@@ -9,7 +9,7 @@ import {finish} from './life-enamel.js';
 import {StreetShadows} from './life-shadows.js';
 import {tourer,parkBicycle} from './commuter.js';
 import {completeSignals,crossing,setSignalClock} from './signals.js';
-import {onStateMall,streetCenter} from './state-street.js';
+import {isStateRoad,onStateMall,stateHalfWidth,streetCenter} from './state-street.js';
 import {roadAlong,stopApproaches} from './stops.js';
 
 // Local +z is forward. The moving bikes share their geometry with the ones
@@ -368,10 +368,11 @@ function nearest(world,x,z,traffic){
 }
 
 function clearOfTraffic(w,x,z,r,checkWalks=false){
-  for(const [code,width,,,p] of w.street.get(x,z)){
+  for(const [code,width,,name,p] of w.street.get(x,z)){
     if(code===7)continue;
     const roadway=code===1||code===2||code===3;
-    const space=roadway?.5*width+r:checkWalks?Math.min(.5*width,.76)+r:0;
+    const space=isStateRoad(name,p)?stateHalfWidth+.2+r:
+      roadway?.5*width+r:checkWalks?Math.min(.5*width,.76)+r:0;
     if(space&&closest(p,x,z).dist<space)return false
   }
   return true
@@ -395,8 +396,6 @@ function curb(w,x,z,p){
 // Room for a stop sign: off roads, bike paths and walks, 1.9 m from anything else, with no
 // trunk or building in front of it for a driver at a, b, who may still be inside a garage.
 function roomForSign(w,tiles,x,z,a,b){
-  // The bus lanes of State Street are wider than its mapped width.
-  if(onStateMall(x,z)&&Math.abs(z-streetCenter(x))<4)return false;
   if(w.collide(x,z,.436)||!clearOfTraffic(w,x,z,.29,true))return false;
   if(w.street.get(x,z).some(([code,width,,,p])=>code===4&&closest(p,x,z).dist<.5*width+.29))return false;
   for(let t=.06;t<.5;t+=.06)if(['tree','building'].includes(w.collide(x+(a-x)*t,z+(b-z)*t,.2)))return false;
@@ -493,7 +492,14 @@ function gather(w){
     }
     if(kind==='flagpole')a=-.42;
     if(p&&p.dist<.47)continue;
-    add(kind,x,z,a,side)
+    // Set mapped fixtures back behind State's curb. Parked bikes project
+    // farther into the street than the U-shaped racks holding them.
+    let at=z;
+    if(x>213.5&&onStateMall(x,z)){
+      const offset=z-streetCenter(x),gap=stateHalfWidth+(kind==='bicycle_parking'?1.18:.69);
+      if(Math.abs(offset)<gap)at=streetCenter(x)+Math.sign(offset)*gap
+    }
+    add(kind,x,at,a,side)
   }
   lots(w,tiles);
   completeSignals(tiles,add);

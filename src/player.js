@@ -42,6 +42,7 @@ export class Player {
   constructor(world,state,audio,notice){
     this.world=world;this.state=state;this.audio=audio;this.notice=notice;
     this.keys=new Set();this.speed=0;this.turn=0;this.tilt=0;this.bob=0;this.distance=0;this.gait=0;
+    this.recumbentTravel=0;
     this.forward=this.side=0;this.pad=[0,0];this.stickBoost=false;
     this.goal=null;this.warnings={};this.touchDown();
     this.sail=new Sailing(this);
@@ -303,7 +304,10 @@ export class Player {
           }
           if(!slid){this.forward*=.68;this.side*=.68;this.goal=null}
         }
-        moved+=dist(x,z,s.x,s.z)
+        const step=dist(x,z,s.x,s.z);
+        moved+=step;
+        // The rider can change direction between draws. Keep the shared odometer unsigned.
+        if(recumbent)this.recumbentTravel+=this.forward<0?-step:step
       }
       // Track exact deck height independently of the camera's damped eye.
       if(walker&&!this.chair)this.rise(delta);

@@ -1,3 +1,4 @@
+import {eastStop} from './street-station.js';
 import {libraryId} from './library-site.js';
 
 // Shared by the west facade, far shadows and baked illumination. All Z coordinates
@@ -14,6 +15,8 @@ export const upperVolumes=[
   [167.273,179.201,183.033,198.432,STACK_TOP,44.78,0xb8aa94]
 ];
 export function roofVolumes(b,add){
+  // Stop 10078 casts a canopy shadow. Keep the boarding aisle open.
+  if(b[0]===eastStop){add(b[6],b[3]+2.97,b[3]+3.44);return}
   if(b[0]!==libraryId){add(b[6],b[3]-5,b[3]+b[4]);return}
   const y=b[3];
   const lower=b.groundRings||b[6],upper=b[6];

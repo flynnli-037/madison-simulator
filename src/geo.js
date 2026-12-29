@@ -3,6 +3,7 @@ import {courtPaving,courtFloor,courtBlock,courtEntrance} from './white-site.js';
 import {finish,prepareScenery} from './scenery-build.js';
 import {asset} from './game-assets.js';
 import {francesSidewalks,outdoorDining} from './frances-site.js';
+import {eastStop,eastFrame,backScreen,markShopOverlap} from './street-station.js';
 import {onStateMall} from './state-street.js';
 import {addHenry,buildHenryHeight,henryFixtures,henryHeight,terrain} from './henry.js';
 import {unionFloor,unionWall,summitGrade} from './landmark-floor.js';
@@ -110,6 +111,7 @@ export class Campus {
     prepareLibrary(this);
     yield;
     addHenry(this);
+    markShopOverlap(this.buildings);
     francesSidewalks(this);
     courtPaving(this);
     selleryPaving(this);
@@ -122,7 +124,9 @@ export class Campus {
       yield;
       const grid=this[key+'Grid']=new Grid();
       for (const o of this[key]){
-        if(key==='buildings') grid.extent(o,o[6][0],3);
+        if(key==='buildings'){
+          if(!o.sharedFacade)grid.extent(o,o[6][0],3)
+        }
         else if(key==='roads'){
           // Keep all pedestrian links in the routing graph. A crossing
           // with no paint or only edge lines gets no distant zebra mask.
@@ -176,6 +180,10 @@ export class Campus {
       if(++count%1024===0)yield;
       const [x,z,X,Z]=bbox(b[6][0]);
       b.x=(x+X)/2;b.z=(z+Z)/2;b.r=Math.hypot(X-x,Z-z)*.5;
+      if(b.sharedFacade)continue;
+      // At street level the canopy has only a glass back and open ends.
+      // Street furniture supplies the posts, benches and waste bin.
+      if(b[0]===eastStop)b.groundRings=[backScreen(eastFrame)];
       this.solid.extent({type:'building',rings:b.groundRings??porticoRings(b),b},b[6][0],.6);
       if(b[0]===libraryId&&b.groundRings)registerArcade(this,b);
     }
