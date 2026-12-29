@@ -1,0 +1,271 @@
+/** The south side of the 1400 block of Regent Street, from Tallard Apartments
+ * at Madison Street past a row of one-storey shops to Sconnie Bar. Every front is drawn by hand from the photographs that are listed in
+ * tests/street-references.md. Local x runs from left to right as seen from
+ * the street, which on this side is from east to west. */
+import {shade} from './mesh.js';
+import {address,entrance,lettering} from './street-kit.js';
+import {belt,blade,face,glazing,recess,shelf} from './landmark-corridor-kit.js';
+import {BRONZE,CUT_STONE,ENAMEL,IRON_SASH,LOUVRES,PAINTED_SASH,PANELS,SIDING,STREET_BRICK} from './landmark-surfaces.js';
+
+const white=0xe4e2da,cream=0xe9e1c6,ink=0x25272a,maroon=0x5e1c27,cloth=0x773340;
+const stone=0xb5ad9d,steel=0xaeb1b0,yellow=0xe8c33f,blue=0x24408c,pine=0x24463b;
+
+/** A wall from l to r with openings. Each opening is listed from left to
+ * right as {l,r,y,h} and is glazed, or filled by its own draw function. */
+function wall(m,l,r,y,h,skin,holes=[]){
+  const [tile,tint]=skin,near=m.buildingLod===0;
+  let x=l;
+  for(const o of holes){
+    face(m,x,o.l,y,h,tint,tile);
+    face(m,o.l,o.r,y,o.y,o.under??tint,o.under===undefined?tile:ENAMEL);
+    face(m,o.l,o.r,o.h,h,tint,tile);
+    const d=near?o.d??.14:0;
+    if(d)recess(m,o.l,o.r,o.y,o.h,d,o.trim??tint,o.trim===undefined?tile:ENAMEL);
+    if(o.draw)o.draw(-d);
+    else glazing(m,o.l,o.r,o.y,o.h,-d,o.c??1,o.n??1,o.glass??0xc3ced1,o.sash??IRON_SASH);
+    if(near&&o.trim!==undefined)casing(m,o,o.trim);
+    if(near&&o.sill)belt(m,o.l-.1,o.r+.1,o.y-.1,o.y,.09,o.sill);
+    x=o.r
+  }
+  face(m,x,r,y,h,tint,tile)
+}
+function casing(m,o,tint,w=.09){
+  for(const x of [o.l-w/2,o.r+w/2])blade(m,x,w,o.y-w,o.h+w,.045,tint,ENAMEL);
+  belt(m,o.l,o.r,o.h,o.h+w,.045,tint,ENAMEL);
+  belt(m,o.l,o.r,o.y-w,o.y,.06,tint,ENAMEL)
+}
+/** One door leaf. Glass fills the upper part from the given fraction. */
+function leaf(m,l,r,g,h,d,tint,glass=.45,c=1,n=1){
+  face(m,l,r,g-.05,h,tint,ENAMEL,d);
+  if(m.buildingLod===2)return;
+  if(glass<1)glazing(m,l+.15,r-.15,g+(h-g)*glass,h-.16,d+.02,c,n,0xb4bfc0,c>1?PAINTED_SASH:IRON_SASH);
+  if(!m.buildingLod)m.box(r-.12,g+1.02,d+.06,.05,.2,.07,0xb9a36b,BRONZE)
+}
+/** A canvas awning with sloping ends that wraps the front corners. */
+function hipped(m,l,r,low,eave,ridge,d,top,skirt){
+  const a=l+d*.8,b=r-d*.8;
+  m.quad([l,eave,d],[r,eave,d],[b,ridge,.05],[a,ridge,.05],top,ENAMEL);
+  face(m,l,r,low,eave,skirt,ENAMEL,d);
+  m.tri([l,eave,.0],[l,eave,d],[a,ridge,.05],shade(top,.93),ENAMEL);
+  m.tri([r,eave,d],[r,eave,.0],[b,ridge,.05],shade(top,.93),ENAMEL);
+  m.quad([l,low,0],[l,low,d],[l,eave,d],[l,eave,0],skirt,ENAMEL);
+  m.quad([r,low,d],[r,low,0],[r,eave,0],[r,eave,d],skirt,ENAMEL);
+  if(!m.buildingLod)shelf(m,l,r,low+.02,0,d,shade(skirt,.5),false,ENAMEL)
+}
+/** Draw on an end of an awning. The callback gets a local frame that faces
+ * outward, with its origin below the middle of that end. */
+function onEnd(m,x,z,side,draw){
+  const from=[m.x,m.y,m.z,Math.atan2(m.sin,m.cos)];
+  m.at(...m.point(x,0,z),from[3]-side*Math.PI/2);
+  draw();
+  m.at(...from)
+}
+/** A shed awning on a wall. The stripes run down the slope. */
+function shed(m,l,r,low,high,d,tint,stripe){
+  const n=stripe&&m.buildingLod<2?Math.max(3,Math.round((r-l)/.24)):1,hem=.2;
+  for(let i=0;i<n;i++){
+    const a=l+(r-l)*i/n,b=l+(r-l)*(i+1)/n,co=i%2?stripe:tint;
+    m.quad([a,low,d],[b,low,d],[b,high,.04],[a,high,.04],co,ENAMEL);
+    face(m,a,b,low-hem,low,shade(co,.9),ENAMEL,d)
+  }
+  if(m.buildingLod===2)return;
+  m.tri([l,low,.04],[l,low,d],[l,high,.04],shade(tint,.85),ENAMEL);
+  m.tri([r,low,d],[r,low,.04],[r,high,.04],shade(tint,.85),ENAMEL)
+}
+/** A sign cabinet with a frame around a lit face. */
+function cabinet(m,x,y,w,h,tint,frame,d=.16){
+  m.box(x,y,d/2,w,h,d,frame,ENAMEL);
+  m.panel(x,y,d+.012,w-.14,h-.14,tint,ENAMEL)
+}
+function disc(m,x,y,z,r,tint,flat=1){
+  for(let i=0;i<8;i++){
+    const p=k=>[x+Math.cos(k*Math.PI/4)*r,y+Math.sin(k*Math.PI/4)*r*flat,z];
+    m.tri([x,y,z],p(i),p(i+1),tint)
+  }
+}
+/** A plain one-storey shop: masonry all round, one drawn street front. */
+function shop(h,skin,draw,{front=1,crown,...rest}={}){
+  const base={h,wall:skin};
+  return {
+    zones:[[base],[{...base,draw}]],pick:e=>e.index===front?1:0,
+    crown:crown??{type:'coping',h:.2,d:.07,tint:stone,tile:CUT_STONE},roof:0x8d8a85,...rest
+  }
+}
+
+/** Hong Kong Station: a maroon front under a wrapping maroon awning. */
+function hongKong(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2),paint=[ENAMEL,maroon];
+  const c=L/2,door=[c-.55,c+.55],head=g+2.2,sill=g+.62;
+  const poster=(l,r)=>d=>{
+    glazing(m,l,r,sill,head,d,2,1,0xaeb9ba);
+    if(m.buildingLod===2)return;
+    // Photographs of the dishes line the lower half of both windows.
+    const w=r-l-.62;
+    m.panel(l+.12+w/2,sill+.42,d+.02,w,.66,0xa32c28,ENAMEL);
+    m.panel(r-.24,sill+.52,d+.02,.36,.92,yellow,ENAMEL);
+    if(near)for(let i=0;i<6;i++)
+      disc(m,l+.12+w*((i%3)+.5)/3,sill+.27+.32*(i>2),d+.03,.135,[0xe9dcc0,0xd99a4a,0xc8b06a,0xdfd3b2][i%4],.8)
+  };
+  wall(m,0,L,foot,top,paint,[
+    {l:.32,r:door[0]-.2,y:sill,h:head,d:.1,draw:null},
+    {l:door[0],r:door[1],y:g,h:head,d:.5},
+    {l:door[1]+.2,r:L-.32,y:sill,h:head,d:.1}
+  ].map((o,i)=>({...o,draw:i===1?d=>leaf(m,...door,g,head,d,0x2a1c1d,.35):poster(o.l,o.r)})));
+  entrance(m,'Hong Kong Station',c,g,near?-.5:0);
+  if(near)for(const [l,r] of [[.32,door[0]-.2],[door[1]+.2,L-.32]])
+    for(const y of [g+.12,g+.5])belt(m,l,r,y,y+.05,.035,shade(maroon,1.25),ENAMEL);
+  parapet(m,0,L,2.9,3.62);
+  const d=1.35;
+  hipped(m,.05,L-.05,g+2.12,g+2.82,3.32,d,cloth,maroon);
+  lettering(m,'Hong Kong Station',c,g+2.6,d+.02,L*.76,.27,white);
+  lettering(m,'Chinese BBQ',c,g+2.3,d+.02,L*.46,.21,yellow)
+}
+/** The white ribbed metal above both awnings, with its flashing. */
+function parapet(m,l,r,y,h){
+  const back=-.22;
+  face(m,l,r,y,h,white,PANELS,.03,.55);
+  if(m.buildingLod===2)return;
+  m.box((l+r)/2,h+.03,back/2+.02,r-l+.04,.07,.34,0xc9c9c4,ENAMEL);
+  m.quad([r,3,back],[l,3,back],[l,h,back],[r,h,back],shade(white,.8),ENAMEL);
+  for(const [x,s] of [[l,-1],[r,1]]){
+    const a=s<0?back:.03,b=s<0?.03:back;
+    m.quad([x,3,a],[x,3,b],[x,h,b],[x,h,a],shade(white,.86),ENAMEL)
+  }
+}
+
+/** The brick shop: tall plain parapet, blue metal frames, white slats. */
+const darkBrick=[STREET_BRICK,0x7c5b4a];
+function brickShop(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2),blueFrame=0x33415f;
+  const l=.38,r=L-.38,split=1.72,sill=g+.72,head=g+2.42,high=g+3;
+  wall(m,0,L,foot,top,darkBrick,[
+    {l,r:split-.06,y:g,h:high,d:.85,draw(d){
+      leaf(m,l+.12,split-.18,g,g+2.2,d,0x2b2f38,.2);
+      face(m,l,l+.12,g,high,blueFrame,ENAMEL,d);face(m,split-.18,split-.06,g,high,blueFrame,ENAMEL,d);
+      glazing(m,l,split-.06,g+2.2,high,d,1,1,0xaebbc0);
+      entrance(m,'',(l+split)/2,g,d)
+    }},
+    {l:split,r,y:sill,h:high,d:.08,under:white,draw(d){
+      glazing(m,split,r,sill,head,d,2,1,0xb9c6ca);
+      glazing(m,split,r,head+.08,high,d,4,1,0xb9c6ca);
+      face(m,split,r,head,head+.08,blueFrame,ENAMEL,d+.03)
+    }}
+  ]);
+  if(m.buildingLod===2)return;
+  face(m,split,r,g+.06,sill-.05,white,SIDING,.02,.9);
+  for(const x of [l,split,r])blade(m,x,.09,g,high,.05,blueFrame,ENAMEL);
+  belt(m,l,r,high,high+.1,.07,blueFrame,ENAMEL);
+  belt(m,split,r,sill-.05,sill+.03,.08,blueFrame,ENAMEL);
+  // Pale tiles set in pairs at both ends of the parapet.
+  for(const x of [.32,L-.32])for(const y of [3.52,3.96])m.panel(x,y,.012,.17,.17,0xd3cbb8,CUT_STONE);
+  if(near)for(let i=0;i<3;i++){
+    const x=L*(i+.5)/3,y=top+.12;
+    m.tube([x,y,-.1],[x,y+.38,.18],.022,.022,steel,5);
+    m.tube([x,y+.38,.18],[x,y+.34,.72],.022,.022,steel,5);
+    m.cyl(x,y+.23,.76,.12,.17,steel,8,.05)
+  }
+}
+
+/** Kosharie: tan wood front. The name is on the end of the awning that faces
+ * oncoming traffic. The long front panel was blank in both 2025 photographs. */
+function kosharie(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2),wood=0x8d7a66,c=L/2;
+  const head=g+2.16,mid=g+1.72,sill=g+.5;
+  const slats=(l,r)=>d=>{
+    glazing(m,l,r,sill,mid,d,2,1,0xb1b8b4);
+    face(m,l,r,mid,head,shade(wood,1.18),PANELS,d+.02,.6);
+    face(m,l,r,mid-.05,mid+.03,shade(wood,.8),ENAMEL,d+.03)
+  };
+  wall(m,0,L,foot,top,[ENAMEL,wood],[
+    {l:.3,r:c-.75,y:sill,h:head,d:.12,draw:slats(.3,c-.75)},
+    {l:c-.5,r:c+.5,y:g,h:head,d:.45,draw:d=>leaf(m,c-.5,c+.5,g,head,d,0x4a3a30,.12)},
+    {l:c+.75,r:L-.3,y:sill,h:head,d:.12,draw:slats(c+.75,L-.3)}
+  ]);
+  entrance(m,'Kosharie',c,g,near?-.45:0);
+  parapet(m,0,L,3.1,3.94);
+  const d=1.45,low=g+2.18,eave=g+2.95,y=(low+eave)/2,H=eave-low;
+  hipped(m,.05,L-.05,low,eave,3.5,d,cloth,maroon);
+  if(m.buildingLod===2)return;
+  const board=(w)=>{
+    m.panel(0,y,.015,w-.12,H-.12,0xe9e8e1,ENAMEL);
+    m.panel(0,eave-.13,.022,w-.12,.13,0xe6c987,ENAMEL)
+  };
+  onEnd(m,c,d,0,()=>board(L-.1));
+  onEnd(m,L-.05,d/2,1,()=>board(d));
+  onEnd(m,.05,d/2,-1,()=>{
+    m.panel(0,y,.015,d-.1,H-.1,0xe9e8e1,ENAMEL);
+    m.panel(.05,y,.022,d-.22,H-.1,blue,ENAMEL);
+    lettering(m,'Kosharie',.05,y+.05,.032,d-.32,.25,0xf5f3ea)
+  });
+  if(!near)return;
+  // The rooster on the east corner of the parapet.
+  const x=.32,b=3.98,red=0x8a2c22;
+  m.cyl(x,b+.1,-.08,.02,.2,ink,5);
+  m.oval(x,b+.32,-.08,.2,.14,.1,red,8,5);
+  m.oval(x-.17,b+.5,-.08,.07,.15,.06,0xb7532b,7,4);
+  m.oval(x-.2,b+.67,-.08,.075,.065,.055,red,7,4);
+  m.tri([x+.12,b+.34,-.07],[x+.36,b+.5,-.07],[x+.2,b+.68,-.07],0x2f3a33);
+  m.tri([x+.36,b+.5,-.09],[x+.12,b+.34,-.09],[x+.2,b+.68,-.09],0x2f3a33)
+}
+
+/** The gray shop: painted masonry whose parapet steps up to the middle. */
+const grayPaint=[STREET_BRICK,0xb4b6b8];
+function grayShop(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L/2),l=2,r=4.35,head=g+2.25,a=l+.55,b=r-.5;
+  wall(m,0,L,foot,top,grayPaint,[{l,r,y:g,h:g+3,d:.16,trim:steel,draw(d){
+    glazing(m,l,r,g+.12,head,d,3,1,0xaab4b5);
+    face(m,l,r,g,g+.12,steel,ENAMEL,d+.01);
+    face(m,l,r,head,g+2.42,steel,ENAMEL,d+.03);
+    face(m,l,r,g+2.42,g+3,shade(steel,.55),ENAMEL,d);
+    if(m.buildingLod<2)m.box((l+r)/2,g+2.71,.02,r-l-.5,.5,.34,0x9da09f,LOUVRES)
+  }}]);
+  entrance(m,'',(l+r)/2,g,near?-.16:0);
+  // Courses climb from both ends to a flat crown over the door.
+  const steps=near?6:3,rise=.62,run=1.7;
+  for(let i=0;i<steps;i++){
+    const x=.25+run*i/steps,y=top+rise*i/steps,h=top+rise*(i+1)/steps,R=L-x*.92;
+    m.box((x+R)/2,(y+h)/2,-.12,R-x,h-y+.004,.24,grayPaint[1],STREET_BRICK,3);
+    if(near)m.box((x+R)/2,h+.01,-.12,R-x+.03,.035,.28,0xcfd0cf,ENAMEL)
+  }
+}
+
+/** The tan-brick corner: a paned window and a white door in dark surrounds. */
+const tanBrick=[STREET_BRICK,0x937456],lintel=0x35332f;
+function tanFront(m,e,top,level,foot){
+  const L=e.len,near=!m.buildingLod,g=level(L*.75);
+  wall(m,0,L,foot,top,tanBrick,[
+    {l:.95,r:3.25,y:g+.72,h:g+2.55,c:4,n:4,sash:PAINTED_SASH,glass:0xd9dfdf,sill:lintel},
+    {l:4.35,r:5.4,y:g+.12,h:g+2.3,trim:lintel,d:.12,draw:d=>leaf(m,4.35,5.4,g+.12,g+2.3,d,0xd9d9d4,.45,3,3)}
+  ]);
+  entrance(m,'',4.88,g+.12,near?-.12:0);
+  if(m.buildingLod===2)return;
+  face(m,4.2,5.55,g+2.3,g+2.72,lintel,ENAMEL,.05);
+  if(near)m.box(4.88,(foot+g+.1)/2,.2,1.5,g+.1-foot,.4,stone,CUT_STONE)
+}
+/** Its two side walls have tall windows with black heads and sills. */
+function tanSide(m,e,top,level,foot){
+  const L=e.len,n=e.index===2?2:1,holes=[];
+  for(let i=0;i<n;i++){
+    const x=L*(i+.5)/n;
+    holes.push({l:x-.42,r:x+.42,y:.85,h:2.3,c:1,n:2,sash:PAINTED_SASH})
+  }
+  wall(m,0,L,foot,top,tanBrick,holes);
+  if(m.buildingLod===2)return;
+  for(const o of holes){
+    face(m,o.l-.12,o.r+.12,2.3,2.72,lintel,ENAMEL,.03);
+    belt(m,o.l-.12,o.r+.12,.72,.85,.07,lintel,ENAMEL)
+  }
+  belt(m,0,L,.36,.43,.02,lintel,ENAMEL)
+}
+
+export const regentShops=new Map([
+  [676067425,shop(3.24,[STREET_BRICK,0xa69d8c],hongKong)],
+  [676067421,shop(4.43,darkBrick,brickShop,{front:3})],
+  [676067426,shop(3.57,[STREET_BRICK,0xa69d8c],kosharie)],
+  [676067422,shop(3.29,grayPaint,grayShop,{crown:{type:'coping',h:.1,d:.03,tint:0xc3c4c3}})],
+  [676067430,{
+    ...shop(3.95,tanBrick,tanFront),
+    zones:[[{h:3.95,wall:tanBrick}],[{h:3.95,wall:tanBrick,draw:tanFront}],[{h:3.95,wall:tanBrick,draw:tanSide}]],
+    pick:e=>e.index===1?1:e.index===2||e.index===3?2:0
+  }]
+]);

@@ -398,6 +398,7 @@ node tests/scenery-build.mjs
 node scripts/campus-buildings.mjs --check
 node tests/library.mjs
 node tests/henry.mjs
+node tests/street-regent.mjs
 node tests/dining.mjs --all
 node tests/dining-doors.mjs
 node tests/rathskeller.mjs
