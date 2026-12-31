@@ -49,6 +49,22 @@ function southEdge(world,x,z){
   }
   return Math.max(.1,h-.3);
 }
+// The streamed ground of a western district covers the relief inside it. Its
+// rows sink there like those of the campus. On the rim they meet the lowest
+// ground that the slope into the district runs under.
+const buried=.1;
+function westEdge(world,x,z){
+  const {west,north,east,south}=world.west.terrain;
+  if(x<west||x>east||z<north||z>south)return null;
+  if(x>west&&z>north&&z<south)return buried;
+  let h=Infinity;
+  for(let a=Math.max(west,x-128);a<=x+128;a+=4)for(let b=z-128;b<=z+128;b+=4){
+    if(a<east&&(b<north||b>south))continue;
+    const d=a<east?Math.min(a-west,b-north,south-b):a-east;
+    if(d<128)h=Math.min(h,(world.altitude(a,b)-buried)*128/(128-d)+buried)
+  }
+  return Math.max(buried,h-.3)
+}
 // Inland relief is sampled at 128 m. Preserve part of each neighboring
 // 64 m summit so small ridges survive decimation without exaggerating the
 // vertical scale. The wet cells dip below the separate bank at the shore.
@@ -74,7 +90,8 @@ function hills(b,world,rng){
     const color=shade(rng()>.45?0x636244:0x555f43,.77+rng()*.26);
     const a=b.tile.length;
     const edge=x>=x0&&x<=x1&&(z===z1||z===z1-128&&(x===x0||x===x1))&&raw[k]!==water;
-    b.v([x,h,z],edge?[southEdge(world,x,z),1,0]:up,color,x,z,0);
+    const west=world.west?westEdge(world,x,z):null;
+    b.v([x,h,z],west!==null?[west,1,0]:edge?[southEdge(world,x,z),1,0]:up,color,x,z,0);
     if(i&&j){
       const c=a-width-1;
       if(h>0||b.pos[(a-1)*3+1]>0||b.pos[c*3+1]>0||b.pos[(c+1)*3+1]>0)

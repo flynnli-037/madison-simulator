@@ -19,9 +19,9 @@ and combined with elevation records, inferred details and manual corrections.
 
 The complete processed database used by this edition is available at no
 charge under ODbL 1.0. Open About in either edition to download the Campus
-data, Height grid, Horizon, Shore trees, N Henry Street, both lighting files
-and the Bus routes. The source archive includes campus.gz, height.gz,
-backdrop.gz, groves.gz, henry.gz, light.gz, afternoon.gz, bus-lines.gz and the
+data, Height grid, Horizon, Shore trees, N Henry Street, University Avenue
+west, both lighting files and the Bus routes. The source archive includes campus.gz, height.gz,
+backdrop.gz, groves.gz, henry.gz, hilldale.gz, light.gz, afternoon.gz, bus-lines.gz and the
 stored bus days computed from it under public/world/. A hosted build supplies
 these under world/ relative to the game page. Keep this offer, the
 attribution and the license URL with any redistributed database copies. The
