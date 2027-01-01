@@ -63,6 +63,7 @@ export class FriendRoom{
     this.micActive=false;
     this.radioMode='';
     this.radioRange=0;
+    this.radioPos=null;
     this.remoteRadioModes=new Map();
     this.pendingTeamOut=new Map();
     this.pendingTeamIn=new Map();
@@ -188,22 +189,34 @@ export class FriendRoom{
     }
     this.routeVoice(this.read())
   }
+  radioMessage(){
+    const p=this.radioPos&&this.radioMode
+      ?[Math.round(this.radioPos.x*100),Math.round(this.radioPos.z*100),Math.round((this.radioPos.y||0)*100)]
+      :null;
+    return p?{team:'radio',m:this.radioMode,p}:{team:'radio',m:this.radioMode}
+  }
   // Atomically apply audio track + mic/PA routing policy in a single routeVoice pass
   // so no peer ever receives an improper transient track assignment.
-  setAudioRoute({track=null,micActive=false,radioMode='',radioRange=0}={}){
+  setAudioRoute({track=null,micActive=false,radioMode='',radioRange=0,radioPos=null}={}){
     const nextMode=radioMode==='hotdog'||radioMode==='car'||radioMode==='moto'?radioMode:'';
     const nextRange=nextMode&&Number.isFinite(radioRange)&&radioRange>0?radioRange:0;
-    const modeChanged=nextMode!==this.radioMode;
+    const nextPos=nextMode&&radioPos&&Number.isFinite(radioPos.x)&&Number.isFinite(radioPos.z)
+      ?{x:radioPos.x,y:Number.isFinite(radioPos.y)?radioPos.y:0,z:radioPos.z,interior:0}:null;
+    const posChanged=(!!nextPos!==!!this.radioPos)||
+      (nextPos&&this.radioPos&&(Math.abs(nextPos.x-this.radioPos.x)>.2||Math.abs(nextPos.z-this.radioPos.z)>.2));
+    const modeChanged=nextMode!==this.radioMode||posChanged;
     if(!modeChanged&&this.localAudioTrack===(track||null)&&
       this.micActive===!!micActive&&this.radioRange===nextRange)return;
     this.micActive=!!micActive;
     this.radioMode=nextMode;
     this.radioRange=nextRange;
+    this.radioPos=nextPos;
     this.localAudioTrack=track||null;
     if(this.localAudioTrack&&!this.direct)this.enableDirect();
     if(modeChanged){
+      const msg=this.radioMessage();
       for(const link of this.connections.values()){
-        link.sendTeam({team:'radio',m:this.radioMode})
+        link.sendTeam(msg)
       }
     }
     this.routeVoice(this.localAudioTrack?this.read():null)
@@ -220,16 +233,17 @@ export class FriendRoom{
       {x:state.x,z:state.z,y:state.foot??0,interior}:null;
     const inTeam=this.teamMembers.size>=2;
     // Radio-only PA routes strictly by vehicle radio range (never bypassing distance for teammates).
-    // When mic is active (or radio is off), route strictly by team/proximity voice privacy rules.
+    // When parked, distance is measured from the parked vehicle's position rather than the walking owner.
     const radioOnly=!this.micActive&&this.radioRange>0&&!!this.radioMode;
+    const origin=radioOnly&&this.radioPos?this.radioPos:local;
     for(const [id,link] of this.connections){
       const peer=this.peers.get(id);
       let send=false;
-      if(local){
+      if(origin){
         const last=peer?.motion.samples.at(-1);
         const fresh=!!(last&&now-peer.voiceAt<2200);
         if(radioOnly){
-          send=!!(fresh&&radioMix(local,last,this.radioMode).audible)
+          send=!!(fresh&&radioMix(origin,last,this.radioMode).audible)
         }else if(inTeam&&this.teamMembers.has(id)){
           send=true
         }else if(!inTeam||this.voiceScope==='all'){
@@ -285,8 +299,8 @@ export class FriendRoom{
     }else if(this.teamMembers.size>=2){
       link.sendTeam({team:'scope',s:this.voiceScope})
     }
-    // Always sync current radio mode (including off) on link open/reconnect so late joiners apply radioMix.
-    link.sendTeam({team:'radio',m:this.radioMode})
+    // Always sync current radio mode (including off and parked pos) on link open/reconnect so late joiners apply radioMix.
+    link.sendTeam(this.radioMessage())
   }
   sendTeamInvite(targetId){
     const id=String(targetId);
@@ -393,9 +407,13 @@ export class FriendRoom{
     }
     if(msg.team==='radio'){
       const mode=msg.m==='hotdog'||msg.m==='car'||msg.m==='moto'?msg.m:'';
+      let pos=null;
+      if(mode&&Array.isArray(msg.p)&&msg.p.length===3&&msg.p.every(Number.isFinite)){
+        pos={x:msg.p[0]*.01,z:msg.p[1]*.01,y:msg.p[2]*.01,interior:0}
+      }
       if(mode)this.remoteRadioModes.set(fromId,mode);
       else this.remoteRadioModes.delete(fromId);
-      this.onTeamEvent?.({teamEvent:'peerRadio',id:fromId,mode});
+      this.onTeamEvent?.({teamEvent:'peerRadio',id:fromId,mode,pos});
       return
     }
     if(msg.team==='leave'){

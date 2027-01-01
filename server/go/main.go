@@ -213,7 +213,7 @@ func (w *world) readLoop(conn *websocket.Conn, p *player) string {
 			if now.Sub(voiceWindow) >= time.Second {
 				voiceWindow, voiceCount, radioCount = now, 0, 0
 			}
-			if len(data) >= voiceClientHeader && data[3] == voiceCodecRadio {
+			if len(data) >= voiceClientHeader && (data[3] == voiceCodecRadio || data[3] == voiceCodecHotdogPA) {
 				radioCount++
 				if radioCount <= voiceRatePerSec {
 					w.handleVoice(p, data, now)

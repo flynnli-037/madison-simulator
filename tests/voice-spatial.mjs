@@ -11,12 +11,14 @@ import {
   VOICE_VERSION,
   VOICE_CODEC_ULAW,
   VOICE_CODEC_RADIO,
+  VOICE_CODEC_HOTDOG_PA,
   VOICE_CLIENT_HEADER,
   VOICE_SERVER_HEADER,
   RADIO_HOTDOG_RANGE,
   RADIO_VEHICLE_RANGE,
   radioRangeFor,
   radioMix,
+  shouldStopParkedHotdog,
   SpatialVoiceMixer,
   voiceMix,
   encodeUlaw,
@@ -188,6 +190,16 @@ const approx=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<=eps,`expected ${a} ≈ ${b
   const srvRadio=unpackServerVoiceFrame(srvRadioBuf.buffer);
   assert.equal(srvRadio.senderId,77);
   assert.equal(srvRadio.codec,VOICE_CODEC_RADIO);
+  // Parked Hot Dog PA codec (VOICE_CODEC_HOTDOG_PA = 3) packs and unpacks explicitly.
+  const parkedClientPkt=packVoiceFrame(0x3456,payload,VOICE_CODEC_HOTDOG_PA);
+  assert.equal(parkedClientPkt.length,VOICE_CLIENT_HEADER+VOICE_FRAME_SAMPLES);
+  assert.equal(unpackClientVoiceFrame(parkedClientPkt).codec,VOICE_CODEC_HOTDOG_PA);
+  const srvHotdogPaBuf=new Uint8Array(4+parkedClientPkt.length);
+  new DataView(srvHotdogPaBuf.buffer).setUint32(0,77,true);
+  srvHotdogPaBuf.set(parkedClientPkt,4);
+  const srvHotdogPa=unpackServerVoiceFrame(srvHotdogPaBuf.buffer);
+  assert.equal(srvHotdogPa.senderId,77);
+  assert.equal(srvHotdogPa.codec,VOICE_CODEC_HOTDOG_PA);
   const badSender=new Uint8Array(serverBuf);
   new DataView(badSender.buffer).setUint32(0,0,true);
   assert.equal(unpackServerVoiceFrame(badSender),null);
@@ -827,6 +839,112 @@ const approx=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<=eps,`expected ${a} ≈ ${b
     await pvc.setMode('off');
     assert.equal(pvc.radioCaptureNode,null,'voice off must stop public PA');
     pvc.dispose();
+  }
+
+  // 9d. Unmanned / parked vehicle PA: Public Campus VOICE_CODEC_HOTDOG_PA + Friend Room parked radioPos routing.
+  {
+    const mockCtx={
+      state:'running',currentTime:1,destination:{},listener:{},
+      createGain(){return {gain:{value:1,setTargetAtTime(v){this.value=v}},connect(){},disconnect(){}}},
+      createBuffer(_ch,len,rate){return {duration:len/rate,copyToChannel(){}}},
+      createBufferSource(){return {connect(){},disconnect(){},start(){}}}
+    };
+    const vc=new VoiceController({audio:{ctx:mockCtx,enabled:true}});
+    const room={public:true,closed:false,voiceSupported:true,radioSupported:true,setVoiceListen(){},sendVoice(){}};
+    vc.attach(room);
+    await vc.mixer.ensureContext();
+    // Owner (42) walked out of peerPoses, but parked Hot Dog Mobile is at (100, 0, 0).
+    vc.receiveWorldVoice(42,1,new Uint8Array(VOICE_FRAME_SAMPLES).fill(0xff),VOICE_CODEC_HOTDOG_PA);
+    const parkedHotdog={x:100,y:0,z:0};
+    // Listener at (120, 0, 0) = 20 m from parked Hot Dog Mobile -> audible & mutes default jingle!
+    vc.update({x:120,y:0,z:0,yaw:0,interior:0},new Map(),null,parkedHotdog);
+    assert.equal(vc.hotdogRadioActive,true,'listener within 50 m of parked Hot Dog PA hears it & mutes default jingle');
+    // Listener at (160, 0, 0) = 60 m from parked Hot Dog Mobile -> out of range, jingle not muted.
+    vc.update({x:160,y:0,z:0,yaw:0,interior:0},new Map(),null,parkedHotdog);
+    assert.equal(vc.hotdogRadioActive,false,'listener beyond 50 m of parked Hot Dog PA must not mute jingle');
+    vc.dispose();
+
+    // Public Campus parked PA sender gating: older #514 server & non-hotdog parked modes fail closed;
+    // parkedRadioSupported server with parked hotdog sends explicit VOICE_CODEC_HOTDOG_PA (3).
+    {
+      const sent=[];
+      let proc=null;
+      const sCtx={
+        state:'running',currentTime:1,sampleRate:16000,destination:{},listener:{},
+        createGain(){return {gain:{value:1,setTargetAtTime(v){this.value=v}},connect(){},disconnect(){}}},
+        createScriptProcessor(){proc={onaudioprocess:null,connect(){},disconnect(){}};return proc}
+      };
+      const rNode={connect(){},disconnect(){}};
+      const pubRoom={public:true,closed:false,voiceSupported:true,radioSupported:true,parkedRadioSupported:false,setVoiceListen(){},sendVoice(p){sent.push(p)}};
+      const svc=new VoiceController({audio:{ctx:sCtx,enabled:true}});
+      svc.attach(pubRoom);
+      // Older #514 server (parkedRadioSupported=false): parked hotdog must NOT capture.
+      svc.setRadioSource({node:rNode,active:true,mode:'hotdog',range:50,pos:{x:100,y:0,z:0}});
+      await new Promise(r=>setTimeout(r,0));
+      assert.equal(svc.radioCaptureNode,null,'older #514 server must not start parked PA capture');
+      // Supported server, but parked car (no authoritative server parked pos): must NOT capture.
+      pubRoom.parkedRadioSupported=true;
+      svc.setRadioSource({node:rNode,active:true,mode:'car',range:5,pos:{x:100,y:0,z:0}});
+      await new Promise(r=>setTimeout(r,0));
+      assert.equal(svc.radioCaptureNode,null,'parked car on Public Campus must not capture');
+      // Supported server + parked hotdog: captures and transmits explicit VOICE_CODEC_HOTDOG_PA (3).
+      svc.setRadioSource({node:rNode,active:true,mode:'hotdog',range:50,pos:{x:100,y:0,z:0}});
+      await new Promise(r=>setTimeout(r,0));
+      assert.ok(svc.radioCaptureNode,'parked hotdog on supported server starts capture');
+      proc.onaudioprocess({inputBuffer:{getChannelData(){return new Float32Array(VOICE_FRAME_SAMPLES).fill(0.2)}}});
+      assert.equal(sent.length,1);
+      assert.equal(unpackClientVoiceFrame(sent[0]).codec,VOICE_CODEC_HOTDOG_PA,'parked hotdog PA sends explicit codec 3');
+      svc.dispose();
+    }
+
+    // Friend Room parked Hot Dog PA routes strictly from parked radioPos, NOT walking owner's position.
+    const radioTrack={id:'parked-radio',enabled:true,stop(){}};
+    const friend=new FriendRoom({
+      code:'23456789ABCDEFGH',endpoint:'http://127.0.0.1',
+      read:()=>({state:{x:0,z:0,foot:0,yaw:0,mode:'walk'},interior:0}),change(){}
+    });
+    friend.id='owner';friend.status='live';
+    const now=performance.now();
+    const makePeer=x=>({motion:{samples:[{x,z:0,y:0,interior:0,mode:'walk'}]},voiceAt:now});
+    friend.peers.set('nearTruck',makePeer(120)); // 20 m from parked truck (100,0,0), 120 m from walking owner (0,0,0)
+    friend.peers.set('nearOwner',makePeer(10));  // 10 m from walking owner, 90 m from parked truck
+    const teamSent=[];
+    const linkTruck={open:true,localTrack:null,setAudioTrack(t){this.localTrack=t},sendTeam(m){teamSent.push(['nearTruck',m])}};
+    const linkOwner={open:true,localTrack:null,setAudioTrack(t){this.localTrack=t},sendTeam(m){teamSent.push(['nearOwner',m])}};
+    friend.connections.set('nearTruck',linkTruck);
+    friend.connections.set('nearOwner',linkOwner);
+
+    friend.setAudioRoute({track:radioTrack,micActive:false,radioMode:'hotdog',radioRange:50,radioPos:{x:100,y:0,z:0}});
+    assert.equal(linkTruck.localTrack,radioTrack,'peer 20 m from parked Hot Dog Mobile receives PA track');
+    assert.equal(linkOwner.localTrack,null,'peer 90 m from parked Hot Dog Mobile (10 m from walking owner) gets null');
+    assert.ok(teamSent.some(([to,m])=>to==='nearTruck'&&m.team==='radio'&&m.m==='hotdog'&&Array.isArray(m.p)&&m.p[0]===10000),
+      'radio message includes parked coordinates');
+    // Late join flushPeerTeam also includes parked coordinates.
+    teamSent.length=0;
+    friend.flushPeerTeam('nearTruck');
+    assert.ok(teamSent.some(([to,m])=>to==='nearTruck'&&m.team==='radio'&&m.m==='hotdog'&&m.p?.[0]===10000),
+      'flushPeerTeam syncs parked radio position to late joiners');
+
+    // Parked Hot Dog Mobile offset-exit lifecycle: parked at truck (34.9, 0), player stepped off by (+1.75, +0.95).
+    const truckPos={x:34.9,y:0,z:0};
+    const parked={mode:'hotdog',x:truckPos.x,y:0,z:truckPos.z,interior:0,parkedAt:1000};
+    assert.equal(shouldStopParkedHotdog(parked,{occupiedBy:'7',selfId:'7',hotdogPos:truckPos,now:1100,idleLimitMs:300000}),false,
+      'stale pre-exit self-ID snapshot at truck pos must not stop parked PA');
+    assert.equal(shouldStopParkedHotdog(parked,{occupiedBy:null,selfId:'7',hotdogPos:truckPos,now:2000,idleLimitMs:300000}),false,
+      'unoccupied snapshot at truck pos must keep parked PA alive');
+    assert.equal(shouldStopParkedHotdog(parked,{occupiedBy:'8',selfId:'7',hotdogPos:truckPos,now:2100,idleLimitMs:300000}),true,
+      'different driver must stop parked PA');
+    assert.equal(shouldStopParkedHotdog(parked,{occupiedBy:null,selfId:'7',hotdogPos:{x:526.74,y:5.42,z:301.53},now:2200,idleLimitMs:300000}),true,
+      'server idle return relocation must stop parked PA');
+    assert.equal(shouldStopParkedHotdog(parked,{occupiedBy:null,selfId:'7',hotdogPos:truckPos,now:301000,idleLimitMs:300000}),true,
+      '5-min idle expiry must stop parked PA even when already at home spawn');
+
+    // Friend Room parked car anchored to car center (100, 0, 0) rather than 2.9 m doorstep fallback (102.9, 0, 0):
+    // peer at (96, 0, 0) is 4 m from car center (< 5 m audible) vs 6.9 m from doorstep (> 5 m silent).
+    const carCenter={x:100,y:0,z:0};
+    const peerBehindCar={x:96,y:0,z:0,interior:0};
+    assert.equal(radioMix(carCenter,peerBehindCar,'car').audible,true,'peer 4 m from car center hears 5 m car PA');
+    assert.equal(radioMix({x:102.9,y:0,z:0,interior:0},peerBehindCar,'car').audible,false,'doorstep offset would miss peer 4 m behind car');
   }
 }
 

@@ -6,7 +6,7 @@ import {identities} from './friend-room.js';
 import {FriendMotion} from './room-motion.js';
 import {sample,validSample} from './room-wire.js';
 import {activityCode,checkActivity,receiveActivity,validActivity} from './presence.js';
-import {unpackServerVoiceFrame,VOICE_CODEC_RADIO} from './voice-spatial.js';
+import {unpackServerVoiceFrame,VOICE_CODEC_HOTDOG_PA,VOICE_CODEC_RADIO} from './voice-spatial.js';
 
 export const WORLD_NEARBY=100;
 export const WORLD_BIN_VERSION=2;
@@ -69,11 +69,12 @@ function validMap(map,valid,self,seen,allowSelf=false){
   }
   return true
 }
-function validSnapshot({self,online,nearby,profiles,activities,hotdog,voice,radio,team,bin,cars,hunt}){
+function validSnapshot({self,online,nearby,profiles,activities,hotdog,voice,radio,parkedRadio,team,bin,cars,hunt}){
   if(!positive(self)||!positive(online)||!Array.isArray(nearby)||
     nearby.length>WORLD_NEARBY||nearby.length>=online||!validHotdog(hotdog)||
     (voice!==undefined&&typeof voice!=='boolean')||
     (radio!==undefined&&typeof radio!=='boolean')||
+    (parkedRadio!==undefined&&typeof parkedRadio!=='boolean')||
     (team!==undefined&&typeof team!=='boolean')||
     (bin!==undefined&&typeof bin!=='boolean'))return false;
   const seen=new Set([self]);
@@ -214,6 +215,7 @@ export class World{
   seq=0;
   voiceSupported=false;
   radioSupported=false;
+  parkedRadioSupported=false;
   voiceListening=false;
   voiceSent=false;
   teamSupported=false;
@@ -308,6 +310,7 @@ export class World{
   }
   sendVoice(packet){
     if(packet[3]===VOICE_CODEC_RADIO&&!this.radioSupported)return false;
+    if(packet[3]===VOICE_CODEC_HOTDOG_PA&&!this.parkedRadioSupported)return false;
     const ws=this.socket;
     if(this.status!=='live'||!this.voiceSupported||ws?.readyState!==WebSocket.OPEN||
       ws.bufferedAmount>8192)return false;
@@ -405,7 +408,7 @@ export class World{
     }
     this.syncActivity(input,frame,now)
   }
-  receive({self,online,nearby,profiles,activities,hotdog,voice,radio,team,bin,cars,hunt}){
+  receive({self,online,nearby,profiles,activities,hotdog,voice,radio,parkedRadio,team,bin,cars,hunt}){
     this.hunt=hunt;
     this.carsSupported=cars!==undefined;
     this.cars=cars??{};
@@ -413,6 +416,7 @@ export class World{
     if(hotdog!==undefined)this.hotdogSupported=true;
     if(voice===true)this.voiceSupported=true;
     if(radio===true)this.radioSupported=true;
+    if(parkedRadio===true)this.parkedRadioSupported=true;
     if(team===true)this.teamSupported=true;
     this.syncVoiceListen();
     if(bin===true)this.binSupported=true;
@@ -513,7 +517,7 @@ export class World{
     this.peers.clear();this.profile=this.activity=undefined;
     this.hunt=null;this.carsSupported=false;this.cars={};
     this.hotdog=null;this.hotdogSupported=false;
-    this.voiceSupported=false;this.radioSupported=false;this.voiceSent=false;
+    this.voiceSupported=false;this.radioSupported=false;this.parkedRadioSupported=false;this.voiceSent=false;
     this.teamSupported=false;
     this.binSupported=false;this.binSent=false;
     this.id=this.seat=undefined

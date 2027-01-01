@@ -3,6 +3,7 @@
 // Listens automatically on join; microphone is never requested until the player opens their mic.
 import {
   SpatialVoiceMixer,
+  VOICE_CODEC_HOTDOG_PA,
   VOICE_CODEC_RADIO,
   VOICE_CODEC_ULAW,
   VOICE_FRAME_SAMPLES,
@@ -132,12 +133,15 @@ export class VoiceController{
     this.outgoingInvites=new Map();
     this.remoteScopes=new Map();
     this.remoteRadioModes=new Map();
+    this.remoteRadioPos=new Map();
     this.remoteRadioAt=new Map();
+    this.remoteHotdogPaAt=new Map();
     this.hotdogRadioPeers=new Set();
     this.radioNode=null;
     this.radioActive=false;
     this.radioMode='';
     this.radioRange=0;
+    this.radioPos=null;
     this.radioSeq=0;
     this.radioCaptureNode=null;
     this.radioSilentSink=null;
@@ -251,8 +255,14 @@ export class VoiceController{
     }
     if(event.teamEvent==='peerRadio'){
       const id=String(event.id);
-      if(event.mode==='hotdog'||event.mode==='car'||event.mode==='moto')this.remoteRadioModes.set(id,event.mode);
-      else this.remoteRadioModes.delete(id);
+      if(event.mode==='hotdog'||event.mode==='car'||event.mode==='moto'){
+        this.remoteRadioModes.set(id,event.mode);
+        if(event.pos)this.remoteRadioPos.set(id,event.pos);
+        else this.remoteRadioPos.delete(id);
+      }else{
+        this.remoteRadioModes.delete(id);
+        this.remoteRadioPos.delete(id);
+      }
       return
     }
     if(event.teamEvent==='state'){
@@ -467,7 +477,9 @@ export class VoiceController{
     this.outgoingInvites.clear();
     this.remoteScopes.clear();
     this.remoteRadioModes.clear();
+    this.remoteRadioPos.clear();
     this.remoteRadioAt.clear();
+    this.remoteHotdogPaAt.clear();
     this.hotdogRadioPeers.clear();
     if(room){
       room.onTeamEvent=null;
@@ -540,7 +552,7 @@ export class VoiceController{
       this.notify()
     }
   }
-  setRadioSource({node=null,active=false,mode='',range=0}={}){
+  setRadioSource({node=null,active=false,mode='',range=0,pos=null}={}){
     const nextMode=mode==='hotdog'||mode==='car'||mode==='moto'?mode:'';
     const nextRange=nextMode?(range||radioRangeFor(nextMode)):0;
     const nextActive=!!(active&&node&&nextRange>0);
@@ -550,17 +562,22 @@ export class VoiceController{
     this.radioActive=nextActive;
     this.radioMode=nextActive?nextMode:'';
     this.radioRange=nextActive?nextRange:0;
+    this.radioPos=nextActive&&pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.z)
+      ?{x:pos.x,y:Number.isFinite(pos.y)?pos.y:0,z:pos.z,interior:0}:null;
     this.syncRadioBroadcast()
   }
   canBroadcastRadio(){
-    return this.active&&this.enabled&&
-      (!this.room.public||this.room.radioSupported===true)&&
-      this.radioActive&&
-      !!this.radioNode&&
-      this.radioRange>0&&
-      !this.deafened&&
-      this.audio?.enabled!==false&&
-      (typeof document==='undefined'||!document.hidden)
+    if(!this.active||!this.enabled||!this.radioActive||!this.radioNode||this.radioRange<=0||
+      this.deafened||this.audio?.enabled===false||(typeof document!=='undefined'&&document.hidden)){
+      return false
+    }
+    if(this.room.public){
+      if(this.room.radioSupported!==true)return false;
+      if(this.radioPos){
+        return this.room.parkedRadioSupported===true&&this.radioMode==='hotdog'
+      }
+    }
+    return true
   }
   syncRadioBroadcast(){
     const tx=this.canBroadcastRadio();
@@ -602,7 +619,8 @@ export class VoiceController{
           track:this.radioRtcTrack||null,
           micActive:false,
           radioMode:this.radioMode,
-          radioRange:this.radioRange
+          radioRange:this.radioRange,
+          radioPos:this.radioPos
         })
       }else{
         this.room.setLocalAudioTrack?.(null);
@@ -638,7 +656,8 @@ export class VoiceController{
     const handleFrame=(node,samples)=>{
       if(this.radioCaptureNode!==node||this.room!==room||!this.canBroadcastRadio())return;
       this.radioSeq=(this.radioSeq+1)&0xffff;
-      const packet=packVoiceFrame(this.radioSeq,encodeUlaw(samples),VOICE_CODEC_RADIO);
+      const codec=this.radioPos&&this.radioMode==='hotdog'?VOICE_CODEC_HOTDOG_PA:VOICE_CODEC_RADIO;
+      const packet=packVoiceFrame(this.radioSeq,encodeUlaw(samples),codec);
       if(packet)this.room.sendVoice(packet)
     };
     const ok=await loadWorklet(ctx);
@@ -1004,8 +1023,15 @@ export class VoiceController{
     const key=String(senderId);
     if(this.mutedPeers.has(key))return;
     if(!this.mixer.ctx)this.activateListen();
-    if(codec===VOICE_CODEC_RADIO){
-      this.remoteRadioAt.set(key,performance.now());
+    if(codec===VOICE_CODEC_RADIO||codec===VOICE_CODEC_HOTDOG_PA){
+      const now=performance.now();
+      if(codec===VOICE_CODEC_HOTDOG_PA){
+        this.remoteHotdogPaAt.set(key,now);
+        this.remoteRadioAt.delete(key);
+      }else{
+        this.remoteRadioAt.set(key,now);
+        this.remoteHotdogPaAt.delete(key);
+      }
       this.mixer.pushPacket('radio:'+key,seq,payload);
       return
     }
@@ -1039,7 +1065,7 @@ export class VoiceController{
     this.preRoll.length=0;
     this.noiseFloor=VAD_FLOOR_INIT
   }
-  update(listenerPose,peerPoses,roomObj=null){
+  update(listenerPose,peerPoses,roomObj=null,hotdogPos=null){
     if(!this.active)return;
     const now=performance.now();
     this.pruneExpiredInvites(now,true);
@@ -1060,10 +1086,11 @@ export class VoiceController{
     const updateOne=(key,pose,teammate)=>{
       seen.add(key);
       const rMode=!this.room.public?this.remoteRadioModes.get(key):'';
+      const rPos=rMode?this.remoteRadioPos.get(key):null;
       const privateOutsider=!teammate&&!this.room.public&&!rMode&&this.remoteScopes.get(key)==='team';
       const range=rMode==='hotdog'?RADIO_HOTDOG_RANGE:(rMode?RADIO_VEHICLE_RANGE:undefined);
       const fullRange=rMode==='hotdog'?RADIO_HOTDOG_FULL:(rMode?RADIO_VEHICLE_FULL:undefined);
-      const res=this.mixer.updatePeer(key,listenerPose,pose,{
+      const res=this.mixer.updatePeer(key,listenerPose,rPos||pose,{
         muted:this.mutedPeers.has(key)||privateOutsider,
         deafened:this.deafened,
         room:roomObj,
@@ -1102,6 +1129,25 @@ export class VoiceController{
       }
     }
     for(const key of this.remoteRadioAt.keys())if(!seen.has(key))this.remoteRadioAt.delete(key);
+    // Parked / unmanned Hot Dog Mobile PA on Public Campus (server-stamped VOICE_CODEC_HOTDOG_PA).
+    // Works even if the owner walked far away and is no longer in peerPoses.
+    for(const [key,at] of this.remoteHotdogPaAt){
+      if(now-at<650&&hotdogPos&&Number.isFinite(hotdogPos.x)&&Number.isFinite(hotdogPos.z)){
+        const radioKey='radio:'+key;
+        seen.add(radioKey);
+        const mix=this.mixer.updatePeer(radioKey,listenerPose,{x:hotdogPos.x,y:hotdogPos.y||0,z:hotdogPos.z,interior:0},{
+          muted:this.mutedPeers.has(key),
+          deafened:this.deafened,
+          room:roomObj,
+          range:RADIO_HOTDOG_RANGE,
+          fullRange:RADIO_HOTDOG_FULL,
+          isRadio:true
+        });
+        if(mix.audible)this.hotdogRadioPeers.add(key);
+      }else if(now-at>=650){
+        this.remoteHotdogPaAt.delete(key)
+      }
+    }
     // Always keep distant or indoor teammates active in the mixer even outside peerPoses.
     if(this.inTeam){
       for(const key of this.teamMembers.keys()){

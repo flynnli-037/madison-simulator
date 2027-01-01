@@ -377,3 +377,99 @@ func TestVehicleRadioRange(t *testing.T) {
 		}
 	}
 }
+
+func TestParkedHotdogPA(t *testing.T) {
+	w := &world{players: make(map[*player]struct{})}
+	owner := w.join(10)
+	nearTruck := w.join(10)
+	farTruck := w.join(10)
+	nearOwner := w.join(10)
+	thief := w.join(10)
+	drain := func(ps ...*player) {
+		for _, p := range ps {
+			for len(p.voice) > 0 {
+				<-p.voice
+			}
+		}
+	}
+
+	// Drive Hot Dog Mobile to x = 3490 cm (34.9 m), then exit and walk 200 m away to x = 23490 cm.
+	w.move(owner, []int{1, 3490, 0, 0, 0, hotdogMode, 0, 0, 0, 0, 0, 0, 0})
+	w.broadcast(time.Now())
+	select {
+	case snap := <-owner.out:
+		if !bytes.Contains(snap, []byte(`"parkedRadio":true`)) {
+			t.Fatal("initial snapshot did not advertise parkedRadio")
+		}
+	default:
+		t.Fatal("missing initial snapshot")
+	}
+
+	// Owner exits truck and walks to x = 23490 cm (200 m away).
+	w.move(owner, []int{2, 23490, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	w.move(nearTruck, []int{1, 5490, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})  // 20 m from parked truck
+	w.move(farTruck, []int{1, 9490, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})   // 60 m from parked truck
+	w.move(nearOwner, []int{1, 23690, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}) // 2 m from owner, 202 m from truck
+	w.move(thief, []int{1, 3520, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})      // 0.3 m from parked truck
+	for _, p := range []*player{owner, nearTruck, farTruck, nearOwner, thief} {
+		w.handleVoiceOpt(p, []byte(`{"voice":true}`))
+	}
+
+	// 1. Parked Hot Dog PA (codec 3) reaches listeners within 50 m of truck, NOT 60 m or beside walking owner.
+	parkedPkt := makeVoicePacket(1, 320, 255)
+	parkedPkt[3] = voiceCodecHotdogPA
+	if !w.handleVoice(owner, parkedPkt, time.Now()) {
+		t.Fatal("parked hotdog PA packet rejected")
+	}
+	if len(nearTruck.voice) != 1 || len(thief.voice) != 1 {
+		t.Fatalf("expected nearTruck and thief to receive parked PA, got %d and %d", len(nearTruck.voice), len(thief.voice))
+	}
+	if (<-nearTruck.voice)[7] != voiceCodecHotdogPA {
+		t.Error("expected codec 3 on parked PA delivery")
+	}
+	if len(farTruck.voice) != 0 || len(nearOwner.voice) != 0 {
+		t.Fatalf("farTruck (%d) and nearOwner (%d) must not receive parked truck PA", len(farTruck.voice), len(nearOwner.voice))
+	}
+	drain(nearTruck, farTruck, nearOwner, thief)
+
+	// 2. Subsequent car broadcast (codec 2) at x = 23490 cm goes ONLY to nearOwner (2 m), NOT empty truck 200 m away!
+	carPkt := makeVoicePacket(2, 320, 255)
+	carPkt[3] = voiceCodecRadio
+	if !w.handleVoice(owner, carPkt, time.Now()) {
+		t.Fatal("car radio packet rejected")
+	}
+	if len(nearOwner.voice) != 1 || (<-nearOwner.voice)[7] != voiceCodecRadio {
+		t.Fatalf("nearOwner (2 m beside car) must receive codec 2, got %d", len(nearOwner.voice))
+	}
+	if len(nearTruck.voice) != 0 || len(thief.voice) != 0 {
+		t.Fatalf("empty truck listeners must not receive subsequent car broadcast: nearTruck=%d thief=%d", len(nearTruck.voice), len(thief.voice))
+	}
+	drain(nearTruck, farTruck, nearOwner, thief)
+
+	// 3. Handover/takeover: thief enters Hot Dog Mobile -> owner's stale parked PA packet is DROPPED (not even sent to nearOwner).
+	w.move(thief, []int{2, 3520, 0, 0, 0, hotdogMode, 0, 0, 0, 0, 0, 0, 0})
+	if w.handleVoice(owner, parkedPkt, time.Now()) {
+		t.Fatal("stale parked PA after takeover must be dropped")
+	}
+	if len(nearTruck.voice) != 0 || len(nearOwner.voice) != 0 {
+		t.Fatal("dropped takeover packet must not leak to any listener")
+	}
+
+	// 4. Timeout: thief exits and 5 minutes pass -> stale parked PA packet is DROPPED.
+	exitAt := time.Now()
+	w.move(thief, []int{3, 3520, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	if w.handleVoice(thief, parkedPkt, exitAt.Add(hotdogIdleLimit+time.Second)) {
+		t.Fatal("stale parked PA after idle timeout must be dropped")
+	}
+	if len(nearTruck.voice) != 0 || len(nearOwner.voice) != 0 {
+		t.Fatal("dropped timeout packet must not leak to any listener")
+	}
+
+	// 5. Owner disconnect clears hotdogLastDriver.
+	w.move(owner, []int{3, 3490, 0, 0, 0, hotdogMode, 0, 0, 0, 0, 0, 0, 0})
+	w.move(owner, []int{4, 3490, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	w.leave(owner)
+	if w.hotdogLastDriver != nil {
+		t.Fatal("disconnect must clear hotdogLastDriver")
+	}
+}

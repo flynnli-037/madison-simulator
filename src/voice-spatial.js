@@ -13,6 +13,7 @@ export const VOICE_FRAME_SAMPLES=VOICE_RATE*VOICE_FRAME_MS/1000; // 640
 export const VOICE_VERSION=1;
 export const VOICE_CODEC_ULAW=1;
 export const VOICE_CODEC_RADIO=2;
+export const VOICE_CODEC_HOTDOG_PA=3;
 export const RADIO_HOTDOG_RANGE=50;
 export const RADIO_HOTDOG_FULL=6;
 export const RADIO_VEHICLE_RANGE=5;
@@ -37,6 +38,15 @@ export function radioRangeFor(mode){
   if(mode==='hotdog')return RADIO_HOTDOG_RANGE;
   if(mode==='car'||mode==='moto')return RADIO_VEHICLE_RANGE;
   return 0
+}
+
+export function shouldStopParkedHotdog(parked,{occupiedBy=null,selfId=null,hotdogPos=null,now=0,idleLimitMs=300000}={}){
+  if(!parked||parked.mode!=='hotdog')return false;
+  if(occupiedBy&&occupiedBy!=='local'&&occupiedBy!==selfId)return true;
+  if(hotdogPos&&Number.isFinite(hotdogPos.x)&&Number.isFinite(hotdogPos.z)&&
+    Math.hypot(hotdogPos.x-parked.x,hotdogPos.z-parked.z)>1.5)return true;
+  if(now-(parked.parkedAt||0)>=idleLimitMs)return true;
+  return false
 }
 
 /**
@@ -168,7 +178,7 @@ export function packVoiceFrame(seq,payload,codec=VOICE_CODEC_ULAW){
   if(!(payload instanceof Uint8Array)||payload.length<VOICE_MIN_PAYLOAD||payload.length>VOICE_MAX_PAYLOAD){
     return null
   }
-  if(codec!==VOICE_CODEC_ULAW&&codec!==VOICE_CODEC_RADIO)return null;
+  if(codec!==VOICE_CODEC_ULAW&&codec!==VOICE_CODEC_RADIO&&codec!==VOICE_CODEC_HOTDOG_PA)return null;
   const out=new Uint8Array(VOICE_CLIENT_HEADER+payload.length);
   out[0]=VOICE_VERSION;
   out[1]=seq&0xff;
@@ -184,7 +194,7 @@ export function unpackClientVoiceFrame(buffer){
     return null
   }
   const version=bytes[0],codec=bytes[3];
-  if(version!==VOICE_VERSION||(codec!==VOICE_CODEC_ULAW&&codec!==VOICE_CODEC_RADIO))return null;
+  if(version!==VOICE_VERSION||(codec!==VOICE_CODEC_ULAW&&codec!==VOICE_CODEC_RADIO&&codec!==VOICE_CODEC_HOTDOG_PA))return null;
   const seq=bytes[1]|(bytes[2]<<8);
   return {version,seq,codec,payload:bytes.subarray(VOICE_CLIENT_HEADER)}
 }
@@ -198,7 +208,7 @@ export function unpackServerVoiceFrame(buffer){
   const senderId=view.getUint32(0,true);
   if(!senderId)return null;
   const version=bytes[4],codec=bytes[7];
-  if(version!==VOICE_VERSION||(codec!==VOICE_CODEC_ULAW&&codec!==VOICE_CODEC_RADIO))return null;
+  if(version!==VOICE_VERSION||(codec!==VOICE_CODEC_ULAW&&codec!==VOICE_CODEC_RADIO&&codec!==VOICE_CODEC_HOTDOG_PA))return null;
   const seq=bytes[5]|(bytes[6]<<8);
   return {senderId,version,seq,codec,payload:bytes.subarray(VOICE_SERVER_HEADER)}
 }

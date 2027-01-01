@@ -591,8 +591,9 @@ export class Friends{
       yaw:state.mode==='sail'?(this.game.player?.sail?.viewYaw??state.yaw):state.yaw,
       interior:interior||0
     };
+    const hotdogPos=this.game.hotdog?.sourcePosition?.()||null;
     if(!r.peers.size){
-      this.voice.update(listenerPose,null,room);
+      this.voice.update(listenerPose,null,room,hotdogPos);
       this.lost();
       if(this.chat)this.projectChat([],camera,photo);
       return
@@ -656,7 +657,7 @@ export class Friends{
       setText(label,name)
     }
     this.company.end();
-    this.voice.update(listenerPose,voicePoses,room);
+    this.voice.update(listenerPose,voicePoses,room,hotdogPos);
     for(const [id,entry] of this.records){
       entry.label.classList?.toggle('speaking',this.voice.isPeerSpeaking(id))
     }

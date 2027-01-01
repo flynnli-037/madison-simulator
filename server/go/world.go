@@ -99,9 +99,10 @@ type world struct {
 	voiceGrid       map[cell][]*player
 	teamInvites     []*teamInvite
 	chatWindow      [10]time.Time // expiration times for the last ten messages
-	hotdogDriver    *player
-	hotdog          hotdogState
-	hotdogIdleSince time.Time
+	hotdogDriver     *player
+	hotdogLastDriver *player
+	hotdog           hotdogState
+	hotdogIdleSince  time.Time
 }
 
 func (w *world) nearbyCap() int {
@@ -136,6 +137,9 @@ func (w *world) leave(p *player) {
 		w.hotdog.driver = 0
 		w.hotdogIdleSince = time.Now()
 	}
+	if w.hotdogLastDriver == p {
+		w.hotdogLastDriver = nil
+	}
 	p.car = nil
 	p.binCar = nil
 	p.binHunt = nil
@@ -156,6 +160,7 @@ func (w *world) ensureHotdog(now time.Time) {
 	if w.hotdogDriver == nil && !w.hotdogIdleSince.IsZero() && now.Sub(w.hotdogIdleSince) >= hotdogIdleLimit {
 		w.hotdog = hotdogState{x: hotdogSpawnX, z: hotdogSpawnZ, y: hotdogSpawnY, yaw: hotdogSpawnYaw}
 		w.hotdogIdleSince = time.Time{}
+		w.hotdogLastDriver = nil
 	}
 }
 
@@ -170,6 +175,7 @@ func (w *world) move(p *player, frame []int) bool {
 	if frame[5] == hotdogMode {
 		if w.hotdogDriver == nil || w.hotdogDriver == p {
 			w.hotdogDriver = p
+			w.hotdogLastDriver = p
 			w.hotdogIdleSince = time.Time{}
 			w.hotdog = hotdogState{driver: p.id, x: frame[1], z: frame[2], y: frame[3], yaw: frame[4]}
 		}
@@ -188,6 +194,9 @@ func (w *world) move(p *player, frame []int) bool {
 		w.hunt.remove(p)
 	}
 	p.updateCar(now)
+	if p.car != nil && w.hotdogLastDriver == p {
+		w.hotdogLastDriver = nil
+	}
 	p.poseUntil = now.Add(poseTimeout)
 	p.allowed = activityCeiling(frame)
 	if p.car != nil {
@@ -320,7 +329,7 @@ func (p *player) publish(now time.Time, online int, nearby []candidate, hd hotdo
 	if activities {
 		size += len(`,"activities":{}`)
 	}
-	const capabilities = `,"voice":true,"team":true,"bin":true,"radio":true`
+	const capabilities = `,"voice":true,"team":true,"bin":true,"radio":true,"parkedRadio":true`
 	advertiseVoice := p.last.online == 0
 	if advertiseVoice {
 		size += len(capabilities)

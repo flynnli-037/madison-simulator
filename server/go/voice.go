@@ -18,6 +18,7 @@ const (
 	voiceVersion         = 1
 	voiceCodecUlaw       = 1 // 16 kHz 8-bit ITU-T G.711 mu-law mono (mic voice)
 	voiceCodecRadio      = 2 // 16 kHz 8-bit ITU-T G.711 mu-law mono (vehicle radio PA)
+	voiceCodecHotdogPA   = 3 // server-stamped: parked/unmanned Hot Dog Mobile PA (50 m around w.hotdog)
 	voiceClientHeader    = 4 // version(1) + seq(u16 LE) + codec(1)
 	voiceServerHeader = 8 // senderID(u32 LE) + clientHeader(4)
 	voiceMinPayload   = 160
@@ -105,7 +106,7 @@ func validVoicePacket(data []byte) bool {
 	return len(data) >= voiceClientHeader+voiceMinPayload &&
 		len(data) <= voiceMaxPacket &&
 		data[0] == voiceVersion &&
-		(data[3] == voiceCodecUlaw || data[3] == voiceCodecRadio)
+		(data[3] == voiceCodecUlaw || data[3] == voiceCodecRadio || data[3] == voiceCodecHotdogPA)
 }
 
 func (p *player) allowSpeaker(speakerID int, distSq int64, now time.Time) bool {
@@ -173,27 +174,38 @@ func (w *world) handleVoice(p *player, data []byte, now time.Time) bool {
 	binary.LittleEndian.PutUint32(out[0:4], uint32(p.id))
 	copy(out[4:], data)
 
-	isRadio := data[3] == voiceCodecRadio
-	if isRadio {
-		isHotdog := p.mode == hotdogMode || w.hotdogDriver == p
+	codec := data[3]
+	if codec == voiceCodecRadio || codec == voiceCodecHotdogPA {
+		w.ensureHotdog(now)
+		originX, originY, originZ, originInterior := p.x, p.y, p.z, p.interior
+		c := p.voiceCell
 		radiusSq := radioVehicleRadiusSq
 		span := 1
-		if isHotdog {
+		if codec == voiceCodecHotdogPA {
+			// Explicit parked/unmanned Hot Dog Mobile PA: strictly verify ownership and
+			// drop stale frames after timeout, takeover, car switch or disconnect.
+			if w.hotdogDriver != nil || w.hotdogLastDriver != p || p.car != nil {
+				return false
+			}
+			originX, originY, originZ, originInterior = w.hotdog.x, w.hotdog.y, w.hotdog.z, 0
+			c = voiceCellFor(originX, originZ, 0)
+			radiusSq = radioHotdogRadiusSq
+			span = 2
+		} else if p.mode == hotdogMode || w.hotdogDriver == p {
 			radiusSq = radioHotdogRadiusSq
 			span = 2 // 50 m exceeds one 35 m voiceGrid cell
 		}
-		c := p.voiceCell
 		for x := c.x - span; x <= c.x+span; x++ {
 			for z := c.z - span; z <= c.z+span; z++ {
-				for _, q := range w.voiceGrid[cell{x, z, c.interior}] {
+				for _, q := range w.voiceGrid[cell{x, z, originInterior}] {
 					if q == p || !q.voiceEnabled || q.seq == 0 {
 						continue
 					}
-					dy := p.y - q.y
-					if p.interior == redGym && (dy <= -levelGap || dy >= levelGap) {
+					dy := originY - q.y
+					if originInterior == redGym && (dy <= -levelGap || dy >= levelGap) {
 						continue
 					}
-					dx, dz, dy64 := int64(p.x-q.x), int64(p.z-q.z), int64(dy)
+					dx, dz, dy64 := int64(originX-q.x), int64(originZ-q.z), int64(dy)
 					d3Sq := dx*dx + dy64*dy64 + dz*dz
 					if d3Sq >= radiusSq {
 						continue

@@ -43,6 +43,8 @@ import {isAfloat} from './sailing-rules.js';
 import {SailingPanel} from './sailing-panel.js';
 import {DronePanel} from './drone-panel.js';
 import {RidePanel} from './ride-panel.js';
+import {HOTDOG_IDLE_RETURN_MS} from './hotdog-vehicle.js';
+import {shouldStopParkedHotdog} from './voice-spatial.js';
 import {VehicleRadio} from './vehicle-radio.js';
 import {defaultCharacter,isCharacter} from './characters.js';
 import {markCharacter,readName} from './character-panel.js';
@@ -295,6 +297,7 @@ function mode(to){
     mode('walk');
     return state.mode==='car'?undefined:mode(to)
   }
+  const leftCar=prev==='car'&&to!=='car'?game.cars.current:null;
   if(prev==='car'&&to!=='car'&&!game.cars.leave(!active())){
     toast('No room to open a door here',2400,'CarFront');return
   }
@@ -361,7 +364,13 @@ function mode(to){
   const bell=$('#speed button'),car=to==='car',horn=car||to==='hotdog';
   bell.title=horn?'Sound the horn (R)':'Ring bell (R)';bell.setAttribute('aria-label',horn?'Sound the horn':'Ring bike bell');
   hud.classList.toggle('driving',car);
-  radio.vehicle(view==='game'&&!flying()&&to);
+  const carDiscarded=!!(leftCar&&!game.cars.list.includes(leftCar));
+  const vehPos=state.mode==='hotdog'||prev==='hotdog'||radio.vehicleMode==='hotdog'
+    ?game?.hotdog?.sourcePosition?.()
+    :(leftCar&&!carDiscarded)
+      ?{x:leftCar.x,y:Number.isFinite(leftCar.y)?leftCar.y:(state.foot||0),z:leftCar.z}
+      :{x:state.x,y:state.foot||0,z:state.z};
+  radio.vehicle(view==='game'&&!flying()&&to,vehPos,carDiscarded);
   hud.classList.toggle('bike',wheeled||horn||isAfloat(to)||to==='moto');
   rides?.show(to==='moto',car,to==='moto'||horn);
   hud.classList.toggle('sail',to==='sail');
@@ -371,7 +380,7 @@ function mode(to){
 }
 function unlock(){if(document.pointerLockElement)document.exitPointerLock?.()}
 function stop(){
-  radio.vehicle(false);
+  radio.vehicle(false,null,true);
   friends?.chat?.close();
   friends?.gestures.reset();
   game?.snack?.quiet();
@@ -423,7 +432,10 @@ async function joinWorld(){
   })
 }
 function screen(to,{unavailable=false}={}){
-  if(to!=='game'){radio.vehicle(false);friends?.chat?.close();closeClimateMenu();buckyUI?.hide()}
+  if(to==='title'){radio.vehicle(false,null,true)}
+  else if(to!=='game'){radio.setViewHidden(true)}
+  else{radio.setViewHidden(false)}
+  if(to!=='game'){friends?.chat?.close();closeClimateMenu();buckyUI?.hide()}
   photoSession.reset();
   view=to;title.hidden=to!=='title';hud.hidden=to!=='game';
   $('#photo').hidden=to!=='photo';$('#tools').hidden=to==='photo';
@@ -1251,10 +1263,28 @@ function flightTelemetry(){
 }
 function telemetry(start=false){
   const radioVoice=friends?.voice;
-  radio.setPAAvailable(!!(radioVoice?.supported&&radioVoice.enabled&&!radioVoice.deafened&&
-    radioVoice.room.status==='live'&&(!radioVoice.room.public||radioVoice.room.radioSupported)),
-    !!(radioVoice?.micOpen&&!radioVoice.room?.public));
-  radio.vehicle(!flying()&&state.mode);
+  const paAvail=!!(radioVoice?.supported&&radioVoice.enabled&&!radioVoice.deafened&&
+    radioVoice.room.status==='live'&&(!radioVoice.room.public||radioVoice.room.radioSupported));
+  const parkedMode=!paAvail?'none':!radioVoice.room.public?'all':(radioVoice.room.parkedRadioSupported?'hotdog':'none');
+  radio.setPAAvailable(paAvail,!!(radioVoice?.micOpen&&!radioVoice.room?.public),parkedMode);
+  const radioVehPos=state.mode==='hotdog'||radio.vehicleMode==='hotdog'
+    ?game?.hotdog?.sourcePosition?.()
+    :{x:state.x,y:state.foot||0,z:state.z};
+  radio.vehicle(!flying()&&state.mode,radioVehPos);
+  if(radio.parked?.mode==='hotdog'&&shouldStopParkedHotdog(radio.parked,{
+    occupiedBy:game?.hotdog?.occupiedBy,
+    selfId:friends?.room?.id!=null?String(friends.room.id):null,
+    hotdogPos:game?.hotdog?.sourcePosition?.(),
+    now:performance.now(),
+    idleLimitMs:HOTDOG_IDLE_RETURN_MS
+  })){
+    radio.stopParked();
+  }
+  if(radio.parked?.mode==='car'&&game?.cars?.list&&
+    !game.cars.list.some(c=>!c.remote&&Math.hypot(c.x-radio.parked.x,c.z-radio.parked.z)<=1.5)){
+    radio.stopParked();
+  }
+  radio.updateListener({x:state.x,y:state.foot||0,z:state.z,yaw:state.yaw,interior:game?.interior?.id||0});
   if(flying()){
     for(const {button} of invitations)button.hidden=true;
     carButton.hidden=true;
@@ -1350,7 +1380,7 @@ function telemetry(start=false){
     $('#turn').style.transform='rotate('+(nav.bearing-bearing)+'deg)';
     $('#nav-info').textContent=(nav.water?'Shore near ':'')+state.target.name+' · '+(nav.distance>1000?(nav.distance/1000).toFixed(1)+' km':Math.ceil(nav.distance)+' m')
   }
-  audio.update(state,player.sail,game?.hotdog?.sourcePosition(),player?.hotdogView==='first',!!friends?.voice?.hotdogRadioActive)
+  audio.update(state,player.sail,game?.hotdog?.sourcePosition(),player?.hotdogView==='first',!!(friends?.voice?.hotdogRadioActive||radio.hotdogPlaying))
 }
 function physics(now){
   if(!active())return;
@@ -1406,7 +1436,7 @@ function update(){
   let uiMs=0;
   if(now-lastInfo>65){
     const uiT0=perf?performance.now():0;
-    if(view==='game')telemetry();else if(!flying())audio.update(state,player.sail,game?.hotdog?.sourcePosition(),player?.hotdogView==='first',!!friends?.voice?.hotdogRadioActive);
+    if(view==='game')telemetry();else if(!flying())audio.update(state,player.sail,game?.hotdog?.sourcePosition(),player?.hotdogView==='first',!!(friends?.voice?.hotdogRadioActive||radio.hotdogPlaying));
     if(perf)uiMs+=performance.now()-uiT0;
     lastInfo=now
   }
