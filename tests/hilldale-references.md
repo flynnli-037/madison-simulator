@@ -29,7 +29,7 @@ These heights are assumptions:
 
 ## Shops and nearby buildings
 
-`src/hilldale-mall.js` models the mall, Target, both parking ramps, the hotel and two neighbors. Positions, widths, names and heights come from the map and lidar. Open street photographs on [Panoramax](https://panoramax.xyz) guided the colors and materials of the buildings below. They are by the contributors hobbesvsboyle (October 22) and slinky309 (the other dates), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The game does not contain the photographs, and nothing was traced or measured from them.
+`src/hilldale-mall.js` models the mall, Target, both parking ramps, the hotel, the rowhouses on Midvale Boulevard and two neighbors. Positions, widths, names and heights come from the map and lidar. Open street photographs on [Panoramax](https://panoramax.xyz) guided the colors and materials of the buildings below. They are by the contributors hobbesvsboyle (October 22) and slinky309 (the other dates), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The game does not contain the photographs, and nothing was traced or measured from them.
 
 | Building | Photographs |
 | --- | --- |
@@ -37,10 +37,11 @@ These heights are assumptions:
 | South wall on Heather Crest | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=60e75f2d-5e02-4046-b835-b77554bdaa73) |
 | [solidcore] and the former brew pub | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=93f63b33-9d00-4150-a6dd-a3c86f164348), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=d6f1bc6e-e406-48fc-8cb7-63f44be2f15b) |
 | South ramp on Midvale Boulevard | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=cd5b109b-5cff-4c2f-9b5f-411ebb9ced11), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=fbb2efe8-8002-40d6-839f-a588d35fdbc6) |
+| Four rows of houses on Midvale Boulevard | [2025-09-24](https://api.panoramax.xyz/#focus=pic&pic=b7ee86e5-fc72-4bf3-8cb1-99e96e5bedd5), [2025-09-24](https://api.panoramax.xyz/#focus=pic&pic=b84a4e7f-7a3f-42af-8a9a-7132d248f4d5), [2025-09-24](https://api.panoramax.xyz/#focus=pic&pic=dbd92c74-b9b9-4679-bc4e-69c5973b7016) |
 | Target from University Avenue | [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=1480056e-f82e-462a-9f26-fc2e9838e667), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=3d42da1f-a614-4c9d-a855-d7d6e42945cb), [2025-10-26](https://api.panoramax.xyz/#focus=pic&pic=bf6e294b-4824-4e69-87ec-3ea0379a65f7), [2025-11-26](https://api.panoramax.xyz/#focus=pic&pic=68ba761e-1ecc-4368-a126-3b9bdaf3b9f4), [2025-11-26](https://api.panoramax.xyz/#focus=pic&pic=485bbe9e-741c-4e18-88c0-80e948ad7c65) |
 | Hotel, from a distance | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=be29dfc4-8f3d-4097-b826-7b6f4feb9082) |
 
-There were no open photographs of Price Place north of the south end, of The Plaza or of Hilldale Way. Everything there except the name, place and width of a shop is an estimate: walls, colors, signs, awnings and doors. So are both Macy's entrances, the market's entrance, the north ramp, which copies the south one, the low wing of the hotel, the side each name is on at the corner of Frey Street, and the brick of four apartment buildings on Midvale Boulevard.
+There were no open photographs of Price Place north of the south end, of The Plaza or of Hilldale Way. Everything there except the name, place and width of a shop is an estimate: walls, colors, signs, awnings and doors. So are both Macy's entrances, the market's entrance, the north ramp, which copies the south one, the low wing of the hotel, the side each name is on at the corner of Frey Street, and the width of each house in the rows.
 
 The south end has no tenants in the map, so those four fronts are placed by hand. Title Nine is in the map twice, and both places have its name. Names are lettered in the alphabet of the game. There are no logos.
 

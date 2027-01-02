@@ -7,7 +7,7 @@ import {shade} from './mesh.js';
 import {streetBuilding,survey,part,entrance,lettering,bladeSign} from './street-kit.js';
 import {face,blade,belt,glazing,recess,doors,threshold} from './landmark-corridor-kit.js';
 import {flatCanopy,slopedAwning,mixedText} from './street-university-ave.js';
-import {STREET_BRICK as B,CUT_STONE as S,ENAMEL,IRON_SASH as I,MILK_GLASS,PANELS as P} from './landmark-surfaces.js';
+import {STREET_BRICK as B,CUT_STONE as S,ENAMEL,IRON_SASH as I,MILK_GLASS,PANELS as P,PAINTED_SASH} from './landmark-surfaces.js';
 
 // Smooth painted stucco. The siding tile would draw boards.
 const SI=ENAMEL;
@@ -361,35 +361,94 @@ function target(m,b,w,lod){
     }
   })
 }
-// Two parking ramps of 2006 along Midvale Boulevard: orange brick on the
-// columns, concrete bands and a green steel stair at each end.
-const ramps={38342990:['NORTH GARAGE',[22,23,24]],107454800:['SOUTH GARAGE',[7,8,9,25,26,27]]};
+// Two parking ramps along Midvale Boulevard: bands of orange brick with
+// concrete edges. A glazed stair in green frames rises above the south end.
+const ramps={38342990:['NORTH GARAGE',[22,23,24],23],107454800:['SOUTH GARAGE',[25,26,27],26]};
 function ramp(m,b,w,lod){
-  const [name,stairs]=ramps[b[0]],n=b[5];
-  const stair=(m,e,top,level,foot)=>{
-    const L=e.len,g=Math.min(level(0),level(L));
-    face(m,0,L,foot,g+.1,limestone,S);
-    glazing(m,0,L,g+.1,top,0,Math.max(1,Math.round(L/1.35)),n*2,tower,I);
+  const [name,stairs,front]=ramps[b[0]],n=b[5],brick=[B,0xb5694a],concrete=0xb9b2a4,green=0x2f5a46,top=b[4],rise=2.6;
+  const stair=(m,e,h,level,foot)=>{
+    const L=e.len,g=Math.min(level(0),level(L)),edge=L>4?.95:L;
+    if(L>4){
+      face(m,edge,L-edge,foot,g+.1,concrete,S);
+      glazing(m,edge,L-edge,g+.1,h,0,3,n*2,tower,I);
+      for(const x of [edge/2,L-edge/2])face(m,x-edge/2,x+edge/2,foot,h,brick[1],B)
+    }else face(m,0,L,foot,h,brick[1],B);
     if(m.buildingLod===2)return;
-    for(let i=0;i<=n;i++)m.box(L/2,g+.1+(top-g-.1)*i/n,.04,L,.2,.1,0x3f6b52,ENAMEL);
-    for(const x of [.07,L-.07])m.box(x,(top+g)/2,.05,.14,top-g,.12,0x3f6b52,ENAMEL);
-    if(L>5){
-      m.box(L/2,Math.min(top-.5,g+3.1),.14,L-.5,.62,.1,0x2f5140,ENAMEL);
-      lettering(m,name,L/2,Math.min(top-.5,g+3.1),.2,L-1,.34,ivory)
-    }
+    for(let y=g+1.6;y<h;y+=2)for(const [l,r] of L>4?[[0,edge],[L-edge,L]]:[[0,L]])face(m,l,r,y,y+.16,concrete,S,.015);
+    if(L>4)for(let i=0;i<=n;i++)m.box(L/2,g+.1+(h-g-.1)*i/n,.04,L-edge*2,.14,.1,green,ENAMEL)
   };
   streetBuilding(m,b,w,lod,{
-    zones:[[{type:'deck',n,wall:[S,0xbdb5a5]}],[{type:'deck',n,wall:[B,0xa9603f]}],[{wall:[S,limestone],draw:stair}]],
-    pick:e=>stairs.includes(e.index)?2:e.len<9?1:0,
-    crown:{type:'coping',tint:0xa9603f,tile:B,h:.5,d:.1},
+    zones:[[{type:'deck',n,wall:brick}],[{wall:brick,draw:stair}]],
+    pick:e=>stairs.includes(e.index)?1:0,
+    crown:{type:'coping',tint:concrete,tile:S,h:.22,d:.08},
     extra(m,b,plan,lod){
-      // Brick piers stand in front of the concrete on the long sides.
+      const walls=plan.walls.filter(e=>!e.ring),e=walls.find(e=>e.index===front);
+      m.at(e.x,b[3],e.z,e.angle);
+      // Upper part of the stair, with its flat roof.
+      const L=e.len,d=5.4,y=top+rise/2;
+      m.box(L/2,y,-d/2,L,rise,d,brick[1],B);
+      glazing(m,.95,L-.95,top+.1,top+rise-.2,.02,3,2,tower,I);
       if(lod===2)return;
-      for(const e of plan.walls)if(!e.ring&&e.len>=9&&!stairs.includes(e.index)&&e.party<1){
+      m.box(L/2,top+rise+.14,-d/2+.3,L+1,.28,d+1.2,0x35393b,ENAMEL);
+      for(const x of [.95,L-.95])m.box(x,top+rise/2,.05,.12,rise,.1,green,ENAMEL);
+      // The name is over the way in, on the next wall to the west.
+      const way=walls.filter(a=>a.index<front&&a.len>9&&Math.abs(a.nz-e.nz)<.1).at(-1)||walls[0];
+      const sign=Math.abs(way.nz-e.nz)<.2?way:walls.find(a=>a.len>9);
+      m.at(sign.x,b[3],sign.z,sign.angle);
+      lettering(m,name,sign.len/2,top/n*1.2,.05,Math.min(6.4,sign.len-1.5),.6,0xa63a2c);
+      // Concrete edges of the brick bands.
+      for(const a of walls)if(!stairs.includes(a.index)&&a.len>4){
+        m.at(a.x,b[3],a.z,a.angle);
+        for(let k=0;k<n;k++){
+          const H=top/n,t=(k+.42)*H;
+          belt(m,0,a.len,t-.14,t+.02,.04,concrete,S);belt(m,0,a.len,(k+.9)*H,(k+.9)*H+.14,.04,concrete,S)
+        }
+      }
+    }
+  })
+}
+// Four rows of houses on Midvale Boulevard, from photographs across the
+// street: red brick under gables beside pale bays, three floors high. The
+// width of a house is a guess.
+function rowhouses(m,b,w,lod){
+  const red=[B,0x9c5442],pale=[SI,0xd9d2c0],roof=0x5a5450;
+  const house=(wall,brick)=>(m,e,top,level,foot)=>{
+    const L=e.len,near=!m.buildingLod,H=top/3,g=Math.max(level(0),level(L));
+    face(m,0,L,foot,top,wall[1],wall[0]);
+    if(brick)belt(m,0,L,H*.98,H*.98+.18,.05,cream,S);
+    else belt(m,0,L,top-.35,top+.02,.16,cream,ENAMEL);
+    const spots=L>5?[.27,.73]:L>2.4?[.5]:[];
+    for(let k=0;k<3;k++)for(const [i,f] of spots.entries()){
+      const x=L*f,y=k*H+.85,h=k?1.65:1.5;
+      if(!k&&i===0&&L>5){
+        const dg=Math.max(0,level(x));
+        face(m,x-.5,x+.5,Math.min(dg,foot+.2),dg+2.15,0x4a2f2a,ENAMEL,.03);
+        if(near)m.box(x,dg+2.45,.4,1.7,.16,.9,cream,ENAMEL);
+        continue
+      }
+      if(y+h>top-.3||y<g-.2)continue;
+      if(near)m.box(x,y+h/2,.02,1.72,h+.24,.06,cream,ENAMEL);
+      m.panel(x,y+h/2,near?.056:.03,1.5,h,clear,PAINTED_SASH,2,2)
+    }
+  };
+  const zones=[[{wall:red,draw:house(red,true)}],[{wall:pale,draw:house(pale,false)}]];
+  const split=e=>{
+    if(e.ring||e.len<11)return null;
+    const k=Math.round(e.len/6.6);
+    return Array.from({length:k},(_,i)=>part(e,e.len*i/k,e.len*(i+1)/k,i%2))
+  };
+  streetBuilding(m,b,w,lod,{
+    zones,split,pick:e=>e.part??0,crown:{type:'coping',tint:cream,h:.16,d:.14},roof,
+    extra(m,b,plan,lod){
+      for(const e of plan.walls)if(!e.ring&&e.len>=11){
+        const k=Math.round(e.len/6.6),W=e.len/k,h=1.75,y=b[4],d=3.4;
         m.at(e.x,b[3],e.z,e.angle);
-        for(let i=0,k=Math.round(e.len/9);i<=k;i++){
-          const x=Math.min(e.len-.5,Math.max(.5,e.len*i/k)),[X,,Z]=m.point(x,0,.2);
-          blade(m,x,1,Math.min(0,w.altitude(X,Z)-b[3])-.4,b[4]+.1,.14,0xa9603f,B)
+        for(let i=0;i<k;i+=2){
+          const l=W*i,r=l+W,c=(l+r)/2;
+          m.tri([l,y,.02],[r,y,.02],[c,y+h,.02],red[1],B,W/3.25,h/3.25);
+          m.quad([l-.15,y-.05,.25],[c,y+h+.06,.25],[c,y+h+.06,-d],[l-.15,y-.05,-d],roof,13,2,2);
+          m.quad([c,y+h+.06,.25],[r+.15,y-.05,.25],[r+.15,y-.05,-d],[c,y+h+.06,-d],roof,13,2,2);
+          m.tri([r,y,-d],[l,y,-d],[c,y+h,-d],roof,ENAMEL)
         }
       }
     }
@@ -441,5 +500,6 @@ function cornerRow(m,b,w,lod){
 export const hilldaleModels=new Map([
   ...[37570557,487083430,988226307,988226308,988226310,988226312].map(id=>[id,mall]),
   ...Object.keys(ramps).map(id=>[Number(id),ramp]),
+  ...[107454773,107454795,178163697,178163699].map(id=>[id,rowhouses]),
   [119917654,target],[545369207,hotel],[107454783,brewPub],[107456774,cornerRow]
 ]);
