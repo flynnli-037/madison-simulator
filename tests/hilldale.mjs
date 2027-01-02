@@ -169,7 +169,8 @@ limitHilldale(world,{x:-3400},false);
 // Paint and traffic direction come with the data.
 for(const [i,style] of patch.crossings)assert.equal(crossingTreatment(patch.roads[i][4]),style);
 for(const [i,way] of patch.oneway)assert.equal(oneWay(patch.roads[i]),way);
-// Farther west, where it crosses the railroad, the avenue is a single road.
+// West of this it is a single road across the railroad, then divided again. That
+// part has both kinds and is left out.
 const main=patch.roads.filter(r=>r[3]==='University Avenue'&&r[0]===1&&Math.min(...r[4].filter((_,i)=>i%2===0))>-5026);
 assert(main.length&&main.every(r=>oneWay(r)),'both carriageways are one-way');
 console.log('Hilldale',{buildings:patch.buildings.length,shops:patch.shops.length,trees:patch.trees.length,travel:Math.round(-3474-w)+' m farther'});

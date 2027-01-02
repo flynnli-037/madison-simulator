@@ -117,7 +117,7 @@ function whitewashed(m,b,w,lod){
     if(m.buildingLod===2)return;
     m.box(c,y+2.25,.14,1.7,.22,.3,0x39413e,ENAMEL);
     entrance(m,'',c,y,.05);
-    for(let y1=y-.16,z=.6;y1>d-.1&&z<2;y1-=.17,z+=.3)m.box(c,y1,z/2,1.9,.17,z,0xaaa69c,S)
+    for(let y1=y-.16,z=.6;y1>d-.35&&z<3.6;y1-=.17,z+=.3)m.box(c,y1,z/2,1.9,.17,z,0xaaa69c,S)
   };
   const side=(m,e,top,level,foot)=>repeat(m,e,top,level,foot,{n:3,wall:brick,pitch:3.6,kinds:[
     {w:2.3,deck:3.3,d:1.4,tint:0x3b3a37},{w:1.2,h:1.35,shutters}]});
@@ -213,8 +213,8 @@ function colonial(m,b,w,lod){
     eave,roof:asphalt,zones:[{wall:brick,draw}],crown:{type:'cornice',tint:white,d:.5},
     extra(m,b,plan,lod,w){
       const e=wallIndex(plan,13),z=wallIndex(plan,1),W=Math.hypot(z.x+z.dx*z.len-e.x,z.z+z.dz*z.len-e.z);
-      frame(m,b,e);along(m,0,W,0,-15,eave+.2,2.5,8,roof);
-      for(const x of [1.2,W-1.2])chimney(m,x,eave-.2,eave+3.1,-2.4,1.5,[B,0xa4533e]);
+      frame(m,b,e);along(m,0,W,0,-15,eave+.2,3.5,8,roof);
+      for(const x of [1.2,W-1.2])chimney(m,x,eave-.2,eave+3.9,-2.4,1.5,[B,0xa4533e]);
       const door=wallIndex(plan,7),L=frame(m,b,door);
       if(lod<2){
         const [X,,Z]=m.point(L/2,0,.6),d=Math.max(0,w.altitude(X,Z)-b[3]);
@@ -227,14 +227,14 @@ function colonial(m,b,w,lod){
       for(const [i,far] of [[62,36],[18,34]]){
         const a=wallIndex(plan,i),c=i===18;
         frame(m,b,a);
-        if(c)along(m,a.len-far,a.len,0,-19,eave+.2,2.5,9,roof);else along(m,0,far,0,-19,eave+.2,2.5,9,roof)
+        if(c)along(m,a.len-far,a.len,0,-19,eave+.2,3.5,9,roof);else along(m,0,far,0,-19,eave+.2,3.5,9,roof)
       }
     }
   })
 }
 // 4833: buff brick, tall strips of windows and a brown mansard.
 function mansard(m,b,w,lod){
-  const buff=[B,0xa89a86],brown=[SHINGLE,0xb08c78],strip=[P,0x74402f],low=b[4]*.68;
+  const buff=[B,0xa89a86],brown=[SHINGLE,0xf0c6ab],strip=[P,0x74402f],low=b[4]*.68;
   streetBuilding(m,b,w,lod,{
     zones:[{h:low,wall:buff,n:2,bays:[{p:3.9,w:1.45,h:1.5,y:.8,c:2,strip},{p:3.9,w:2.2,h:2,y:.25,c:2,balcony:{w:3,d:1.2,tint:0x3c302b,up:true}}],belt:0x3a2c26,beltTile:ENAMEL,beltHeight:.24},
       {wall:brown,n:1,bays:[{p:3.9,w:1.15,h:1.35,y:.75,c:2,frame:0x8f8574}]}],
@@ -344,8 +344,17 @@ function segoeTower(m,b,w,lod){
   streetBuilding(m,b,w,lod,{
     zones:[{h:4.3,wall:[S,0x9b8f7d],n:1,bays:[{p:4.4,w:3,h:2.8,y:.5,c:3,glass}],belt:0x6f675b},{wall:buff,n:9,bays},
       {h:6.2,wall:metal,n:2,bays:[{p:3,w:2.6,h:2.5,y:.4,c:2,glass}]}],
-    corner:Object.fromEntries(survey(b,w).walls.filter(e=>weston?false:long(e)).map(e=>[e.index,[4.2,0]])),cornerGlass:0x66808c,
-    crown:{type:'eave',tint:0x2e3335,d:.9}
+    corner:Object.fromEntries(survey(b,w).walls.filter(e=>weston?false:long(e)).map(e=>[e.index,[4.2,0]])),cornerGlass:0xc4dde8,
+    crown:{type:'eave',tint:0x2e3335,d:.9},
+    // The glass corner is banded at every floor.
+    extra(m,b,plan,lod){
+      if(weston||lod===2)return;
+      const floor=(b[4]-10.5)/9;
+      for(const e of plan.walls.filter(long)){
+        frame(m,b,e);
+        for(let k=0;k<9;k++)m.box(2.1,4.3+k*floor+.2,.03,4.2,.4,.08,0xa9b4b8,ENAMEL)
+      }
+    }
   })
 }
 // Coventry: dark brick and timber balconies.
