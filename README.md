@@ -513,6 +513,7 @@ node scripts/campus-buildings.mjs --check
 node tests/library.mjs
 node tests/henry.mjs
 node tests/hilldale.mjs
+node tests/hilldale-mall.mjs
 node tests/street-regent.mjs
 node tests/street-regent-corner.mjs
 node tests/street-mcdonalds.mjs

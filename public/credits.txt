@@ -101,6 +101,11 @@ Panoramax (https://panoramax.xyz) under CC BY-SA 4.0. No photograph is
 included. Business names appear as seen in 2025 and 2026 and do not imply
 any affiliation or endorsement.
 
+Parts of Hilldale follow photographs by hobbesvsboyle and slinky309 from the
+same site and under the same license. The
+photographs and the parts that are estimates, among them most shop fronts,
+are listed in tests/hilldale-references.md in the source archive.
+
 The east blocks use additional storefront, transit and architectural
 references listed in tests/henry-references.md in the source archive.
 Store displays, tenant signs and some architectural dimensions are estimates.
