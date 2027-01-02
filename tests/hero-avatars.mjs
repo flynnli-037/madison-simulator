@@ -1,0 +1,268 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {gunzipSync} from 'node:zlib';
+import * as T from 'three';
+import {
+  parseHeroGLB,
+  heroKeyForCharacter,
+  heroPalette,
+  selectHeroAsset,
+  HERO_LOD_ENTER,
+  HERO_LOD_EXIT
+} from '../src/hero-avatars.js';
+import {CHARACTERS} from '../src/characters.js';
+import {Visitor} from '../src/life-visitor.js';
+import {People} from '../src/people.js';
+import {decodeVisitors} from '../src/visitor-library.js';
+import {Company} from '../src/room-avatars.js';
+import {writeVisitor,visitorWGSL} from '../src/native-visitors.js';
+import {textureWidth} from '../src/ray-bvh.js';
+import {MovingField,motionRows,refitPeople} from '../src/ray-people.js';
+import {motionRefitter} from '../src/motion-kernel.js';
+import {pavement} from '../src/walk-bridge.js';
+import {sourceManifest} from '../scripts/package.mjs';
+
+const HERO_FILES=['hero-f','hero-m','m04'];
+const heroes=new Map();
+
+for(const id of HERO_FILES){
+  const raw=readFileSync(new URL(`../public/art/hero-avatars/${id}.glb`,import.meta.url));
+  const parsed=parseHeroGLB(raw);
+  assert.equal(parsed.id,id);
+  assert.equal(parsed.hero,true);
+  assert.equal(parsed.opacity,true);
+  assert(parsed.albedoSlice.bytes.byteLength>100000,'albedo WebP missing');
+  assert(parsed.surfaceSlice.bytes.byteLength>50000,'surface WebP missing');
+  assert.equal(Buffer.from(parsed.albedoSlice.bytes.subarray(8,12)).toString('ascii'),'WEBP');
+  assert.equal(Buffer.from(parsed.surfaceSlice.bytes.subarray(8,12)).toString('ascii'),'WEBP');
+
+  const {joints,geometry}=parsed;
+  assert(joints['R Thigh'][0]<0&&joints['L Thigh'][0]>0,'handedness');
+  assert(joints.Head[1]>1.35&&joints.Head[1]<1.85,'head height');
+  for(const side of ['L','R'])for(const bone of ['Thigh','Calf','Foot','Toe0','UpperArm','Forearm','Hand','Finger1','Finger2','Finger4']){
+    assert(joints[`${side} ${bone}`]?.every(Number.isFinite),`missing joint ${side} ${bone}`);
+  }
+
+  const {position:p,normal:n,uv,region,jointIds:j,weights:w,mimic:m}=geometry.attributes;
+  assert(p.count>10000&&p.count<65535,'hero vertex budget');
+  assert(geometry.index.count/3>22000,'hero triangle fidelity');
+  assert(geometry.index.array.every(idx=>idx<p.count),'valid index range');
+
+  const regions=new Set();
+  const usedJoints=new Set();
+  let minY=Infinity,maxY=-Infinity,faceVerts=0,hairVerts=0,clothSheenVerts=0,shoeVerts=0,skinVerts=0;
+  for(let i=0;i<p.count;i++){
+    const sum=w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i);
+    assert(Math.abs(sum-1)<1e-3,`skin weights must sum to 1 (got ${sum})`);
+    for(let k=0;k<4;k++)if(w.getComponent(i,k)>0)usedJoints.add(j.getComponent(i,k));
+    const nLen=Math.hypot(n.getX(i),n.getY(i),n.getZ(i));
+    assert(Math.abs(nLen-1)<.02,`normal length ${nLen}`);
+    const y=p.getY(i);
+    minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+    const r=region.getX(i);
+    regions.add(r);
+    if(r===1)faceVerts++;
+    if(r===2)hairVerts++;
+    if(r===0&&m.getY(i)>.4)clothSheenVerts++;
+    if(r===0&&m.getZ(i)>.9)shoeVerts++;
+    if(r===0&&m.getW(i)>.3&&m.getW(i)<.5)skinVerts++;
+  }
+  assert.equal(usedJoints.size,15,'all 15 rig channels used');
+  assert.equal(regions.size,3,'body, head, and hair regions present');
+  assert(Math.abs(minY)<.005,`feet grounded at y=0 (got ${minY})`);
+  assert(maxY>1.58&&maxY<1.95,`realistic student height (${maxY})`);
+  assert(faceVerts>=400,`face vertices (${faceVerts})`);
+  assert(hairVerts>=400,`hair vertices (${hairVerts})`);
+  assert(clothSheenVerts>2000,`cloth sheen vertices (${clothSheenVerts})`);
+  assert(shoeVerts>500,`footwear vertices (${shoeVerts})`);
+  assert(skinVerts>400,`exposed hand/neck skin vertices (${skinVerts})`);
+
+  // Verify Visitor rig & material creation + writeVisitor hero flag (2) + per-character tint uniforms
+  const charId=id==='hero-f'?'f14':'m16';
+  const mockActor={
+    style:id==='hero-f'?3:7,
+    character:charId,
+    scale:1,
+    idle:true,
+    u:{
+      alpha:{value:1},
+      expression:{value:new T.Vector2(0,.2)},
+      focus:{value:new T.Vector4(0,0,0,0)},
+      motion:{value:new T.Vector4(0,0,0,0)}
+    }
+  };
+  const visitor=new Visitor({...parsed,map:new T.Texture(),detail:new T.Texture()},mockActor);
+  assert.equal(visitor.shader.defines.HERO_VISITOR,1,'HERO_VISITOR shader define set');
+  const pal=heroPalette(charId);
+  assert.deepEqual(visitor.shader.uniforms.heroUpper.value.toArray().map(v=>+v.toFixed(3)),pal.upper.map(v=>+v.toFixed(3)));
+  assert.deepEqual(visitor.shader.uniforms.heroHair.value.toArray().map(v=>+v.toFixed(3)),pal.hair.map(v=>+v.toFixed(3)));
+  assert.deepEqual(visitor.shader.uniforms.heroSkin.value.toArray().map(v=>+v.toFixed(3)),pal.skin.map(v=>+v.toFixed(3)));
+  const fakeRenderer={bones:0,skin:new Float32Array(1024)};
+  const data=new Float32Array(64);
+  assert.equal(writeVisitor(fakeRenderer,data,0,visitor.shader),true);
+  assert.equal(data[26],2,'writeVisitor marks hero mode=2 in extra.z');
+  assert(Math.abs(fakeRenderer.skin[0]-pal.upper[0])<1e-5,'writeVisitor encodes heroUpper in slot 0');
+  assert(Math.abs(fakeRenderer.skin[28]-pal.skin[0])<1e-5,'writeVisitor encodes heroSkin in slot+1[3]');
+  visitor.shader.dispose();
+  heroes.set(id,{...parsed,map:new T.Texture(),detail:new T.Texture()});
+  console.log(`OK ${id}: ${p.count} verts, ${geometry.index.count/3} tris, ${(raw.byteLength/1024).toFixed(0)} KB, height=${maxY.toFixed(3)}m`);
+}
+
+// (a) Verify offline packaging: .glb MIME registration in standalone.mjs and public manifest inclusion in package.mjs
+const standaloneSrc=readFileSync(new URL('../scripts/standalone.mjs',import.meta.url),'utf8');
+assert(standaloneSrc.includes("'.glb':'model/gltf-binary'"),'standalone.mjs must register .glb MIME type');
+const manifest=sourceManifest();
+assert(manifest.includes('public/art/hero-avatars/hero-f.glb'),'sourceManifest must include hero-f.glb');
+assert(manifest.includes('public/art/hero-avatars/hero-m.glb'),'sourceManifest must include hero-m.glb');
+const crowdModels=new Map();
+for(const [character,nearKey] of Object.entries({f14:'hero-f',m04:'m04',m16:'hero-m'})){
+  const path=`public/art/hero-avatars/${character}-low.glb`;
+  assert(manifest.includes(path),`${character} crowd model must work offline`);
+  const low=parseHeroGLB(readFileSync(new URL('../'+path,import.meta.url)));
+  assert.deepEqual(low.joints,heroes.get(nearKey).joints,`${character} uses the same bind points in both levels`);
+  assert(low.triangles>1500&&low.triangles<=2700,`${character} crowd triangle budget`);
+  assert(low.byteLength<200*1024,`${character} crowd download budget`);
+  assert(low.rayIndices instanceof Uint16Array&&low.rayIndices.length%3===0);
+  assert(low.rayIndices.length>=1500*3&&low.rayIndices.length<=2000*3);
+  assert(low.rayIndices.every(i=>i<low.geometry.attributes.position.count));
+  crowdModels.set(character,{...low,id:character,low:true,map:new T.Texture(),detail:new T.Texture()});
+}
+
+// (b) Verify distinct per-character hero tint palettes across all CHARACTERS
+const seenProfiles=new Set();
+for(const ch of CHARACTERS){
+  const pal=heroPalette(ch.id);
+  const sig=[heroKeyForCharacter(ch.id),...pal.upper,...pal.lower,...pal.hair,...pal.skin].map(v=>typeof v==='number'?v.toFixed(2):v).join(',');
+  assert(!seenProfiles.has(sig),`duplicate hero palette for ${ch.id}`);
+  seenProfiles.add(sig);
+}
+assert.equal(seenProfiles.size,CHARACTERS.length,'every character in CHARACTERS has a distinct hero palette');
+
+// (c) Verify Two-Tier LOD routing & hysteresis around 18 m
+const lightBase={heroVisitors:heroes};
+const PAIRED={f14:'hero-f',m04:'m04',m16:'hero-m'};
+for(const ch of CHARACTERS)assert.equal(heroKeyForCharacter(ch.id),PAIRED[ch.id]??null,ch.id+' promotion key');
+assert.equal(selectHeroAsset(lightBase,'m04',5)?.id,'m04');
+assert.equal(selectHeroAsset(lightBase,'f14',HERO_LOD_ENTER-.5,false)?.id,'hero-f');
+assert.equal(selectHeroAsset(lightBase,'m16',HERO_LOD_ENTER-.5,false)?.id,'hero-m');
+assert.equal(selectHeroAsset(lightBase,'f14',18.0,false),null,'does not promote inside hysteresis band');
+assert.equal(selectHeroAsset(lightBase,'f14',18.0,true)?.id,'hero-f','holds hero inside hysteresis band');
+assert.equal(selectHeroAsset(lightBase,'f14',HERO_LOD_EXIT+.5,true),null,'demotes to Rocketbox beyond 18.6 m');
+assert.equal(selectHeroAsset({},'f14',2.0,false),null,'graceful fallback when hero tier unloaded');
+{
+  // Profiles without their own pair never borrow another person's body or trigger its download.
+  const requested=[];
+  const spy=Object.assign(new Map(heroes),{request:key=>requested.push(key)});
+  for(const ch of CHARACTERS)if(!PAIRED[ch.id]){
+    assert.equal(selectHeroAsset({heroVisitors:spy},ch.id,2,false),null,ch.id+' stays on its own assets');
+    assert.equal(selectHeroAsset({heroVisitors:spy},ch.id,2,true),null,ch.id+' held state');
+  }
+  assert.deepEqual(requested,[],'unpaired profiles request no detailed model');
+}
+
+// Test the actual packed visitors and both tiers of the new models.
+{
+  const bytes=gunzipSync(readFileSync(new URL('../public/world/visitors.gz',import.meta.url)));
+  const visitors=decodeVisitors(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+  for(const [id,asset] of crowdModels)visitors.set(id,asset);
+  const scene=new T.Scene();
+  const light={solid:new T.ShaderMaterial(),u:{},sun:new T.Vector3(.6,.6,.5),visitors,heroVisitors:heroes};
+  const world={floor:()=>0,walls:[],street:{near:()=>[]},collide:()=>false};
+  const game={scene,light,world,settings:{reduce:false},life:{people:new People(scene,world,light)}};
+  const company=new Company(game,18);
+  const draw=(character,i,mode,d,q)=>company.draw(
+    {id:'p'+i,name:'Peer '+i,seat:i,character},
+    {mode,x:i*1.2,z:10,y:0,yaw:180,forward:0,side:0,interior:0,character},
+    Infinity,2,.016,d,q);
+  const updated=[...crowdModels.keys()];
+  // The moving ray field uses the same skinned, crowd-sized proxy at both
+  // distances. Exercise the candidate filter as well as the two refitters.
+  assert(await pavement().ready);
+  const kernel=motionRefitter();
+  const start=3*textureWidth,height=3+motionRows(5);
+  const atlas=()=>new T.DataTexture(new Float32Array(textureWidth*height*4).fill(7),
+    textureWidth,height,T.RGBAFormat,T.FloatType);
+  for(const d of [20,10]){
+    company.begin();
+    for(let i=0;i<5;i++)draw(updated[i%3],i,'walk',d,2);
+    company.end();
+    const active=new Map([...company.records].map(([key,r])=>[key,r.actor]));
+    const actors=[...active.values()];
+    assert(actors.every(a=>!!a.hero===(d===10)));
+    const cpu=atlas(),wasm=atlas(),range=new T.Vector2();
+    const js=refitPeople(cpu,range,start,actors,5,[],null,null);
+    assert.equal(js.people,5);
+    assert(js.rows<=motionRows(5)&&js.faces<=10000);
+    let calls=0;
+    const rust=refitPeople(wasm,range,start,actors,5,[],null,(...args)=>{
+      calls++;
+      assert.equal(kernel(...args),true);
+      return true
+    });
+    assert.equal(calls,5);
+    assert.deepEqual(rust,js);
+    assert(Buffer.from(cpu.image.data.buffer).equals(Buffer.from(wasm.image.data.buffer)));
+    const moving=new MovingField();
+    const u={rayHeader:{value:new T.Vector2(1,1)},rayMoving:{value:range},rayAtlas:{value:cpu}};
+    moving.update({light:{u},life:{people:{active}},camera:new T.PerspectiveCamera()},start,5);
+    assert.equal(moving.stats.people,5);
+    assert.equal(moving.stats.faces,js.faces);
+  }
+  for(const [q,cap] of [[2,12],[0,6]]){
+    company.begin();
+    for(let i=0;i<18;i++)draw(updated[i%updated.length],i,'walk',10,q);
+    company.end();
+    const actors=[...company.records.values()].map(record=>record.actor);
+    assert.equal(actors.filter(actor=>actor.hero).length,cap);
+    for(const [i,actor] of actors.entries()){
+      const character=updated[i%updated.length];
+      const model=i<cap?heroes.get(heroKeyForCharacter(character)):crowdModels.get(character);
+      assert.equal(actor.mesh.geometry,model.geometry);
+    }
+  }
+  for(const mode of ['bike','recumbent']){
+    // Ride eligible and ineligible profiles of the same style together.
+    const riders=[['m16',true],['m04',false],['m11',true],['m06',false],['f09',true],['f04',false],['m07',true],['m20',true],['m17',false]];
+    for(const [distance,near] of [[20,false],[18,false],[10,true],[18,true],[20,false]]){
+      company.begin();
+      for(const [i,[id]] of riders.entries())draw(id,i,mode,distance,1);
+      company.end();
+      for(const [i,[id,helmet]] of riders.entries()){
+        const {actor}=company.records.get('p'+i);
+        assert.equal(actor.hero,near&&!!PAIRED[id],id);
+        assert.equal(!!actor.visitor.helmet,helmet,id);
+        const joints=actor.props.geometry.getAttribute('joint');
+        const headVertices=joints.array.filter(joint=>joint===2).length;
+        assert.equal(headVertices>0,helmet,id+' accessory geometry');
+      }
+    }
+  }
+  // All 13 identities keep the same person at 20 -> 10 -> 20 m: the paired
+  // profiles switch to their own close model, everyone else keeps one mesh.
+  const people=CHARACTERS.map(ch=>ch.id);
+  const meshes=new Map();
+  for(const distance of [20,10,20]){
+    company.begin();
+    for(const [i,id] of people.entries())draw(id,100+i,'walk',distance,2);
+    company.end();
+    for(const [i,id] of people.entries()){
+      const {actor}=company.records.get('p'+(100+i));
+      const near=distance<HERO_LOD_ENTER&&!!PAIRED[id];
+      assert.equal(actor.hero,near,`${id} at ${distance} m`);
+      if(near)assert.equal(actor.mesh.geometry,heroes.get(PAIRED[id]).geometry,`${id} close mesh`);
+      if(!PAIRED[id]){
+        if(!meshes.has(id))meshes.set(id,actor.mesh.geometry);
+        assert.equal(actor.mesh.geometry,meshes.get(id),`${id} keeps the same person at ${distance} m`);
+        const source=actor.visitor?.asset?.id??actor.crowdSource?.id;
+        if(source)assert.equal(source,id,`${id} source model`);
+      }
+    }
+  }
+  company.dispose();
+}
+
+// (e) Verify Cinema WGSL shader exports all 4 shading lobes + hero palette tinting
+for(const token of ['visitorCinemaShade','visitorCharlieD','visitorGGX','sssTerm','lobeTRT','heroUpper','heroSkin']){
+  assert(visitorWGSL.includes(token),`Missing WGSL cinema token: ${token}`);
+}
+console.log('All hero avatar geometry, rig, offline packaging, crowd budget, rider helmets, palette diversity, LOD hysteresis, and Cinema shader checks passed.');

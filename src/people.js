@@ -13,6 +13,7 @@ import * as tailor from './life-tailor.js';
 import {portrait as faceModel,longHair,faceAnchors} from './life-portrait.js';
 import {skinVertex,skinFragment} from './life-surface.js';
 import {Visitor,visitorFor,routeWardrobe} from './life-visitor.js';
+import {selectHeroAsset} from './hero-avatars.js';
 import {headwear} from './life-hair.js';
 import {isStateRoad,streetCenter} from './state-street.js';
 
@@ -770,7 +771,8 @@ export class People{
     this.geometryBytes=0;this.geometryLimit=12*1024*1024;
     this.clearance=new Promenade(w);
     this.terrace={agents:[
-      company(34.7,7.32,1.43,4,.951,true,.68),company(36.1,7.47,-1.61,9,1.019,false,.68),
+      Object.assign(company(34.7,7.32,1.43,4,.951,true,.68),{heroEligible:true}),
+      Object.assign(company(36.1,7.47,-1.61,9,1.019,false,.68),{heroEligible:true,character:'m16'}),
       ...guests(w,company)
     ]};
     this.shadows=new Footprints(scene,light);this.lastX=Infinity;this.lastZ=Infinity;
@@ -784,7 +786,8 @@ export class People{
     const batch=accessories?(actor.recumbent?2304:actor.visitor.pack?768:1536):0;
     const variant=(style*2+Number(ride))*3+detail+(coffee?192:0)+(seated?384:0)+batch;
     // Webbing is fitted to the individual coat, including the shore cast.
-    const key=accessories?actor.source.id+'-'+variant:variant;
+    // Profiles can share a detailed body and style while only one wears a helmet.
+    const key=accessories?actor.source.id+'-'+variant+(actor.visitor.helmet?'-helmet':''):variant;
     let model=this.geometry.get(key);
     if(model)this.geometry.delete(key); // Refresh its position in LRU order.
     else{
@@ -830,9 +833,17 @@ export class People{
     mesh.name=agent.ride?'Cyclist':agent.seated?'Seated student':'Walker';this.group.add(mesh);
     const walk=agent.ride||agent.idle?null:gait(agent);
     const actor={...agent,mesh,matrices,walk,manner:manner(agent),u,euler:new T.Euler(),close:detail>0,detail,
-      source,shader};
+      source,crowdSource:source,hero:!!source?.hero&&!source.low,shader};
     if(source)this.dress(actor,detail);
     return actor
+  }
+  swapSource(actor,nextSource,detail){
+    if(!nextSource||actor.source===nextSource)return;
+    actor.visitor?.shader.dispose();
+    actor.visitor=null;
+    actor.source=nextSource;
+    actor.hero=!!nextSource.hero&&!nextSource.low;
+    this.dress(actor,detail)
   }
   dress(actor,detail){
     const {mesh,source,shader}=actor;
@@ -854,17 +865,22 @@ export class People{
       }
       actor.props.geometry=extras;
       actor.props.visible=true
+    }else if(actor.props){
+      actor.props.visible=false
     }
   }
   upgradeVisitors(){
     if(!this.light?.visitors)return 0;
     let upgraded=0;
     for(const [agent,actor] of this.active){
-      if(actor.source)continue;
+      if(actor.crowdSource)continue;
       const source=visitorFor(this.light,agent);
       if(!source)continue;
-      actor.source=source;
-      this.dress(actor,actor.detail);
+      actor.crowdSource=source;
+      if(!actor.source){
+        actor.source=source;
+        this.dress(actor,actor.detail);
+      }
       upgraded++;
     }
     return upgraded;
@@ -1024,6 +1040,14 @@ export class People{
       if(!actor){
         actor=this.outfit(agent,detail);
         this.active.set(agent,actor)
+      }
+      if(actor.crowdSource&&(agent.heroEligible||actor.crowdSource.low)){
+        // Keep ordinary walkers under the existing two-person fine-detail budget.
+        const showHero=agent.heroEligible?detail>0:high;
+        const heroAsset=showHero?selectHeroAsset(this.light,actor.crowdSource.id,d,actor.hero):null;
+        const targetSource=heroAsset||actor.crowdSource;
+        if(actor.source!==targetSource)this.swapSource(actor,targetSource,detail);
+        else if(actor.detail!==detail)this.dress(actor,detail)
       }else if(actor.detail!==detail){
         this.dress(actor,detail)
       }

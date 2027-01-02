@@ -11,6 +11,7 @@ import {SharedSnacks,finishSnack,dropSnack} from './room-snack.js';
 import {Controller} from './drone-controller.js';
 import {bridgeFloor} from './park-bridge.js';
 import {visitorFor} from './life-visitor.js';
+import {selectHeroAsset} from './hero-avatars.js';
 import {characterStyle,defaultCharacter} from './characters.js';
 import {seatOf} from './car-shape.js';
 import {danceBeat,dancePose} from './room-dance.js';
@@ -186,15 +187,21 @@ export class Company{
       actor.mesh.visible=false;parts.root.visible=false;
       return
     }
-    if(!actor.source){
+    if(!actor.crowdSource){
       const source=visitorFor(this.game.light,agent);
       if(source){
-        actor.source=source;
-        this.people.dress(actor,quality);
-        if(this.game.interior)indoorVisitor(actor)
+        actor.crowdSource=source;
+        if(!actor.source)actor.source=source;
       }
     }
-    if(actor.detail!==quality){
+    // Honor Company.draw's 12/6 close-peer crowd budget: only promote to the
+    // high-poly Hero mesh when quality > 0 (within close budget and range).
+    const heroAsset=quality>0&&!s.ownEyes?selectHeroAsset(this.game.light,character,d,!!r.actor.hero):null;
+    const targetSource=heroAsset||actor.crowdSource;
+    if(targetSource&&actor.source!==targetSource){
+      this.people.swapSource(actor,targetSource,quality);
+      if(this.game.interior)indoorVisitor(actor)
+    }else if(actor.detail!==quality||(actor.source&&!actor.visitor)){
       this.people.dress(actor,quality);
       if(this.game.interior)indoorVisitor(actor)
     }

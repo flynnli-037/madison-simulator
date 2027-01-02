@@ -8,8 +8,17 @@ export function writeVisitor(renderer,data,k,m){
   const skin=renderer.skin,offset=slot*16;
   const dye=u.coat.value.elements;
   skin.fill(0,offset,offset+48);
+  if(m.defines?.HERO_VISITOR){
+    u.heroUpper?.value.toArray(skin,offset);
+    u.heroLower?.value.toArray(skin,offset+4);
+    u.heroHair?.value.toArray(skin,offset+8);
+    u.heroSkin?.value.toArray(skin,offset+28);
+  }else{
+    for(let j=0;j<3;j++){
+      for(let i=0;i<3;i++)skin[offset+j*4+i]=dye[j*3+i];
+    }
+  }
   for(let j=0;j<3;j++){
-    for(let i=0;i<3;i++)skin[offset+j*4+i]=dye[j*3+i];
     u.jacket?.value[j]?.toArray(skin,offset+16+j*4)
   }
   if(u.sport){
@@ -25,7 +34,8 @@ export function writeVisitor(renderer,data,k,m){
   u.cuff?.value.toArray(skin,offset+46);
   u.cockpit?.value.toArray(skin,offset+48);
   data[k+27]=+!!u.cockpit;
-  data[k+24]=slot;data[k+25]=+!!u.jacket;data[k+26]=+!!m.defines?.LEGACY_VISITOR;
+  data[k+24]=slot;data[k+25]=+!!u.jacket;
+  data[k+26]=m.defines?.HERO_VISITOR?2:+!!m.defines?.LEGACY_VISITOR;
   u.focus.value.toArray(data,k+32);
   u.eye.value.toArray(data,k+36);data[k+39]=u.hipY.value;
   u.expression.value.toArray(data,k+40);
@@ -52,7 +62,10 @@ fn visitorVertex(v:Vertex,model:mat4x4f)->Vary{
   let focus=obj.ride;
   let expression=obj.coach.xy;
   let motion=obj.bend.zw;
-  let detail=1.-smoothstep(5.81,10.84,distance(model[3].xyz,frame.eyeTime.xyz));
+  let legacy=obj.extra.z>.5&&obj.extra.z<1.5;
+  let hero=obj.extra.z>1.5;
+  let distToCam=distance(model[3].xyz,frame.eyeTime.xyz);
+  let detail=1.-smoothstep(select(5.81,13.5,hero),select(10.84,19.5,hero),distToCam);
   let packed=vec2f(v.n.w,v.hinge.w);
   let mimic=vec4f(packed.x%32.,floor(packed.x/32.),packed.y%32.,floor(packed.y/32.))/31.;
   var p=v.p;
@@ -87,10 +100,10 @@ fn visitorVertex(v:Vertex,model:mat4x4f)->Vary{
       tint=vec3f(.662,.609,.526)*(.361+2.26*mimic.g);
     }
   }else if(piece<.5){
-    st=vec2f(st.x,(1.+2.*st.y)/3.);
+    if(!hero){st=vec2f(st.x,(1.+2.*st.y)/3.);}
     var dye=mimic.x;
     tint.z=saturate(mimic.w*2.65625);
-    if(obj.extra.z>.5){
+    if(legacy){
       let hem=select(fitting[3].w,fitting[3].z,p.x<0.);
       let arm=smoothstep(.273,.342,abs(p.x))*(1.-smoothstep(hem-.012,hem+.012,p.y));
       let neck=smoothstep(eye.y-.246,eye.y-.19,p.y)*(1.-smoothstep(.092,.117,abs(p.x)));
@@ -98,7 +111,11 @@ fn visitorVertex(v:Vertex,model:mat4x4f)->Vary{
       dye=1.-tint.z;
     }
     tint.x=dye*smoothstep(-.08,.022,p.y-obj.bend.x);
-    if(dot(sport,vec4f(1.))>0.&&abs(p.x)<.3){
+    if(hero){
+      // Encode body sub-material class cleanly inside piece in [0.0, 0.44]:
+      // 0.0 = exposed skin, (0.04..0.25) = Charlie cloth sheen, ~0.42 = athletic leather/sneaker.
+      piece=select(0.25*mimic.y+0.42*mimic.z,0.,tint.z>.5);
+    }else if(dot(sport,vec4f(1.))>0.&&abs(p.x)<.3){
       piece=.25*(1.-dye)*(1.-tint.z);
       let leg=poses[u32(obj.extra.x)+1u];
       if(p.y<sport.w&&p.y>.06){
@@ -117,15 +134,21 @@ fn visitorVertex(v:Vertex,model:mat4x4f)->Vary{
       tint.y-=.219*(1.-smoothstep(.013,.057,abs(abs(p.x)-band)))*smoothstep(.22,.302,p.y-hip)*detail;
     }
   }else{
-    let tile=clamp(st,vec2f(.001),vec2f(.999));
-    st=vec2f((piece-1.+tile.x)*.5,tile.y/3.);
+    if(!hero){
+      let tile=clamp(st,vec2f(.001),vec2f(.999));
+      st=vec2f((piece-1.+tile.x)*.5,tile.y/3.);
+    }
     let iris=sign(p.x);
     let center=vec3f(iris*eye.x,eye.yz);
     let delta=p-center;
     if(piece<1.5&&detail>0.){
-      let restLid=clamp(.122-.315*focus.y+.047*expression.y+.017*motion.y,.052,.253);
+      let restLid=select(
+        clamp(.122-.315*focus.y+.047*expression.y+.017*motion.y,.052,.253),
+        clamp(.015-.09*focus.y+.02*expression.y,0.,.06),
+        hero
+      );
       let blink=mix(restLid,1.,expression.x)*detail;
-      let cornea=select(mimic.z>.99&&mimic.w>.99,v.uv.y<.36&&length(delta)<.022,obj.extra.z>.5);
+      let cornea=select(mimic.z>.99&&mimic.w>.99,v.uv.y<.36&&length(delta)<.022,legacy);
       if(cornea){
         tint.z=1.;
         let angle=(focus.xy*vec2f(.737,.827)+vec2f(-iris*(.012+.012*expression.y),.023))*detail;
@@ -146,10 +169,12 @@ fn visitorVertex(v:Vertex,model:mat4x4f)->Vary{
         p.z+=-.00163*wide+.00254*mimic.w*smile+(.00183*mimic.y-.00114*mimic.z)*talk;
       }
     }
-    if(piece>1.5){
+    if(piece>1.5&&!hero){
       let mass=normalize((p-vec3f(0.,eye.y+.022,eye.z-.068))*vec3f(1.,.776,1.));
-      n=normalize(mass+v.n.xyz*select(.163,-.163,dot(n,mass)<0.));
-      p.x+=detail*(motion.x*.00107+motion.y*.00079);
+      let cardKeep=.163;
+      n=normalize(mass+v.n.xyz*select(cardKeep,-cardKeep,dot(n,mass)<0.));
+      let tip=smoothstep(.05,.16,length((p-vec3f(0.,eye.y+.022,eye.z-.068))*vec3f(.44,1.,.47)));
+      p.x+=tip*detail*(motion.x*.0012+motion.y*.00085);
     }
   }
   if(joint==1u&&p.y>hip+.113&&abs(p.x)<.28){
@@ -181,14 +206,55 @@ fn visitorVertex(v:Vertex,model:mat4x4f)->Vary{
   }
   return Vary(project(world),world,normal,st,tint,piece,v.p);
 }
+
+struct VisitorSample {
+  normal: vec3f,
+  rough: f32,
+  ao: f32,
+  strandShift: f32,
+}
+
 fn visitorColor(i:Vary)->vec3f{
   let albedo=textureSample(detailSheet,clamped,i.uv);
-  if((i.tile>1.5&&albedo.a<.426)||(obj.coach.z<.998&&campusHash(floor(i.pos.xy))>obj.coach.z)){discard;}
+  let hero=obj.extra.z>1.5;
+  let alphaCut=select(.426,.38,hero);
+  if((i.tile>1.5&&albedo.a<alphaCut)||(obj.coach.z<.998&&campusHash(floor(i.pos.xy))>obj.coach.z)){discard;}
   let p=i.local;
   var color=albedo.rgb;
   let body=abs(i.tile)<.5;
   let coat=select(select(0.,1.,i.tile>=-3.5),i.tint.x,body);
-  if(i.tile<-.5){
+  if(hero){
+    let pal=poses[u32(obj.extra.x)];
+    let heroUpper=pal[0].xyz;
+    let heroLower=pal[1].xyz;
+    let heroHair=pal[2].xyz;
+    let heroSkin=poses[u32(obj.extra.x)+1u][3].xyz;
+    let headH=step(.5,i.tile);
+    let cutH=step(1.5,i.tile);
+    let faceH=headH-cutH;
+    let corneaH=faceH*i.tint.z;
+    let exposedH=select(0.,i.tint.z,body);
+    let skinH=max(faceH*(1.-corneaH),exposedH);
+    let isShoeH=select(0.,smoothstep(.32,.40,i.tile)*(1.-exposedH),body);
+    let sheenH=select(0.,clamp(i.tile/.25,0.,1.)*(1.-isShoeH)*(1.-exposedH),body);
+    if(body&&exposedH<.5){
+      if(i.tint.x>.5&&(heroUpper.x+heroUpper.y+heroUpper.z)>.001){
+        let minC=min(color.r,min(color.g,color.b));
+        let maxC=max(color.r,max(color.g,color.b));
+        let logo=smoothstep(.46,.68,minC)*(1.-smoothstep(.14,.28,maxC-minC));
+        let lum=dot(color,vec3f(.299,.587,.114));
+        let dyed=clamp(heroUpper*clamp(lum/.25,.25,1.85),vec3f(0.),vec3f(.96));
+        color=mix(color,mix(dyed,color,logo),i.tint.x);
+      }else if(isShoeH<.5&&i.tint.x<.5&&sheenH>.02&&sheenH<.66){
+        color=clamp(color*heroLower,vec3f(0.),vec3f(.96));
+      }
+      color*=i.tint.y;
+    }else if(cutH>.5){
+      color=clamp(color*heroHair,vec3f(0.),vec3f(.94));
+    }else if(skinH>.5){
+      color=clamp(color*heroSkin,vec3f(0.),vec3f(.96));
+    }
+  }else if(i.tile<-.5){
     let weave=i.uv.x*714.+.283*sin(i.uv.y*755.);
     color=i.tint*(1.+.068*cos(weave)*(1.-smoothstep(1.782,4.661,fwidth(weave))));
   }else if(body){
@@ -237,10 +303,12 @@ fn visitorColor(i:Vary)->vec3f{
   }
   return color*(.755+.245*smoothstep(-.012,.057,p.y));
 }
-fn visitorSurface(i:Vary,n:vec3f,range:f32)->vec4f{
-  let detail=1.-smoothstep(1.73,10.813,range);
-  if(detail<=0.||i.tile<-.5){return vec4f(n,.81);}
-  let info=textureSample(roomLight,clamped,i.uv).rgb;
+
+fn visitorSurface(i:Vary,n:vec3f,range:f32)->VisitorSample{
+  let hero=obj.extra.z>1.5;
+  let detail=1.-smoothstep(select(1.73,4.5,hero),select(10.813,19.5,hero),range);
+  if(detail<=0.||i.tile<-.5){return VisitorSample(n,.81,1.,0.);}
+  let info=textureSample(roomLight,clamped,i.uv);
   let a=cross(dpdy(i.world),n);
   let b=cross(n,dpdx(i.world));
   let s=dpdx(i.uv);
@@ -248,11 +316,196 @@ fn visitorSurface(i:Vary,n:vec3f,range:f32)->vec4f{
   let tangent=a*s.x+b*t.x;
   let bitangent=a*s.y+b*t.y;
   let unit=sign(dot(a,dpdx(i.world)))*inverseSqrt(max(1e-14,max(dot(tangent,tangent),dot(bitangent,bitangent))));
-  let strength=mix(.241,.839,detail)*select(1.,.09,i.tile>1.5)*select(1.,1.-i.tint.z,i.tile>.5);
+  let isCornea=i.tile>.5&&i.tile<1.5&&i.tint.z>.5;
+  let isHair=i.tile>1.5;
+  let isHeadSkin=i.tile>.5&&i.tile<1.5&&i.tint.z<.5;
+  let baseStrength=mix(.24,.88,detail);
+  let strength=baseStrength*select(1.,select(.09,.38,hero),isHair)*select(1.,0.,isCornea)*select(1.,select(1.,.62,hero),isHeadSkin);
   let tilt=strength*(2.*info.xy-1.);
-  return vec4f(normalize(n+unit*(tilt.x*tangent+tilt.y*bitangent)),max(.316,info.b));
+  let mapped=normalize(n+unit*(tilt.x*tangent+tilt.y*bitangent));
+  let minRough=select(.316,.032,hero&&isCornea);
+  let ao=select(1.,mix(1.,info.a,detail),hero);
+  return VisitorSample(mapped,max(minRough,info.b),ao,(info.g-.5)*detail);
 }
-fn portrait(i:Vary,base:vec3f,n:vec3f,v:vec3f,rough:f32)->vec3f{
+
+// Charlie microfiber NDF (Estevez & Kulla 2017) + Neubelt visibility for cloth sheen
+fn visitorCharlieD(roughness:f32,ndh:f32)->f32{
+  let invR=1./max(.12,roughness);
+  let sin2h=max(1.-ndh*ndh,.0078125);
+  return (2.+invR)*pow(sin2h,invR*.5)*.15915494;
+}
+
+fn visitorDist(nh:f32,a:f32)->f32{
+  let a2=a*a;
+  let d=nh*nh*(a2-1.)+1.;
+  return a2/(3.14159265*d*d+.00001);
+}
+
+fn visitorSmith(nv:f32,nl:f32,a:f32)->f32{
+  let a2=a*a;
+  return .5/max(.00001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+}
+
+fn visitorGGX(ndh:f32,nl:f32,nv:f32,rough:f32)->f32{
+  let a=rough*rough;
+  return visitorDist(ndh,a)*visitorSmith(nv,nl,a);
+}
+
+// Cinema Human PBR Shader (WebGPU) — 1:1 mathematical parity with WebGL 2 life-visitor-material.js:
+// Evaluates in linear radiance using identical sunLux/skyIrr/groundLight/indirect terms,
+// returning linear radiance ready for sqrt() + climateToneColor() + facadeFog().
+fn visitorCinemaShade(
+  i:Vary, base:vec3f, lin:vec3f, n:vec3f, geoN:vec3f, view:vec3f, sunDir:vec3f,
+  shIn:f32, rough:f32, ao:f32, strandShift:f32, point:vec3f,
+  envFillIn:vec3f, keyIn:vec3f, localCol:vec3f, skyBounce:vec3f, day:f32
+)->vec3f{
+  let hero=obj.extra.z>1.5;
+  let body=abs(i.tile)<.5;
+  let head=step(.5,i.tile);
+  let cutout=step(1.5,i.tile);
+  let face=head-cutout;
+  let cornea=face*i.tint.z;
+  let p=i.local;
+  let eye=obj.shape.xyz;
+  let exposed=select(0.,i.tint.z,body);
+
+  // Crowd Rocketbox path keeps standard daylightLit parity with gentle portrait warmth
+  if(!hero){
+    let pigment=smoothstep(.024,.124,base.r-base.b)*smoothstep(-.014,.032,base.g-base.b);
+    let crowdCheek=face*(1.-cornea)*smoothstep(eye.z-.108,eye.z-.042,p.z);
+    let skinC=max(crowdCheek,exposed)*pigment*smoothstep(.124,.291,base.r);
+    let glossC=mix(.062+.064*face,.154,skinC);
+    let colD=daylightLit(base,n,point,view,shIn,max(.316,rough),.962,glossC);
+    return colD*colD;
+  }
+
+  let skin=max(face*(1.-cornea),exposed);
+  let hair=cutout;
+  let isShoe=select(0.,smoothstep(.32,.40,i.tile)*(1.-exposed),body);
+  let clothSheen=select(0.,clamp(i.tile/.25,0.,1.)*(1.-isShoe)*(1.-exposed),body);
+
+  let sh=shIn*frame.sun.w;
+  let lateDay=lowSunFactor();
+  let sunLux=mix(vec3f(1.47,1.274,.989),vec3f(1.887,1.143,.54),lateDay);
+  let skyUp=saturate(n.y*.5+.5);
+  let skyIrr=mix(vec3f(.207,.211,.224),vec3f(.347,.416,.539),skyUp)*mix(vec3f(1.),vec3f(.809,.818,.879),lateDay);
+  let groundLight=mix(vec3f(.069,.046,.026),vec3f(.084,.048,.023),lateDay)*(1.-skyUp)*(.48+.52*sh);
+  let diffProbe=indirect(point,n);
+  let envFill=skyIrr*diffProbe+groundLight;
+
+  let nv=max(.033,dot(n,view));
+  let ndl=dot(n,sunDir);
+  let nl=max(0.,ndl);
+  let h=normalize(view+sunDir);
+  let ndh=max(0.,dot(n,h));
+  let vdh=max(0.,dot(view,h));
+  let refl=reflect(-view,n);
+  let skyAmt=.23+.77*smoothstep(-.34,.81,refl.y);
+  let envHorizon=mix(vec3f(.122,.087,.055),vec3f(.457,.538,.633),skyAmt)*mix(vec3f(1.),vec3f(1.064,.943,.886),lateDay)*mix(vec3f(1.),diffProbe,.55);
+  let fresRim=pow(1.-nv,3.);
+
+  let neckline=(1.-smoothstep(.092,.178,abs(p.x)))*(1.-smoothstep(.001,.048,abs(p.y-eye.y+.164)));
+  let totalAO=ao*(1.-.081*neckline);
+
+  var lit=vec3f(0.);
+  // 1. SKIN: Energy-Conserving Pre-Integrated SSS + Dual-Lobe GGX Specular
+  if(skin>.5){
+    let nSoft=normalize(mix(geoN,n,.38));
+    let ndlS=dot(nSoft,sunDir);
+    let wrapRgb=vec3f(saturate((ndlS+.34)/1.34),saturate((ndlS+.16)/1.16),saturate((ndlS+.06)/1.06));
+    let sssDiff=mix(vec3f(nl),wrapRgb,.70);
+    let termBell=exp(-pow((ndlS-.02)/.28,2.))*sh;
+    let sssTerm=vec3f(.20,.048,.018)*termBell;
+    let backLobe=pow(saturate(dot(view,-sunDir+geoN*.35)),3.5)*sh;
+    let sssBack=vec3f(.26,.065,.022)*backLobe*(.30+.70*fresRim);
+    let skinAmb=envFill*totalAO*vec3f(1.02,.99,.97)+vec3f(.012,.005,.003)*(1.-sh)*totalAO;
+    lit=lin*(skinAmb+sunLux*(sssDiff*sh*(.86+.14*totalAO)+sssTerm*totalAO+sssBack));
+    let r1=clamp(rough,.22,.56);
+    let r2=max(.14,r1*.42);
+    let f0=mix(.028,.038,1.-smoothstep(.24,.34,r1));
+    let fres=f0+(1.-f0)*pow(1.-vdh,5.);
+    let sp1=visitorGGX(ndh,nl,nv,r1)*.78;
+    let sp2=visitorGGX(ndh,nl,nv,r2)*.22;
+    lit+=min(vec3f(.65),sunLux*(sp1+sp2)*fres*nl*sh);
+    lit+=envHorizon*fres*(.18+.22*(1.-r1))*totalAO;
+    lit+=pow(1.-nv,4.2)*.032*(envFill+sunLux*.30)*vec3f(1.04,.96,.90)*totalAO;
+  }else if(cornea>.5){
+    // 2. EYES: Wet Cornea Fresnel Catchlight + Concave Iris Caustic + Upper-Lid AO
+    let wet=1.-obj.coach.x;
+    let lidAO=smoothstep(-.005,.007,p.y-eye.y+obj.ride.y*.012);
+    let eyeAO=totalAO*(1.-.26*wet*lidAO);
+    let lumE=dot(base,vec3f(.299,.587,.114));
+    let isIris=1.-smoothstep(.42,.66,lumE);
+    let eC=vec3f(sign(p.x)*eye.x,eye.y,eye.z);
+    let lDir=normalize(p-eC);
+    let cN=normalize(mix(geoN,normalize(vec3f(-lDir.x,-lDir.y,max(.25,lDir.z))),.55*isIris));
+    let irisNL=max(0.,dot(cN,sunDir));
+    let scleraNL=saturate((dot(geoN,sunDir)+.18)/1.18);
+    let eyeDiff=mix(scleraNL,irisNL*1.18+.10,isIris);
+    lit=lin*(envFill*1.04+sunLux*(eyeDiff*sh))*eyeAO;
+    lit+=lin*isIris*sunLux*sh*vec3f(.36,.24,.12)*irisNL*eyeAO;
+    let ndhE=max(0.,dot(geoN,h));
+    let nvE=max(.033,dot(geoN,view));
+    let nlE=max(0.,dot(geoN,sunDir));
+    let fEye=.025+.975*pow(1.-nvE,5.);
+    let catchG=visitorGGX(ndhE,nlE,nvE,.032);
+    lit+=min(vec3f(2.8),sunLux*catchG*fEye*nlE*sh*wet);
+    let rEye=reflect(-view,geoN);
+    let skyE=.25+.75*smoothstep(-.25,.85,rEye.y);
+    let envE=mix(vec3f(.14,.11,.08),vec3f(.52,.60,.70),skyE)*mix(vec3f(1.),vec3f(1.06,.94,.88),lateDay);
+    let hDot=max(0.,dot(rEye,normalize(vec3f(-.28,.64,.71))));
+    lit+=(envE*(.14+.52*fEye)+vec3f(.24,.26,.29)*pow(hDot,52.))*wet*eyeAO;
+  }else if(hair>.5){
+    // 3. HAIR: Dual-Lobe Marschner / Kajiya-Kay Anisotropic Sheen (R + TRT) + Backlit Rim
+    let dp1=dpdx(i.world);
+    let dp2=dpdy(i.world);
+    let duv1=dpdx(i.uv);
+    let duv2=dpdy(i.uv);
+    let det=duv1.x*duv2.y-duv1.y*duv2.x;
+    let rawT=select(vec3f(0.,-1.,0.),(dp2*duv1.x-dp1*duv2.x)*sign(det),abs(det)>1e-10);
+    let tLen=length(rawT);
+    let baseT=select(vec3f(0.,-1.,0.),rawT/max(1e-5,tLen),tLen>1e-5);
+    let T=normalize(baseT-n*dot(baseT,n));
+    let shf=strandShift*.24;
+    let T1=normalize(T+n*(-.08+shf));
+    let T2=normalize(T+n*(.14+shf*1.2));
+    let d1=dot(T1,h);
+    let d2=dot(T2,h);
+    let s1=sqrt(max(0.,1.-d1*d1));
+    let s2=sqrt(max(0.,1.-d2*d2));
+    let wrapH=saturate((ndl+.32)/1.32);
+    let hAtt=smoothstep(-.15,.26,ndl)*sh;
+    let lobeR=vec3f(1.,.97,.93)*pow(s1,96.)*.16*hAtt;
+    let lobeTRT=(lin*2.4+vec3f(.04,.022,.012))*pow(s2,22.)*.42*hAtt;
+    let bHair=pow(1.-nv,3.)*(.20+.80*pow(saturate(dot(view,-sunDir)*.5+.5),2.))*sh;
+    let rimH=(lin*1.5+vec3f(.045,.028,.016))*sunLux*bHair*.38;
+    lit=lin*(envFill*totalAO+sunLux*(wrapH*sh*(.82+.18*totalAO)));
+    lit+=sunLux*(lobeR+lobeTRT)*totalAO+rimH+envHorizon*(.025+.065*fresRim)*(lin*3.+vec3f(.04))*totalAO;
+  }else{
+    // 4. CLOTH & FOOTWEAR: Charlie Microfiber Cloth Sheen vs Sneaker Dielectric GGX
+    let directC=pow(nl,.82)*sh;
+    lit=lin*(envFill*totalAO+sunLux*directC*(.85+.15*totalAO));
+    if(clothSheen>.02&&isShoe<.5){
+      let sheenRough=mix(.82,.56,clothSheen);
+      let D=visitorCharlieD(sheenRough,ndh);
+      let V=1./max(.15,4.*(nl+nv-nl*nv));
+      let sTint=mix(vec3f(.74),base*1.12,.68);
+      lit+=min(vec3f(.45),sunLux*D*V*nl*sh*sTint*(.18*clothSheen));
+      lit+=pow(1.-nv,3.2)*sTint*envFill*(.12*clothSheen)*totalAO;
+    }else{
+      let rS=clamp(rough,.28,.72);
+      let fS=.04+.96*pow(1.-vdh,5.);
+      let spS=visitorGGX(ndh,nl,nv,rS);
+      lit+=min(vec3f(1.2),sunLux*spS*fS*nl*sh)+envHorizon*fS*(.22*(1.-rS))*totalAO;
+    }
+  }
+  var col=sqrt(max(vec3f(0.),lit))*climateToneColor();
+  if(frame.climate.w>.004){col+=col*localCol;}
+  return col*col;
+}
+
+fn portrait(i:Vary,base:vec3f,n:vec3f,v:vec3f,rough:f32,ao:f32)->vec3f{
+  let hero=obj.extra.z>1.5;
   let key=normalize(vec3f(.47,.83,.32));
   let fill=normalize(vec3f(-.22,.31,-1.));
   let diffuse=saturate(dot(n,key));
@@ -266,20 +519,20 @@ fn portrait(i:Vary,base:vec3f,n:vec3f,v:vec3f,rough:f32)->vec3f{
   let cheek=face*(1.-iris)*smoothstep(obj.shape.z-.108,obj.shape.z-.042,i.local.z);
   let pigment=smoothstep(.024,.124,base.r-base.b)*smoothstep(-.014,.032,base.g-base.b);
   let exposed=select(0.,i.tint.z,abs(i.tile)<.5);
-  let skin=max(cheek,exposed)*pigment*smoothstep(.124,.291,base.r);
-  let hair=max(step(1.5,i.tile),face*smoothstep(obj.shape.y+.047,obj.shape.y+.084,i.local.y));
+  let skin=select(max(cheek,exposed)*pigment*smoothstep(.124,.291,base.r),max(face*(1.-iris),exposed),hero);
+  let hair=select(max(step(1.5,i.tile),face*smoothstep(obj.shape.y+.047,obj.shape.y+.084,i.local.y)),step(1.5,i.tile),hero);
   let rim=pow(1.-saturate(dot(n,v)),3.);
   let gloss=mix(.062+.064*face,.154,skin);
-  var color=base*(light+vec3f(.064,.036,.018)*skin);
-  color+=gloss*(.34*highlight+.16*sheen)+vec3f(.066,.043,.03)*rim*hair;
+  var color=base*(light+vec3f(.085,.042,.020)*skin)*ao;
+  color+=gloss*(.34*highlight+.16*sheen)+vec3f(.075,.048,.032)*rim*hair;
   if(iris>0.){
     let ray=reflect(-v,n);
     let window=saturate(dot(ray,normalize(vec3f(-.28,.317,.793))));
     let sky=smoothstep(.016,.94,ray.y);
     let wet=iris*(1.-obj.coach.x);
     let shade=smoothstep(-.004,.006,i.local.y-obj.shape.y+obj.ride.y*.012);
-    color*=1.-.213*wet*shade;
-    color+=wet*(vec3f(.43,.394,.326)*pow(window,38.)+.219*highlight+vec3f(.077,.096,.108)*sky);
+    color*=1.-.26*wet*shade;
+    color+=wet*(vec3f(.48,.43,.36)*pow(window,42.)+.24*highlight+vec3f(.085,.105,.12)*sky);
   }
   return color*color;
 }

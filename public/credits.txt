@@ -460,3 +460,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------
+Hero Avatar Models (Meshy)
+------------------------------------------------------------------------
+The Terrace hero models and the navy-jacket profile were generated with Meshy from synthetic
+reference images. Madverse retargeted the rigs, adjusted proportions,
+and baked and repacked the textures in Blender.
+https://www.meshy.ai/

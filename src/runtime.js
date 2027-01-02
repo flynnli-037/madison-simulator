@@ -34,6 +34,7 @@ import {Roadside} from './roadside.js';
 import {ParkBridge} from './park-bridge.js';
 import {Wayfinding} from './wayfinding.js';
 import {loadVisitors} from './visitor-library.js';
+import {loadHeroAvatars} from './hero-avatars.js';
 import {CampusLife} from './life.js';
 import {RayWorld} from './ray-world.js';
 import {Optics} from './optics.js';
@@ -151,14 +152,16 @@ export class Runtime{
     // attaching error handling right away so an early failure cannot reject
     // unhandled while geometry builds. Only block first-frame startup indoors.
     this._visitorsPromise=null;
+    this._heroPromise=null;
     const visitorsPromise=this.ensureVisitors();
+    const heroPromise=this.ensureHeroAvatars();
     // The compact pass adds a second download. Keep touch, Data Saver and
     // explicit High on the original path, as well as native and indoor starts.
     const progressiveDetails=!this.native&&!phone&&!compact&&!inside&&this.q<2&&
       this.settings.quality!=='2'&&!navigator.connection?.saveData;
     const geometry=Promise.all([readCampus(),unpack(afternoon?'afternoon':'light')])
       .then(([world,bounce])=>this.build(world,bounce,afternoon,threaded,inside));
-    const [,palette,initialDetails,visitors,crowns,outside]=await Promise.all([
+    const [,palette,initialDetails,visitors,heroVisitors,crowns,outside]=await Promise.all([
       geometry,loadPalette(compact,afternoon,this.textureWorker,(inside||progressiveDetails)&&!this.native),
       progressiveDetails
         ? loadDetails(true,this.textureWorker)
@@ -166,6 +169,7 @@ export class Runtime{
             .catch(()=>loadDetails(false,this.textureWorker).then(details=>({details,isCompact:false})))
         : Promise.resolve(null),
       inside?visitorsPromise:Promise.resolve(null),
+      inside?heroPromise:Promise.resolve(null),
       getImage(afternoon?'treeline-late':'treeline',compact),
       inside?null:this.outdoorAssets()
     ]);
@@ -181,7 +185,10 @@ export class Runtime{
     }
     if(visitors)light.visitors=visitors;
     else if(this._visitorsLoaded)light.visitors=this._visitorsLoaded;
+    if(heroVisitors)light.heroVisitors=heroVisitors;
+    else if(this._heroLoaded)light.heroVisitors=this._heroLoaded;
     this.visitorsReady=this.ensureVisitors();
+    this.heroVisitorsReady=this.ensureHeroAvatars();
     light.crowns=loadCrowns(light,crowns);
     if(this.outlook)light.setScene(this.outlook);
     if(outside)await this.finishOutside(outside);
@@ -209,6 +216,28 @@ export class Runtime{
     }).catch(err=>{
       if(this._visitorsPromise===p)this._visitorsPromise=null;
       console.warn('Deferred visitors load failed',err);
+      return null;
+    });
+    return p
+  }
+  ensureHeroAvatars(){
+    if(this.light?.heroVisitors)return Promise.resolve(this.light.heroVisitors);
+    if(this._heroLoaded){
+      if(this.light)this.light.heroVisitors=this._heroLoaded;
+      return Promise.resolve(this._heroLoaded);
+    }
+    if(this._heroPromise)return this._heroPromise;
+    const p=this._heroPromise=loadHeroAvatars(!!this.compact).then(loaded=>{
+      if(this.cancelled||!loaded)return null;
+      this._heroLoaded=loaded;
+      if(this.light){
+        this.light.heroVisitors=loaded;
+        this.force=true;
+      }
+      return loaded;
+    }).catch(err=>{
+      if(this._heroPromise===p)this._heroPromise=null;
+      console.warn('Deferred hero avatars load failed',err);
       return null;
     });
     return p

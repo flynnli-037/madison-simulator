@@ -1532,6 +1532,9 @@ fn surface(i:Vary,front:bool)->vec4f {
   let wallId=select(id,(id-100)/4,id>=100);
   var color=i.tint*obj.base.rgb;
   var opacity=obj.base.a;
+  let geoNormal=n;
+  var visitorAo=1.;
+  var visitorShift=0.;
   var rough=.81;
   var metal=0.;
   var window=0.;
@@ -2052,8 +2055,8 @@ fn surface(i:Vary,front:bool)->vec4f {
   }else if(k==8){
     color=visitorColor(i);
     let relief=visitorSurface(i,n,dist);
-    n=relief.xyz;rough=relief.w;
-    if(obj.coach.w>.5){return vec4f(portrait(i,color,n,view,rough),1.);}
+    n=relief.normal;rough=relief.rough;visitorAo=relief.ao;visitorShift=relief.strandShift;
+    if(obj.coach.w>.5){return vec4f(portrait(i,color,n,view,rough,visitorAo),1.);}
   }else if(k==31){
     if(i.tile> -.5){
       color=textureSample(detailSheet,clamped,uv).rgb;
@@ -2972,6 +2975,10 @@ fn surface(i:Vary,front:bool)->vec4f {
   let direct=key*pow(saturate(towards),.74);
   let skyBounce=vec3f(.0021,.0034,.0061)*night*(1.-.76*up);
   var lit=lin*(fill*indirect(point,n)+direct+localLights(point,n))+skyBounce;
+  if(k==8){
+    lit=visitorCinemaShade(i,color,lin,n,geoNormal,view,sunDir,sh,rough,visitorAo,visitorShift,point,
+      fill*indirect(point,n),key,localLights(point,n),skyBounce,day);
+  }
   if(k==31&&i.tile> -.5){
     let backSh=select(1.,visibility(point-.11*n,-n),frame.sun.w>0.);
     let backFill=mix(vec3f(.277,.317,.388)*overcast,vec3f(.064,.081,.140),night)*(.72+.33*saturate(-n.y)-.11*towards);
@@ -2982,7 +2989,7 @@ fn surface(i:Vary,front:bool)->vec4f {
   if(blade){
     lit+=lin*key*vec3f(.61,.49,.24)*saturate(-towards);
   }
-  if(metal>0.||wet>.02||rough<.66){
+  if(k!=8&&(metal>0.||wet>.02||rough<.66)){
     let halfway=normalize(view+sunDir);
     let nh=saturate(dot(n,halfway));
     let nv=saturate(dot(n,view));
