@@ -9,6 +9,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before you change anything. The parts th
 - Leave the license and the repository settings alone. Ask before you change `src/room-wire.js` or `server/`.
 - Run `npm run build` and the tests for the part you changed, then look at the change in the running game. In the pull request, say what you ran and what you did not.
 
+Ground leaf displacement is shared by both renderers through the runtime wake uniforms. Keep this separate from tree wind and seasonal leaf coverage.
+
 ## Self-updating docs & changelog
 
 - **Update `CHANGELOG.md`:** For every pull request with user-facing or notable technical changes, add a concise bullet under `## [Unreleased]` (`Added`, `Changed`, `Fixed`, or `Performance`) in plain visitor-facing language with the issue/PR reference. Skip trivial typo or comment-only edits.
@@ -18,7 +20,13 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before you change anything. The parts th
 
 - `src/venue-*.js` builds large indoor places of several levels from plan data. After a change to such a plan or its pieces, run `node scripts/venue-bake.mjs src/<name>-room.js public/inside/<name>.bin`. The light in that file belongs to exact vertices, and a test fails when the two no longer match.
 
+## Computer Sciences
+
+For the Computer Sciences exterior, keep the Orchard Street recess in `src/computer-sciences-site.js` aligned with the facade. Run `node tests/computer-sciences.mjs` for the two approaches and worker geometry.
+
 ## Client checks
+
+- Lakeshore grades use the two-metre survey before worker upload. After adjusting path heights or clearance, replay both directions with `node tests/lakeshore-ride.mjs` and check the marina with `node tests/temin-marina.mjs`.
 
 - For Public Campus sync changes, keep the initial JSON handshake and legacy fallback. Only send vehicle radio packets after the server advertises `radio: true`. Run `node tests/world-binary.mjs` from the root and `go test -race ./...` from `server/go`. Check the mixed-client and voice paths. The Go server is deployed separately from Pages.
 - Register modal games in `src/activity-registry.js`. Sessions own their frame loop and release resources on `close(false)`. Run `node tests/activity-registry.mjs` and the Pages checks after changing launch paths. With the dev server running, `BAGS_LOAD_FAILURE=1 node tests/bags-live.mjs` also checks recovery from a failed Cornhole import.

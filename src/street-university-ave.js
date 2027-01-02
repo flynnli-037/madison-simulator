@@ -3,6 +3,7 @@
  * UW–Madison student storefronts from Charter/Park St and East Campus Mall
  * through Lake St, Hawthorne Ct, Frances St, Gilman St, and Bassett/Gorham.
  * Uses only existing Batch material tiles for 100% WebGPU + WebGL 2 parity. */
+import {university1401} from './street-university-1401.js';
 import {shade} from './mesh.js';
 import {streetBuilding,entrance,lettering,address,course,bladeSign,signLamps} from './street-kit.js';
 import {facade,face,blade,belt,glazing,recess,doors,shelf,threshold} from './landmark-corridor-kit.js';
@@ -296,7 +297,7 @@ function univ612(m,b,w,lod){
 function a8China(m,b,w,lod){
   const id=b[0],mw=finWall(id,SI,0xdab9b0);
   block(m,b,w,lod,{wall:mw,crown:coping(limestone,.24,.12),
-    walls:[[0,strip(id,mw,.32,[S1('A8 CHINA','CHINESE CUISINE',0x8e1e24,0x2a1f1f,0xc92c28,2,{i:0xfbe496,n:'610',bl:['CHINA']})])]],
+    walls:[[0,strip(id,mw,.32,[S1('A8 CHINA','CHINESE CUISINE',0x8e1e24,0x2a1f1f,0xc92c28,2,{i:0xfbe496,n:'608',bl:['CHINA']})])]],
     extra:crowns([0],.16,.58,mw)})
 }
 function univ604(m,b,w,lod){
@@ -674,7 +675,7 @@ const streetWrap=fn=>(m,b,w,lod)=>{
 };
 
 export const universityAveModels=new Map([
-  [102376944,varsityApartments],[1428213579,univ650],[102376950,univ636Liquid],
+  [153063317,university1401],[102376944,varsityApartments],[1428213579,univ650],[102376950,univ636Liquid],
   [875584141,estacionInka],[875584140,univ612],[875584139,a8China],
   [875584138,univ604],[875584137,wandosBar],[103242254,flunoCenter],
   [1175818241,lakeRampPavilion],[102744374,vintageSpirits],[102291502,eleanorBlock],
