@@ -37,7 +37,7 @@ const suites={
   alumni:{node:'alumni-steps alumni-park'},
   picnic:{node:'picnic-point'},
   paint:{browser:'crossing-mask'},
-  roads:{node:'babcock-turning roadside roadside-signals railroad stops life-traffic ray-vehicles henry hilldale road-rules street-guard ride ride-traffic motorcycle-performance bus-clock bus-plan bus-late bus-held bus-street bus-coach bus-body bus-stops bus-board bus-ride cars native-traffic native-streaming-fade'},
+  roads:{node:'babcock-turning roadside roadside-signals railroad stops life-traffic ray-vehicles henry hilldale hilldale-mall road-rules street-guard ride ride-traffic motorcycle-performance bus-clock bus-plan bus-late bus-held bus-street bus-coach bus-body bus-stops bus-board bus-ride cars native-traffic native-streaming-fade'},
   climate:{node:'climate night-lights night-crowd fireworks',browser:'native-climate'},
   shaders:{node:'shader-warmup native-contact-mask native-lawn native-shadow native-timing shadow-proxy',browser:'ray-shaders webgpu-precipitation renderer-parity'},
   native:{node:'building-morph district-buffers level-stream native-contact-mask native-field-wire native-garden native-lawn native-machine native-recovery native-shadow native-shore-packets native-snack-pose native-timing native-traffic native-vegetation-fade native-streaming-fade renderer-option shadow-proxy window-programs',
