@@ -9,7 +9,7 @@ The district west of the campus grid. It continues University Avenue from x = �
 | Data | −4608 | −128 | −3584 | 768 |
 | Limit of travel | −4498 | 88 | campus limit, −3474 | 656 |
 
-Coordinates are metres from 43.077° N, 89.4° W, with x east and z south. The strip between the two limits keeps the end of the data out of reach. Beyond it, the distant hills continue as before.
+Coordinates are metres from 43.077° N, 89.4° W, with x east and z south. The strip between the two limits keeps the end of the data out of reach. Beyond it, the distant hills continue as before. Inside it they sink below the streamed ground near the camera, in WebGL 2 and in native WebGPU.
 
 Shared rooms still end at the campus limit, because the positions that clients and the server exchange stop there. The district is closed while a visitor is in a room. Motorcycles also stop at the old limit: `src/road-rules.js` has no streets here yet.
 

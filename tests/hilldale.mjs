@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import * as T from 'three';
+import {horizonGeometry} from '../src/horizon.js';
 import {Campus,bbox,closest} from '../src/geo.js';
 import {crossingTreatment} from '../src/crossings.js';
 import {oneWay} from '../src/oneway.js';
@@ -63,6 +64,32 @@ for(const name of ['North Midvale Boulevard','Price Place','Hilldale Boulevard',
     }
   }
   assert(steps>100,name+' '+steps)
+}
+
+// Near the camera no part of the distant relief or its bank covers the ground.
+{
+  const g=horizonGeometry(world),{position:p,normal:f,tile}=g.attributes,index=g.index.array;
+  const inside=(x,z)=>x>west&&x<east&&z>north&&z<south;
+  let covered=0;
+  // Buildings of the campus survey overhang its edge.
+  for(let i=0;i<p.count;i++)if(tile.getX(i)>1.5&&p.getX(i)<east-80)
+    assert(!inside(p.getX(i),p.getZ(i)),'distant tree or block in the district at '+[p.getX(i),p.getZ(i)]);
+  for(let t=0;t<index.length;t+=3){
+    const v=[0,1,2].map(k=>index[t+k]);
+    if(tile.getX(v[0])>1.5)continue;
+    const [a,b,c]=v.map(i=>[p.getX(i),tile.getX(i)<.5&&f.getX(i)>0?f.getX(i):p.getY(i),p.getZ(i)]);
+    const area=(b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]);
+    if(Math.abs(area)<1)continue;
+    const xs=[a[0],b[0],c[0]],zs=[a[2],b[2],c[2]];
+    for(let x=Math.max(west+4,Math.ceil(Math.min(...xs)/16)*16);x<=Math.min(east-4,Math.max(...xs));x+=16)
+      for(let z=Math.max(north+4,Math.ceil(Math.min(...zs)/16)*16);z<=Math.min(south-4,Math.max(...zs));z+=16){
+        const u=((x-a[0])*(c[2]-a[2])-(c[0]-a[0])*(z-a[2]))/area,q=((b[0]-a[0])*(z-a[2])-(x-a[0])*(b[2]-a[2]))/area;
+        if(u<0||q<0||u+q>1)continue;
+        const y=a[1]+u*(b[1]-a[1])+q*(c[1]-a[1]);
+        assert(y<world.altitude(x,z)-.05,'relief over the ground at '+[x,z,y.toFixed(1)]);covered++
+      }
+  }
+  assert(covered>3000,'relief samples '+covered)
 }
 
 // Travel ends well before the data does, and only the corridor is open.

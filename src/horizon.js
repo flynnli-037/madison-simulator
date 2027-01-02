@@ -263,7 +263,8 @@ function bank(b,world,rng){
   const canopies=new Map();
   for(const t of world.trees){
     const [x,z,h]=t;
-    if(z>120||h<10||used.has(t))continue;
+    // The distant copies hide near the camera only on the campus grid.
+    if(x<world.bounds[0]||z>120||h<10||used.has(t))continue;
     const high=world.altitude(x,z)+h;
     if(high<17)continue;
     const dense=x< -2220&&z< -365&&z> -1140;
@@ -473,17 +474,18 @@ void main(){
 
 // The outer survey buildings use altitude clamped at the west edge. Carry
 // that same contour across their footprints and down to the actual bank,
-// then blend into the coarse DEM beyond the last streamed street.
+// then blend into the coarse DEM beyond the last streamed street. It ends at
+// the north side of a western district, which brings its own ground.
 function westBank(b,world,relief){
-  const west=world.bounds[0],path=world.shore[0];
+  const west=world.bounds[0],path=world.shore[0],rim=world.west?.terrain.north??Infinity;
   const distances=[0,2,4,8,12,22,44,80,136,228,390,750,1420,2690];
   let last=-1;
   const column=(x,shore)=>{
     const here=b.tile.length,edge=west-x;
     const blend=Math.min(1,Math.max(0,(edge-280)/152));
     for(const d of distances){
-      const z=shore+d,h=world.altitude(west,z);
-      const y=d===0?-.55:Math.max(.12,Math.min(1,d/10)*(h+blend*(relief(world.backdrop,x,z)-h)));
+      const z=Math.min(shore+d,rim),h=world.altitude(west,z);
+      const y=z===rim?world.altitude(x,z)-.3:d===0?-.55:Math.max(.12,Math.min(1,d/10)*(h+blend*(relief(world.backdrop,x,z)-h)));
       const color=d<=2?[.28,.253,.166]:d<10?[.338,.335,.207]:[.311,.343,.197];
       const i=b.tile.length;
       b.v([x,y,z],[0,1,0],color,x,Math.min(1,d*.1),1);
