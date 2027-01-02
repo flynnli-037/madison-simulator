@@ -8,7 +8,7 @@ import {building} from '../src/architecture.js';
 import {survey} from '../src/street-kit.js';
 import {hilldaleModels} from '../src/hilldale-mall.js';
 import {APPLE_DEPTH} from '../src/hilldale-stores.js';
-import {LETTERS} from '../src/landmark-surfaces.js';
+import {LETTERS,SHELTERED} from '../src/landmark-surfaces.js';
 
 const read=name=>gunzipSync(readFileSync(new URL('../public/world/'+name+'.gz',import.meta.url)));
 const h=read('height'),patch=JSON.parse(read('hilldale'));
@@ -44,6 +44,23 @@ function checkWalls(m,b,label){
   }
 }
 
+// Snow settles on whatever faces up, so a room has to mark its floor and tables.
+let indoors=0;
+function checkRooms(m,b,label){
+  const walls=survey(b,world).walls;
+  for(const r of m.uaveMetrics){
+    if(r.kind!=='room')continue;
+    const e=walls.find(e=>e.index===r.wall);
+    for(let i=0;i<m.tile.length;i++){
+      const x=m.pos[i*3]-e.x,y=m.pos[i*3+1]-b[3],z=m.pos[i*3+2]-e.z;
+      const u=x*e.dx+z*e.dz,d=x*e.nx+z*e.nz;
+      if(m.ns[i*3+1]<.3||u<r.l||u>r.r||d>-.1||d<-r.depth-.01||y<r.floor-.01||y>r.floor+2.9)continue;
+      indoors++;
+      assert.equal(m.tile[i]-Math.round(m.tile[i]),SHELTERED,`snow would settle inside ${label} at ${[u,y,d].map(v=>v.toFixed(2))}`)
+    }
+  }
+}
+
 const totals=[0,0,0],signs=new Set(),doors=new Map();
 let covers=0,letters=0;
 const rooms=[];
@@ -59,7 +76,7 @@ for(const b of world.buildings){
     assert(n>0,'empty mesh for '+label);
     assert(m.idx.length%3===0&&m.idx.every(i=>Number.isInteger(i)&&i>=0&&i<n),'bad index in '+label);
     for(const list of [m.pos,m.ns,m.col,m.uv,m.tile])assert(list.every(Number.isFinite),'bad number in '+label);
-    checkWalls(m,b,label);
+    checkWalls(m,b,label);checkRooms(m,b,label);
     counts.push(m.idx.length/3);totals[lod]+=m.idx.length/3;
     // All three levels have the same outline, so no wall moves at a change.
     const box=[Infinity,-Infinity,Infinity,-Infinity];
@@ -97,6 +114,6 @@ for(const name of ["MACY'S",'SEPHORA','SWEETGREEN','GORJANA','[SOLIDCORE]','SHAK
 assert(doors.size>=tenants.size,'doors '+doors.size+' for '+tenants.size+' tenants');
 // The room of the Apple Store, and the windows of lululemon beside its door.
 assert(rooms.length>=5&&Math.max(...rooms)===APPLE_DEPTH,'rooms '+rooms);
-assert(covers>50&&letters>3000);
+assert(covers>50&&letters>3000);assert(indoors>300,'room surfaces '+indoors);
 assert(totals[0]<50000&&totals[1]<18000&&totals[2]<9000,'triangles '+totals);
 console.log('Hilldale shops',{tenants:tenants.size,signs:signs.size,doors:doors.size,triangles:totals});
