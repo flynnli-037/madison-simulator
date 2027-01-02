@@ -239,7 +239,7 @@ export function macysHall(m,e,top,level,foot){
     m.quad([u,spring,.02],[v,spring,.02],[v,b,.02],[u,a,.02],0x7f989c,ENAMEL);
     m.quad([u,a,.3],[v,b,.3],[v,b+.34,.3],[u,a+.34,.3],green,ENAMEL);
     m.quad([u,a+.34,.3],[v,b+.34,.3],[v,b+.34,-.6],[u,a+.34,-.6],shade(green,1.2),ENAMEL);
-    m.quad([v,a>b?b:b,0],[u,a,0],[u,a,.3],[v,b,.3],shade(green,.6),ENAMEL);
+    m.quad([v,b,0],[u,a,0],[u,a,.3],[v,b,.3],shade(green,.6),ENAMEL);
     // The back of the bow, above the roof.
     m.quad([v,spring,-.6],[u,spring,-.6],[u,a+.34,-.6],[v,b+.34,-.6],shade(tan,.8),ENAMEL);
     if(near&&i)face(m,u-.035,u+.035,spring,a,green,ENAMEL,.05)
