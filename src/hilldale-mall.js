@@ -170,7 +170,7 @@ function macys(m,e,top,level,foot){
   face(m,c-w/2,c+w/2,foot,g+.01,limestone,S);
   entrance(m,"Macy's",c,g,d);
   doors(m,c,g,d,2,0x4b4a48,0xe6ebe6);
-  for(const [a,b] of [[c-w/2,c-1.98],[c+1.98,c+w/2]])glazing(m,a,b,g,g+2.5,d,2,1,clear,I);
+  for(const [a,b] of [[c-w/2,c-1.92],[c+1.92,c+w/2]])glazing(m,a,b,g,g+2.5,d,2,1,clear,I);
   glazing(m,c-w/2,c+w/2,g+2.55,g+6.4,d,6,2,clear,I);
   lettering(m,"MACY'S",c,g+6.85,.05,4.6,.72,0xb3272d)
 }
@@ -334,11 +334,11 @@ function target(m,b,w,lod){
     face(m,0,L,head,top,stucco[1],stucco[0]);belt(m,0,L,top-.42,top+.05,.2,0xb7a07f,ENAMEL);
     face(m,0,L,foot,g+.12,limestone,S);
     recess(m,0,L,g+.12,head,-d,0x8d9294,ENAMEL);
-    const c=L/2,dg=level(c),sides=L>6?[[0,c-1.1],[c+1.1,L]]:[[0,L]];
+    const c=L/2,dg=level(c),sides=L>6?[[0,c-.96],[c+.96,L]]:[[0,L]];
     for(const [l,r] of sides)glazing(m,l,r,g+.12,head,d,Math.max(1,Math.round((r-l)/1.6)),2,clear,I);
     if(L>6){
-      face(m,c-1.1,c+1.1,foot,dg+.02,limestone,S);doors(m,c,dg+.02,d,1,0x8d9294,0xe6ebe6);
-      entrance(m,'Target',c,dg,d);glazing(m,c-1.1,c+1.1,dg+2.45,head,d+.01,1,1,clear,I)
+      face(m,c-.96,c+.96,foot,dg+.02,limestone,S);doors(m,c,dg+.02,d,1,0x8d9294,0xe6ebe6);
+      entrance(m,'Target',c,dg,d);glazing(m,c-.96,c+.96,dg+2.33,head,d+.01,1,1,clear,I)
     }
     if(m.buildingLod<2)m.box(L/2,head+.16,.85,L+.4,.3,1.9,0x9fa3a4,ENAMEL)
   };
