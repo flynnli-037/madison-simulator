@@ -62,6 +62,10 @@ for(const b of found){
       assert.notEqual(world.collide(x,z,.28),'building','door against a wall: '+b[0]);
       const ground=world.floor(x,z),drop=d.y-ground;
       assert(Math.abs(drop)<1.5,`door of ${b[0]} is ${drop.toFixed(2)} m off the ground`);
+      // Nothing hangs across the doorway: no balcony, pier or railing.
+      const [X,Z]=d.facing;
+      for(const u of [-.85,-.45,0,.45,.85])for(const y of [.7,1.2,1.7,2.1])
+        assert(!meets(m,d.x+X*3-Z*u,d.y+y,d.z+Z*3+X*u,-X,-Z,2.6),`something crosses the door of ${b[0]} at ${u}, ${y} m`);
       // A door above the lawn has steps that come all the way down to it.
       if(drop>.5)assert(meets(m,d.x+d.facing[0]*4,ground+.1,d.z+d.facing[1]*4,-d.facing[0],-d.facing[1],3.2),'no steps to the door of '+b[0])
     }

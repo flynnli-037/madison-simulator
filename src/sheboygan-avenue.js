@@ -234,10 +234,14 @@ function colonial(m,b,w,lod){
 }
 // 4833: buff brick, tall strips of windows and a brown mansard.
 function mansard(m,b,w,lod){
-  const buff=[B,0xa89a86],brown=[SHINGLE,0xf0c6ab],strip=[P,0x74402f],low=b[4]*.68;
+  const buff=[B,0xa89a86],brown=[SHINGLE,0xf0c6ab],strip=[P,0x74402f],low=b[4]*.68,hall=1.9;
+  const lower={h:low,wall:buff,n:2,belt:0x3a2c26,beltTile:ENAMEL,beltHeight:.24},upper={p:3.9,w:1.15,h:1.35,y:.75,c:2,frame:0x8f8574};
   streetBuilding(m,b,w,lod,{
-    zones:[{h:low,wall:buff,n:2,bays:[{p:3.9,w:1.45,h:1.5,y:.8,c:2,strip},{p:3.9,w:2.2,h:2,y:.25,c:2,balcony:{w:3,d:1.2,tint:0x3c302b,up:true}}],belt:0x3a2c26,beltTile:ENAMEL,beltHeight:.24},
-      {wall:brown,n:1,bays:[{p:3.9,w:1.15,h:1.35,y:.75,c:2,frame:0x8f8574}]}],
+    // The bays start again on each side of the entrance hall.
+    zones:[[{...lower,bays:[{p:3.9,w:1.45,h:1.5,y:.8,c:2,strip},{p:3.9,w:2.2,h:2,y:.25,c:2,balcony:{w:3,d:1.2,tint:0x3c302b,up:true}}]},{wall:brown,n:1,bays:[upper]}],
+      [{...lower,bays:[{p:2*hall,w:0}]},{wall:brown,n:1,bays:[{...upper,p:2*hall}],margin:0}]],
+    pick:e=>e.part??0,
+    split:e=>{const c=e.len*.5;return e.index===1&&!e.ring?[part(e,0,c-hall,0),part(e,c-hall,c+hall,1),part(e,c+hall,e.len,0)]:null},
     crown:{type:'coping',tint:0x3a2c26,h:.24,d:.24},roof:0x8b857c,
     extra(m,b,plan,lod,w){
       const L=frame(m,b,wallIndex(plan,1)),c=L*.5,[X,,Z]=m.point(c,0,.5),d=Math.max(0,w.altitude(X,Z)-b[3]);
