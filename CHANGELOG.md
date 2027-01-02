@@ -47,6 +47,7 @@ Add new entries under **[Unreleased]** as part of your pull request.
 - **Live Madison clock default:** Time of day now defaults to live Madison time (`Auto`) so visitors immediately experience current campus daylight or night fireworks.
 
 ### Fixed
+- Ground leaves stay put when walking or riding either bicycle, even after leaving a vehicle (#545).
 - Bucky poses with a hand W before lifting the sign, and his sweater stripes follow his sleeves during push-ups (#544).
 - Smooth the Lakeshore Path at Goodspeed Pier, both Hasler Lab routes and the Willow Creek bridge, and clear low branches from the cycling lane (#533).
 - Level the Temin Lakeshore Path beside Tong Family Marina so walkers and cyclists no longer drop into gaps along the wooden boardwalk (#520).
