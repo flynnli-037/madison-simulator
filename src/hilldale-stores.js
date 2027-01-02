@@ -9,8 +9,10 @@ import {entrance,lettering} from './street-kit.js';
 import {face,blade,belt,glazing,recess,doors,shelf,threshold} from './landmark-corridor-kit.js';
 import {slopedAwning,mixedText} from './street-university-ave.js';
 import {casework} from './street-displays.js';
-import {STREET_BRICK as B,CUT_STONE as S,ENAMEL,IRON_SASH as I,MILK_GLASS,OAK,BRONZE} from './landmark-surfaces.js';
+import {STREET_BRICK as B,CUT_STONE as S,ENAMEL,IRON_SASH as I,MILK_GLASS,OAK,BRONZE,SHELTERED} from './landmark-surfaces.js';
 
+// What stands in a room keeps clear of snow.
+const FLOOR=S+SHELTERED,WOOD=OAK+SHELTERED,GLOSS=ENAMEL+SHELTERED,BRASS=BRONZE+SHELTERED;
 const ink=0x24272a,ivory=0xf6f1e6,limestone=0xd0c6b2,clear=0xccd7d9,steel=0x8f9496;
 const signed=(m,e,text,signBot,signTop)=>m.uaveMetrics?.push({kind:'sign',wall:e.index,signBot,signTop,text});
 const grade=(level,L)=>Math.max(level(0),level(L/2),level(L));
@@ -20,7 +22,7 @@ function room(m,l,r,y,h,front,back,{wall=0xf1efe9,floor=0xcfcac0,ceiling=0xfffff
   const end=(x,a,b)=>m.quad([x,y,a],[x,y,b],[x,h,b],[x,h,a],shade(wall,.95),MILK_GLASS);
   face(m,l,r,y,h,wall,MILK_GLASS,back);
   end(l,front,back);end(r,back,front);
-  shelf(m,l,r,y,back,front,floor,true,S);
+  shelf(m,l,r,y,back,front,floor,true,FLOOR);
   shelf(m,l,r,h,back,front,ceiling,false,MILK_GLASS)
 }
 
@@ -31,12 +33,12 @@ function room(m,l,r,y,h,front,back,{wall=0xf1efe9,floor=0xcfcac0,ceiling=0xfffff
 export const APPLE_DEPTH=8.5;
 function table(m,x,y,z,near){
   const oak=0xc99a63,w=1.5,d=.95;
-  m.box(x,y+.86,z,w,.1,d,oak,OAK);
-  for(const a of [-1,1])for(const c of near?[-1,1]:[1])m.box(x+a*(w/2-.08),y+.4,z+c*(d/2-.08),.14,.82,.14,shade(oak,.94),OAK,0,true);
+  m.box(x,y+.86,z,w,.1,d,oak,WOOD);
+  for(const a of [-1,1])for(const c of near?[-1,1]:[1])m.box(x+a*(w/2-.08),y+.4,z+c*(d/2-.08),.14,.82,.14,shade(oak,.94),WOOD,0,true);
   if(!near)return;
   for(const a of [-.5,-.17,.17,.5]){
     const u=x+a,f=z+.18,t=z+.02;
-    m.quad([u-.1,y+.93,f],[u+.1,y+.93,f],[u+.1,y+1.1,t],[u-.1,y+1.1,t],0x2b3036,ENAMEL)
+    m.quad([u-.1,y+.93,f],[u+.1,y+.93,f],[u+.1,y+1.1,t],[u-.1,y+1.1,t],0x2b3036,GLOSS)
   }
 }
 // Shelves of boxes behind an oak frame, along a side wall of the room.
@@ -69,7 +71,7 @@ export function apple(m,e,top,level,foot){
   // Nothing but sky is behind the top of the portal.
   m.quad([r,top-.1,-.4],[l,top-.1,-.4],[l,H,-.4],[r,H,-.4],shade(panel,.8),ENAMEL);
   face(m,a,b,foot,g+.02,limestone,S,out);
-  m.uaveMetrics?.push({kind:'room',wall:e.index,l:a,r:b,depth:APPLE_DEPTH});
+  m.uaveMetrics?.push({kind:'room',wall:e.index,l:a,r:b,floor:g+.02,depth:APPLE_DEPTH});
   if(far){
     face(m,a,b,g+.02,head,0xe9e7e0,MILK_GLASS,.02);
     face(m,a,b,head-.55,head,0xffffff,MILK_GLASS,.03);
@@ -89,7 +91,7 @@ export function apple(m,e,top,level,foot){
     m.quad([x-.05,head-.01,-.9],[x-.05,head-.01,.5-APPLE_DEPTH],[x+.05,head-.01,.5-APPLE_DEPTH],[x+.05,head-.01,-.9],0x26292b,ENAMEL)
   }
   const sw=4.3,sh=2.25,sy=g+.75+sh/2,z=.04-APPLE_DEPTH;
-  m.box(c,sy,z,sw+.06,sh+.06,.04,ink,ENAMEL);
+  m.box(c,sy,z,sw+.06,sh+.06,.04,ink,GLOSS);
   m.quad([c-sw/2,sy-sh/2,z+.05],[c+sw/2,sy-sh/2,z+.05],[c+sw/2,sy+sh/2,z+.05],[c-sw/2,sy+sh/2,z+.05],0x8cc6ea,MILK_GLASS);
   if(near)for(const [u,y,w,h,tint] of [[-.9,-.62,1.9,.7,0x3f7fb0],[.7,-.35,1.7,.9,0x2b5d8c],[.1,.5,2.6,.35,0xd6ecf7]])
     m.panel(c+u,sy+y,z+.06+Math.abs(u)*.01,w,h,tint,MILK_GLASS);
@@ -97,28 +99,28 @@ export function apple(m,e,top,level,foot){
   niche(m,a,1,g,-1.2,-5.6);niche(m,b,-1,g,-1.2,-5.6);
   // The joints of the clear glass, and the steel frame of the doors.
   const P=(b-a)/5,dl=c-P/2,dr=c+P/2,dh=Math.min(head-.35,g+2.75);
-  for(let i=0;i<=5;i++)m.box(a+P*i,(g+head)/2,pane,.022,head-g,.05,0xaebcc0,ENAMEL);
-  m.box(c,head-.14,pane,b-a,.03,.05,0xaebcc0,ENAMEL);
-  for(const x of [dl,dr])m.box(x,(g+dh)/2,pane,.07,dh-g,.09,steel,ENAMEL);
-  m.box(c,dh,pane,P+.07,.07,.09,steel,ENAMEL);m.box(c,g+.05,pane,P,.07,.09,steel,ENAMEL);
-  m.box(c,(g+dh)/2,pane,.02,dh-g,.05,steel,ENAMEL);
-  if(near)for(const s of [-1,1])m.box(c+s*.13,g+1.25,pane+.09,.035,1,.035,ink,BRONZE);
+  for(let i=0;i<=5;i++)m.box(a+P*i,(g+head)/2,pane,.022,head-g,.05,0xaebcc0,GLOSS);
+  m.box(c,head-.14,pane,b-a,.03,.05,0xaebcc0,GLOSS);
+  for(const x of [dl,dr])m.box(x,(g+dh)/2,pane,.07,dh-g,.09,steel,GLOSS);
+  m.box(c,dh,pane,P+.07,.07,.09,steel,GLOSS);m.box(c,g+.05,pane,P,.07,.09,steel,GLOSS);
+  m.box(c,(g+dh)/2,pane,.02,dh-g,.05,steel,GLOSS);
+  if(near)for(const s of [-1,1])m.box(c+s*.13,g+1.25,pane+.09,.035,1,.035,ink,BRASS);
   entrance(m,'Apple Store, Hilldale',c,g,pane)
 }
 
 /* ---- Window displays ------------------------------------------------------ */
 function figure(m,x,y,z,top,legs){
   const skin=0xe9e5dc;
-  m.box(x,y+.03,z,.5,.06,.4,0xd8d3c8,ENAMEL,0,true);
-  for(const s of [-1,1])m.tube([x+s*.1,y+.06,z],[x+s*.09,y+.92,z],.06,.085,legs,6,ENAMEL);
-  m.tube([x,y+.9,z],[x,y+1.45,z],.15,.2,top,8,ENAMEL);
-  for(const s of [-1,1])m.tube([x+s*.23,y+1.42,z],[x+s*.28,y+.92,z+.05],.055,.042,top,5,ENAMEL);
-  m.tube([x,y+1.45,z],[x,y+1.56,z],.055,.05,skin,6,ENAMEL);
-  m.tube([x,y+1.55,z],[x,y+1.82,z],.085,.07,skin,8,ENAMEL,0,true)
+  m.box(x,y+.03,z,.5,.06,.4,0xd8d3c8,GLOSS,0,true);
+  for(const s of [-1,1])m.tube([x+s*.1,y+.06,z],[x+s*.09,y+.92,z],.06,.085,legs,6,GLOSS);
+  m.tube([x,y+.9,z],[x,y+1.45,z],.15,.2,top,8,GLOSS);
+  for(const s of [-1,1])m.tube([x+s*.23,y+1.42,z],[x+s*.28,y+.92,z+.05],.055,.042,top,5,GLOSS);
+  m.tube([x,y+1.45,z],[x,y+1.56,z],.055,.05,skin,6,GLOSS);
+  m.tube([x,y+1.55,z],[x,y+1.82,z],.085,.07,skin,8,GLOSS,0,true)
 }
 function rail(m,x,y,z,w,tints){
-  for(const s of [-1,1])m.box(x+s*w/2,y+.8,z,.03,1.6,.03,0xb89a68,BRONZE);
-  m.box(x,y+1.6,z,w+.03,.03,.03,0xb89a68,BRONZE);
+  for(const s of [-1,1])m.box(x+s*w/2,y+.8,z,.03,1.6,.03,0xb89a68,BRASS);
+  m.box(x,y+1.6,z,w+.03,.03,.03,0xb89a68,BRASS);
   for(let i=0,n=Math.round(w/.16);i<n;i++){
     const u=x+w*((i+.5)/n-.5),tint=tints[(i>>1)%tints.length];
     m.quad([u-.055,y+.62,z+.16],[u+.055,y+.62,z+.16],[u+.055,y+1.5,z+.12],[u-.055,y+1.5,z+.12],tint,0)
@@ -159,7 +161,7 @@ export function lululemon(entry,text=true){
       const sill=Math.max(level(l),level(r))+.3;
       face(m,l,r,foot,sill,frame,ENAMEL,.02);
       if(!near){glazing(m,l,r,sill,head,0,3,1,clear,I);continue}
-      m.uaveMetrics?.push({kind:'room',wall:e.index,l,r,depth:LULU_DEPTH});
+      m.uaveMetrics?.push({kind:'room',wall:e.index,l,r,floor:sill,depth:LULU_DEPTH});
       room(m,l,r,sill,head,0,-LULU_DEPTH,{wall:0xe9e2d6,floor:0xb58a5c});
       // Wood slats on the middle of the back wall.
       for(let k=-4;k<=4;k++)m.panel(c+k*.19,(sill+head)/2,.03-LULU_DEPTH,.13,head-sill-.5,shade(wood,k%2?1:.9),OAK);
@@ -168,8 +170,8 @@ export function lululemon(entry,text=true){
         figure(m,l+.65,sill,-.7,wear[(i+2)%6],wear[i%6]);
         rail(m,c+.55,sill,-.95,Math.min(1.9,W*.45),wear.map((_,k)=>wear[(k+i)%6]))
       }
-      for(let k=0;k<=3;k++)m.box(l+(r-l)*k/3,(sill+head)/2,-.05,k%3?.035:.08,head-sill,.07,frame,ENAMEL);
-      for(const v of [sill+.04,head-.75,head-.04])m.box(c,v,-.05,r-l,.06,.07,frame,ENAMEL)
+      for(let k=0;k<=3;k++)m.box(l+(r-l)*k/3,(sill+head)/2,-.05,k%3?.035:.08,head-sill,.07,frame,GLOSS);
+      for(const v of [sill+.04,head-.75,head-.04])m.box(c,v,-.05,r-l,.06,.07,frame,GLOSS)
     }
   }
 }
@@ -208,8 +210,8 @@ export function surLaTable(m,e,top,level,foot){
     recess(m,l+.15,r-.15,sill,base-.5,-d,dark,ENAMEL);
     glazing(m,l+.15,r-.15,sill,base-.5,d,1,1,clear,I);
     if(near){
-      casework(m,c,sill,d+.16,r-l-.5,.2,.2,0xc8a06d);
-      for(let k=0,n=4;k<n;k++)m.cyl(l+.4+(r-l-.8)*k/(n-1),sill+.31,d+.16,.1,.2,[0xb3262b,0xe8e2d2,0x2d4a63,0xd98a35][k%4],8,.11,ENAMEL)
+      casework(m,c,sill,d+.16,r-l-.5,.2,.2,0xc8a06d,WOOD);
+      for(let k=0,n=4;k<n;k++)m.cyl(l+.4+(r-l-.8)*k/(n-1),sill+.31,d+.16,.1,.2,[0xb3262b,0xe8e2d2,0x2d4a63,0xd98a35][k%4],8,.11,GLOSS)
     }
     slopedAwning(m,l+.18,r-.18,g,base-.02,.85,0xf0ede4,0x1f2122,{wall:e.index,shop:'SUR LA TABLE'})
   }
@@ -239,7 +241,7 @@ export function macysHall(m,e,top,level,foot){
     m.quad([u,spring,.02],[v,spring,.02],[v,b,.02],[u,a,.02],0x7f989c,ENAMEL);
     m.quad([u,a,.3],[v,b,.3],[v,b+.34,.3],[u,a+.34,.3],green,ENAMEL);
     m.quad([u,a+.34,.3],[v,b+.34,.3],[v,b+.34,-.6],[u,a+.34,-.6],shade(green,1.2),ENAMEL);
-    m.quad([v,a>b?b:b,0],[u,a,0],[u,a,.3],[v,b,.3],shade(green,.6),ENAMEL);
+    m.quad([v,b,0],[u,a,0],[u,a,.3],[v,b,.3],shade(green,.6),ENAMEL);
     // The back of the bow, above the roof.
     m.quad([v,spring,-.6],[u,spring,-.6],[u,a+.34,-.6],[v,b+.34,-.6],shade(tan,.8),ENAMEL);
     if(near&&i)face(m,u-.035,u+.035,spring,a,green,ENAMEL,.05)
