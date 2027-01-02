@@ -381,8 +381,9 @@ function mode(to){
   syncWaterModes(true)
 }
 function unlock(){if(document.pointerLockElement)document.exitPointerLock?.()}
-function stop(){
-  radio.vehicle(false,null,true);
+function stop({browse=false}={}){
+  if(browse)radio.open(false);
+  else radio.vehicle(false,null,true);
   friends?.chat?.close();
   friends?.gestures.reset();
   game?.snack?.quiet();
@@ -392,7 +393,8 @@ function stop(){
   player?.stop();state.speed=0;
   unlock();cancelAnimationFrame(queued);queued=0;
   hintOff();flash.classList.remove('visible');
-  audio.mode('pause')
+  audio.mode(browse?'browse':'pause');
+  if(browse)radio.notifyBroadcast()
 }
 // Keep direct-link hints for a solo retry if joining from the title fails.
 // A deliberate return home or a new destination consumes them together.
@@ -462,6 +464,7 @@ function screen(to,{unavailable=false}={}){
   lastTick=lastDraw=performance.now();lastInfo=0;
   if(profiling)game?.perf?.resetPacing();
   audio.mode('game');
+  radio.notifyBroadcast();
   canvas.focus({preventScroll:true});
   if(to==='game'){if(!flying())race?.resume();flock?.refresh();telemetry(true)}
   if(!queued)queued=requestAnimationFrame(update)
@@ -1075,7 +1078,7 @@ async function land(){
 function openMap(){
   if(view==='map'){atlas.close();return}
   if(view!=='game'&&view!=='pause')return;
-  dismiss(true);stop();view='map';
+  dismiss(true);stop({browse:audio.listening});view='map';
   atlas.open(game.interior?{...state,...indoors.outside()}:state);
   if(profiling)atlas.perfHeatmap?.onMapOpen()
 }
@@ -1500,6 +1503,7 @@ function resumeLive(){
   lastTick=lastDraw=performance.now();
   if(profiling)game?.perf?.resetPacing();
   audio.mode('game');
+  radio.notifyBroadcast();
   if(!document.hidden&&!queued)queued=requestAnimationFrame(update)
 }
 function popup(name,error,{pause=false}={}){
@@ -1520,7 +1524,7 @@ function popup(name,error,{pause=false}={}){
       unlock();
       player?.stop();
     }else{
-      view='pause';stop()
+      view='pause';stop({browse:!pause&&name!=='pause'&&name!=='error'})
     }
   }else if(view==='pause'&&live){
     resumeLive()
@@ -2037,7 +2041,11 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&view==='game'&&race?.run&&!race.run.finished)popup('pause',undefined,{pause:true});
   friends?.gestures.reset();
   friends?.voice?.syncAudioState();
-  audio.fade();radio.sync();player?.stop();lastTick=lastDraw=performance.now();
+  audio.fade();
+  // Never start media on a hide event. The voice controller independently
+  // gates capture, incoming speech and vehicle broadcasts while hidden.
+  if(!document.hidden)radio.sync();
+  player?.stop();lastTick=lastDraw=performance.now();
   if(profiling)game?.perf?.resetPacing();
   photoSession.reset();
   if(!document.hidden&&active()&&!queued)queued=requestAnimationFrame(update)
