@@ -61,6 +61,26 @@ Everything else there except the name, place and width of a shop is an estimate:
 
 The south end has no tenants in the map, so those four fronts are placed by hand. Title Nine is in the map twice, and both places have its name. Names are lettered in the alphabet of the game. There are no logos.
 
+## Sheboygan Avenue
+
+`src/sheboygan-avenue.js` models 25 buildings along the avenue and on Segoe Road. Footprints, names and most heights come from the map and lidar. Colors, materials, roofs and the order of windows and balconies follow open street photographs by hobbesvsboyle on Panoramax, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). As above, no photograph is in the repository and nothing was traced.
+
+| Building | Photographs |
+| --- | --- |
+| Walk-ups of whitewashed brick west of Segoe Road | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=f424551b-2db6-4828-b35c-0090fd51c9fd), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=1da46060-45cf-442b-8bfa-fab3a604d53e), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=49e5c30a-dd88-487a-9d0f-25b13508305a), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=8db33c14-f048-4f7b-a614-2b6579e7dcc6) |
+| Ramp, offices and apartments at Madison Yards | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=5f339c70-1770-4c8b-9782-a3bbb727a074), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=4e43f977-953b-47d7-9e00-8e04a8c1bb73), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=a4033e70-e707-440e-b4f8-5a07dca9e128), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=c965c7f0-ab04-4493-b926-83b032e85c1e) |
+| Hill Farms State Office Building and the state ramp, 4846 | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=339fc7af-ac42-4dd9-ad32-3d7a72967e95), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=628b05fc-f226-48e1-b270-e57136241efd), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=34875e1a-a043-4863-877e-861b2ef5f09a) |
+| Park Tower, 4801, and Hilldale Tower, 4817 | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=b3b7d9f9-eb1f-48a7-98a9-cef2109d284b), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=34875e1a-a043-4863-877e-861b2ef5f09a), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=d611fed6-de40-4700-92d6-12b7535f4247) |
+| 4833 | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=205137e2-590f-4eba-8ffa-3df1010313b1), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=42818c58-5f1b-422c-9206-31284133a212), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=c0862023-5255-4b2d-becf-56ae65963c72), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=6befd9a9-d60a-4138-9d98-52383e3a8fdb) |
+| 4849 and 4859 | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=d46f2ec9-c350-4dc9-8b50-d9ca43de130b), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=1ac8739b-38bd-45d8-bc6f-1e884161d06c), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=a6f683c2-a813-414e-baa7-5422be74ca59), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=f249b2b2-b171-4106-8854-cf910f700be5) |
+| 5001 and 5015 | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=6892a153-4e46-4cba-bb72-c035dddfbf30), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=a4088a1b-db08-4866-904b-9c2fd0355f65) |
+| Chapel Hill, 5002 | [2025-10-11](https://api.panoramax.xyz/#focus=pic&pic=4f3934ac-a10a-4ec6-8a1e-673166ab792a), [2025-10-11](https://api.panoramax.xyz/#focus=pic&pic=1d804fb4-db1a-4568-9509-5207180a91f6), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=315c1428-19d0-4196-a062-3cce7707f4bf) |
+| 5019, 5021, 5022 and the red-brown brick building at the west end | [2025-10-11](https://api.panoramax.xyz/#focus=pic&pic=09a8d760-c414-4eff-9d86-03f18dd0bd29), [2025-10-11](https://api.panoramax.xyz/#focus=pic&pic=7edd6c53-ca1f-4fae-9934-87ae851e85a3), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=bc5fb593-f8f5-4d5f-ad67-0089e2823e4f), [2025-10-11](https://api.panoramax.xyz/#focus=pic&pic=16388f70-6b86-4286-b5d1-f9bca007374b), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=44a1d4cd-c36d-408e-bf90-2ec688946f77) |
+| American Red Cross | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=a6f683c2-a813-414e-baa7-5422be74ca59), [2025-10-11](https://api.panoramax.xyz/#focus=pic&pic=b9c8cd1e-1737-4cee-b179-34ed47a4f91a) |
+| Weston Place, the Venture and Coventry on Segoe Road | [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=c965c7f0-ab04-4493-b926-83b032e85c1e), [2025-10-22](https://api.panoramax.xyz/#focus=pic&pic=5f339c70-1770-4c8b-9782-a3bbb727a074) |
+
+These are estimates: every side that does not face a street, floor counts that the map does not have, the size of windows and balconies, and the base of the towers on Segoe Road. 530 N Eau Claire Avenue and the third whitewashed building stand behind the others and copy them. 5029 is hidden by trees in the photographs, so it has the general look of an apartment building, and so do the buildings that do not front the avenue. The low brick wall along the sidewalk, the log wall at the west end and the red bus lane are missing. Buildings have no name signs.
+
 ## Rebuild
 
 Run from the project root with Python 3, NumPy, SciPy, Shapely 2, rasterio, laspy, lazrs and pyproj.
