@@ -54,6 +54,10 @@ For the Computer Sciences exterior, keep the Orchard Street recess in `src/compu
 
 - Team map positions are game coordinates only. Public Campus clients advertise support with `?teamMap=1`. Keep this team-only feed separate from nearby avatars, collision and voice. Check `node tests/team-bearings.mjs` and the Go team tests when changing it.
 
+## Capitol Square
+
+- Keep the Henry raster edge at x=1024. The Capitol paths use `squareGrade` and the extra ground tiles in `src/henry.js`. The permanent skyline and streamed street detail share a footprint. Run `node tests/capitol-square.mjs` and `node tests/henry.mjs` after moving paths, stairs or district limits.
+
 ## Film
 
 Keep Film opt-in in every build. Store it as the graphics preference while retaining High’s numeric rendering path. Direct links never overwrite the saved choice. Keep profiling tools out of public builds. See `devtool/perf/README.md` for pacing, production and recording checks.
