@@ -20,6 +20,7 @@ Add new entries under **[Unreleased]** as part of your pull request.
 - Pack the same Lake Mendota depth readings into a smaller download for the browser and offline game (#339, #494).
 
 ### Added
+- **Hilldale shop fronts:** See into the Apple Store from the green, look at the window displays of lululemon on the corner, and find Sur La Table, Macy's glass hall and the stone piers of The Plaza as in photographs. The lululemon front is an estimate.
 - Automatically upload bug-report screenshots when clicking **Open GitHub Issue** (opt-out checkbox in the Report a bug dialog) so the image embeds directly in the pre-filled GitHub issue without manual copy/paste, falling back to clipboard copy or PNG download when offline, unchecked, or talking to an older server.
 - Record campus footage with a 30 FPS Film preset, up to 4K, in Settings → Graphics (#570).
 - See small groups of mallards and loose flocks of gulls along Lake Mendota (#575).
