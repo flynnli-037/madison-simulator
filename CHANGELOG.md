@@ -20,6 +20,7 @@ Add new entries under **[Unreleased]** as part of your pull request.
 - Pack the same Lake Mendota depth readings into a smaller download for the browser and offline game (#339, #494).
 
 ### Added
+- **Sheboygan Avenue:** The district west of campus continues 1.15 km past Segoe Road to North Whitney Way, with streets, ground, trees and building heights from the map and the 2017 lidar survey. Shared rooms still end at the campus limit.
 - **Hilldale on the map:** A pin marks the mall, and waits at the edge of the map while you look at campus. Search for Hilldale or one of its larger shops to set a route or travel there. In a shared room the card says to leave the room first.
 - **Hilldale shop fronts:** See into the Apple Store from the green, look at the window displays of lululemon on the corner, and find Sur La Table, Macy's glass hall and the stone piers of The Plaza as in photographs. The lululemon front is an estimate.
 - Automatically upload bug-report screenshots when clicking **Open GitHub Issue** (opt-out checkbox in the Report a bug dialog) so the image embeds directly in the pre-filled GitHub issue without manual copy/paste, falling back to clipboard copy or PNG download when offline, unchecked, or talking to an older server.

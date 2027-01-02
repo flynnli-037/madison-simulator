@@ -1,13 +1,13 @@
-# University Avenue west and Hilldale
+# University Avenue west, Hilldale and Sheboygan Avenue
 
-The district west of the campus grid. It continues University Avenue from x = −3584 past Shorewood Boulevard, Blackhawk Avenue and Midvale Boulevard to North Segoe Road. South of the avenue it takes in Hilldale: Price Place, The Plaza, both parking ramps, Target and the streets around them as far as Heather Crest. The campus, height, shoreline and lighting files are unchanged.
+The district west of the campus grid. It continues University Avenue from x = −3584 past Shorewood Boulevard, Blackhawk Avenue and Midvale Boulevard to North Segoe Road. South of the avenue it takes in Hilldale: Price Place, The Plaza, both parking ramps, Target and the streets around them as far as Heather Crest. West of Segoe Road it follows Sheboygan Avenue past Madison Yards and Eau Claire Avenue to North Whitney Way. The campus, height, shoreline and lighting files are unchanged.
 
 ## Extent
 
 | | West | North | East | South |
 | --- | --- | --- | --- | --- |
-| Data | −4608 | −128 | −3584 | 768 |
-| Limit of travel | −4498 | 88 | campus limit, −3474 | 656 |
+| Data | −5760 | −128 | −3584 | 768 |
+| Limit of travel | −5650 | 88 | campus limit, −3474 | 656 |
 
 Coordinates are metres from 43.077° N, 89.4° W, with x east and z south. The strip between the two limits keeps the end of the data out of reach. Beyond it, the distant hills continue as before. Inside it they sink below the streamed ground near the camera, in WebGL 2 and in native WebGPU.
 
@@ -15,7 +15,7 @@ Shared rooms still end at the campus limit, because the positions that clients a
 
 ## Sources
 
-- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0: streets, paths, footprints, land use, trees and street furniture. The base timestamp of the extract is 2026-12-31T09:05:50Z.
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0: streets, paths, footprints, land use, trees and street furniture. The base timestamp of the extract is 2027-01-02T08:07:21Z.
 - [U.S. Geological Survey 3DEP](https://www.usgs.gov/3d-elevation-program), public domain: [the 2017 Dane County lidar survey](https://usgs-lidar-public.s3.amazonaws.com/WI_DaneCo_2017/ept.json) for the ground, roofs and tree crowns.
 - Booking sites for the SpringHill Suites at 4601 Frey Street, which opened after the lidar flight: [Northstar Meetings Group](https://www.northstarmeetingsgroup.com/Meeting-Event-Venues/Madison/Convention-Hotel/SpringHill-Suites-Madison-p59430401) and [HotelPlanner](https://www.hotelplanner.com/Hotels/292408/Reservations-Springhill-Stes-Madis-Marriott-Madison-4601-Frey-St-53705). Both list 11 floors.
 
@@ -24,8 +24,11 @@ The mall is one footprint in OpenStreetMap with a building part for each tenant.
 These heights are assumptions:
 
 - The hotel tower is 34.7 m high for its 11 floors and stands on the west end of the footprint. The low wing is 7.6 m high.
-- Twelve garage-sized buildings had no roof in the 2017 survey and are 3.5 or 4.2 m high.
+- Most buildings without a roof in the 2017 survey are the size of a garage. They had nothing to measure and are 3.5 or 4.2 m high.
+- The parking ramp at Madison Yards is 15.5 m high for five decks and the shop next to it 9.2 m for two tall floors, both from street photographs. The other new buildings there have a number of floors on the map.
 - Anything else built or altered after 2017 has the wrong height.
+
+From x = −5056 to −5232 University Avenue crosses the railroad on a bridge. The game has no bridges here, so the generator lets the avenue down a bank at 6% instead, and the tracks cross it at grade.
 
 ## Shops and nearby buildings
 
@@ -64,7 +67,7 @@ Run from the project root with Python 3, NumPy, SciPy, Shapely 2, rasterio, lasp
 
 ```sh
 work=$(mktemp -d)
-curl -fsS https://overpass-api.de/api/interpreter -o "$work/osm.json" --data-urlencode 'data=[out:json][timeout:60][bbox:43.068935,-89.458153,43.079304,-89.442436];
+curl -fsS https://overpass-api.de/api/interpreter -o "$work/osm.json" --data-urlencode 'data=[out:json][timeout:60][bbox:43.068935,-89.472300,43.079304,-89.442436];
 (
   way[building];relation[building];way["building:part"];
   way[highway];way[railway];way[barrier];way[amenity=parking];
@@ -75,9 +78,9 @@ python3 scripts/hilldale-lidar.py "$work/lidar"
 python3 scripts/hilldale.py "$work/osm.json" "$work/lidar"
 ```
 
-The lidar step downloads 223 tiles, 55 MB. The map query returns current data, so compare the counts below after a rebuild. Both scripts accept another rectangle as `west north south`, in multiples of 128 m.
+The lidar step downloads 434 tiles, 103 MB. The map query returns current data, so compare the counts below after a rebuild. Both scripts accept another rectangle as `west north south`, in multiples of 128 m.
 
-This revision has 462 buildings, 674 road and path segments, 59 surface areas, 1367 trees, 121 fixtures and 122 shop fronts. The two surveys overlap for 12 m at x = −3584. Their median difference there is 0 m, 95% of the samples are within 0.09 m and the largest difference is 0.58 m. The game blends it out over 32 m.
+This revision has 705 buildings, 1144 road and path segments, 100 surface areas, 2804 trees, 174 fixtures and 122 shop fronts. The two surveys overlap for 12 m at x = −3584. Their median difference there is 0 m, 95% of the samples are within 0.09 m and the largest difference is 0.58 m. The game blends it out over 32 m.
 
 ## Format
 
