@@ -1,4 +1,4 @@
-// University Avenue west of the campus survey, toward Hilldale. The rectangle
+// University Avenue and Hilldale, west of the campus survey. The rectangle
 // comes with the data, so scripts/hilldale.py can extend it without a change here.
 // The campus rasters (height, light, shoreline) keep their extents.
 import {bbox} from './geo.js';
@@ -15,7 +15,7 @@ const seam=32;
 export function addHilldale(w,patch){
   const [west,north,east,south]=patch.bounds;
   if(w.bounds[0]!==east)return;
-  w.west={west:west+margin.west,north:north+margin.north,south:south-margin.south,open:true,
+  w.west={west:west+margin.west,north:north+margin.north,south:south-margin.south,open:true,shops:patch.shops,
     terrain:{west,north,east,south}};
   // The campus pack has the first 260 m of these buildings, with heights
   // guessed from their footprints. Replace them with the surveyed ones.

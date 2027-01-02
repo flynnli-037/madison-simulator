@@ -1,4 +1,4 @@
-// node tests/hilldale.mjs — University Avenue west of the campus survey, toward Hilldale.
+// node tests/hilldale.mjs — University Avenue and Hilldale, west of the campus survey.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -16,7 +16,7 @@ const read=name=>gunzipSync(readFileSync(new URL('../public/world/'+name+'.gz',i
 const patch=JSON.parse(read('hilldale'));
 const build=west=>{
   const h=read('height');
-  return new Campus(JSON.parse(read('campus')),new Int16Array(h.buffer,h.byteOffset,h.byteLength/2),null,west)
+  return new Campus(JSON.parse(read('campus')),new Int16Array(h.buffer,h.byteOffset,h.byteLength/2),new Uint8Array(read('backdrop')),west)
 };
 const before=build(null),world=build(patch);
 const [west,north,east,south]=patch.bounds;
@@ -51,6 +51,20 @@ for(let x=-3400;x>=world.west.west;x--){
   last=y
 }
 
+// The streets of the mall are open from end to end.
+for(const name of ['North Midvale Boulevard','Price Place','Hilldale Boulevard','The Plaza','Frey Street','Kelab Drive','Heather Crest']){
+  let steps=0;
+  for(const r of patch.roads)if(r[3]===name)for(let i=2;i<r[4].length;i+=2){
+    const [x,z,X,Z]=r[4].slice(i-2,i+2),long=Math.hypot(X-x,Z-z);
+    for(let d=0;d<=long;d+=.5){
+      const u=x+(X-x)*d/long,v=z+(Z-z)*d/long;
+      if(u<world.west.west||v>world.west.south||u>-3584)continue;
+      assert.equal(world.collide(u,v,.3),null,name+' blocked at '+[u,v]);steps++
+    }
+  }
+  assert(steps>100,name+' '+steps)
+}
+
 // Travel ends well before the data does, and only the corridor is open.
 const {west:w,north:n,south:s}=world.west;
 for(const [x,z] of [[w-1,190],[-3700,n-1],[-3700,s+1],[-3480,n-20],[-3480,s+20]])
@@ -71,10 +85,16 @@ assert(drone.inside(-3700,190)&&!drone.inside(w-5,190)&&!drone.inside(-3700,n-5)
 
 // Ground tiles exist under everything a visitor can stand on.
 const stream=new WorldStream(new T.Scene(),world,{solid:new T.ShaderMaterial(),sun:new T.Vector3(.68,.6,.46),u:{}});
-stream.schedule(w,190);
+const tiles=new Set();
+for(const [x,z] of [[w,190],[w,s],[-3700,n],[-3700,s]]){
+  stream.schedule(x,z);
+  for(const j of stream.jobs)if(j.kind==='g'){
+    tiles.add(j.x+','+j.z);
+    assert(j.x>=west&&(j.x>=east||j.z>=north&&j.z<south),'ground without data at '+[j.x,j.z])
+  }
+}
 for(let x=west;x<east;x+=128)for(let z=north;z<south;z+=128)
-  assert(stream.jobs.some(j=>j.kind==='g'&&j.x===x&&j.z===z),'missing ground at '+[x,z]);
-assert(!stream.jobs.some(j=>j.kind==='g'&&(j.x<west||j.x<east&&(j.z<north||j.z>=south))),'ground without data');
+  assert(tiles.has(x+','+z),'missing ground at '+[x,z]);
 
 // Buildings: one per footprint, on the ground, with the surveyed heights.
 for(const b of patch.buildings){
@@ -94,9 +114,22 @@ for(const b of world.buildings){
   if(X<=east&&x>=west&&z>=north&&Z<=south)assert(patch.buildings.some(q=>q[0]===b[0]),'stale '+b[0])
 }
 
+// The mall steps down from the department store to the shops. Each front lies on a wall.
+const mall=patch.buildings.filter(b=>b[0]===37570557).map(b=>b[4]);
+assert(mall.length===5&&Math.max(...mall)>9.5&&Math.min(...mall)<6,'one roof over the mall: '+mall);
+assert(patch.shops.length>110&&new Set(patch.shops.map(s=>s[1])).size>38);
+for(const [id,name,,x,z,X,Z] of patch.shops){
+  assert(patch.buildings.some(b=>b[0]===id&&[[x,z],[X,Z]].every(([u,v])=>{
+    const p=b[6][0],{x:a,z:c}=closest([...p,p[0],p[1]],u,v);
+    return Math.hypot(a-u,c-v)<.15
+  })),'front off the wall: '+name);
+  const long=Math.hypot(X-x,Z-z),u=(x+X)/2+(Z-z)/long,v=(z+Z)/2-(X-x)/long;
+  assert.notEqual(world.collide(u,v,.1),'building','front against a wall: '+[name,u,v])
+}
+
 // Paint and traffic direction come with the data.
 for(const [i,style] of patch.crossings)assert.equal(crossingTreatment(patch.roads[i][4]),style);
 for(const [i,way] of patch.oneway)assert.equal(oneWay(patch.roads[i]),way);
 const main=patch.roads.filter(r=>r[3]==='University Avenue'&&r[0]===1);
 assert(main.length&&main.every(r=>oneWay(r)),'both carriageways are one-way');
-console.log('University Avenue west',{buildings:patch.buildings.length,trees:patch.trees.length,travel:Math.round(-3474-w)+' m farther'});
+console.log('Hilldale',{buildings:patch.buildings.length,shops:patch.shops.length,trees:patch.trees.length,travel:Math.round(-3474-w)+' m farther'});

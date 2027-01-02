@@ -1,4 +1,4 @@
-"""Build the University Avenue addition west of the campus survey.
+"""Build the addition west of the campus survey: University Avenue and Hilldale.
 Run from the repository root. See tests/hilldale-references.md for the inputs.
 python3 scripts/hilldale.py osm.json lidar-folder [west north south]
 """
@@ -22,7 +22,7 @@ from grid import project
 
 random.seed(3584)
 EAST = -3584
-WEST, NORTH, SOUTH = map(int, sys.argv[3:6]) if len(sys.argv) > 3 else (-4096, -128, 512)
+WEST, NORTH, SOUTH = map(int, sys.argv[3:6]) if len(sys.argv) > 3 else (-4608, -128, 768)
 PAD = 12            # metres of lidar kept around the rectangle
 STEP = 4            # metres between the stored elevation samples
 LAKE = 259.04       # the lake level of scripts/compile.py
@@ -173,21 +173,78 @@ for o in osm['elements']:
             for r in ('outer', 'inner')}
         shapes += [(-o['id'], t, q) for q in polygons(part['outer'].difference(part['inner']))]
 
-out = {k: [] for k in ('buildings', 'roads', 'areas', 'trees', 'props', 'walls', 'gardens', 'crossings', 'oneway')}
+# Hilldale's shops are mapped as parts of its long buildings. Two of them are
+# also tagged as buildings, and one untagged shop is drawn as a building only.
+# The hotel is newer than the lidar. Booking sites list 11 floors, and a street
+# photo shows a tower at the west end. The low wing's height is a guess.
+HOTEL, TOWER_EDGE, TOWER, WING = 545369207, -4493, 34.7, 7.6
+def tenancy(t):
+    return 'building:part' in t and 'indoor' not in t and 'leisure' not in t or t.get('leisure') == 'fitness_centre' and 'indoor' not in t
+tenants = [(t, p) for _, t, p in shapes if tenancy(t)]
+malls = {i: p for i, t, p in shapes if t.get('building') and 'building:part' not in t
+         and sum(q.intersection(p).area > .9*q.area for _, q in tenants) > 1}
+inner = {i for i, t, p in shapes if t.get('building') and any(i != j and p.intersection(q).area > .9*p.area for j, q in malls.items())}
+tenants += [(t, p) for i, t, p in shapes if i in inner and not tenancy(t)]
+
+# A shop mapped only as a point names the unit that it is in.
+for o in osm['elements']:
+    t = o.get('tags', {})
+    if o['type'] == 'node' and t.get('name') and ('shop' in t or 'amenity' in t):
+        at = S.Point(project(o['lon'], o['lat']))
+        for u, q in tenants:
+            if 'name' not in u and u.get('building:part') == ('retail' if 'shop' in t else t['amenity']) and q.distance(at) < 1.5:
+                u.update(name=t['name'], **{k: t[k] for k in ('shop', 'amenity') if k in t})
+
+def returns(p, base):
+    """Heights of the roof returns over a footprint."""
+    a, c, A, C = (int(round(v)) for v in p.bounds)
+    a, c = max(a, x0), max(c, z0)
+    part = roofs[c-z0:C-z0+1, a-x0:A-x0+1]
+    iz, ix = np.where((part > base+2) & (part < base+110))
+    return part[iz, ix][S.contains_xy(p, ix+a, iz+c)]-base
+
+def outlines(i, t, p):
+    if i == HOTEL:
+        a, c, A, C = p.bounds
+        return [(i, {**t, 'height': str(y)}, q) for box, y in ((S.box(a, c, TOWER_EDGE, C), TOWER), (S.box(TOWER_EDGE, c, A, C), WING))
+                for q in polygons(p.intersection(box))]
+    if i not in malls:
+        return [(i, t, p)]
+    base = max(.25, float(np.median([alt(*q) for q in p.exterior.coords])))
+    return [(i, t, q) for q in volumes(p, base)]
+
+def volumes(p, base):
+    """Split a mall where its roof steps: the department store, the former cinema and the low shops between them."""
+    steps = []
+    for _, q in tenants:
+        if q.intersection(p).area > .9*q.area:
+            y = returns(q, base)
+            if len(y) > .3*q.area:
+                steps.append((float(np.median(y)), q))
+    if not steps or max(y for y, _ in steps)-min(y for y, _ in steps) < 2:
+        return [p]
+    cut = (max(y for y, _ in steps)+min(y for y, _ in steps))/2
+    # Close the slivers between neighbouring shops. What is left belongs to the low part.
+    high = [S.union_all([q.buffer(.3, join_style='mitre') for y, q in steps if y > cut]).intersection(p)]
+    return [q for s in (high[0], p.difference(high[0])) for q in polygons(s.buffer(-.4, join_style='mitre').buffer(.4, join_style='mitre')) if q.area > 9]
+
+out = {k: [] for k in ('buildings', 'roads', 'areas', 'trees', 'props', 'walls', 'gardens', 'crossings', 'oneway', 'shops')}
 blockers, paved, estimated = [], [], []
+footprints = []
 for i, t, poly in shapes:
+    b = t.get('building', '')
+    if i in inner or 'building:part' in t:
+        continue
+    footprints += outlines(i, t, poly)
+for i, t, poly in footprints:
     b = t.get('building', '')
     if b and b not in ('no', 'construction', 'roof', 'carport', 'proposed', 'canopy') and t.get('location') != 'underground' and poly.area > 9:
         if not poly.intersects(rect):
             continue
         p = poly.simplify(.32 if poly.area > 850 else .23)
         base = max(.25, float(np.median([alt(*q) for q in p.exterior.coords])))
-        a, c, A, C = (int(round(v)) for v in p.bounds)
-        a, c = max(a, x0), max(c, z0)
-        part = roofs[c-z0:C-z0+1, a-x0:A-x0+1]
-        iz, ix = np.where((part > base+2) & (part < base+110))
-        keep = S.contains_xy(p, ix+a, iz+c)
-        y = float(np.percentile(part[iz, ix][keep], 46)-base) if keep.sum() > max(8, .05*p.area) else 0
+        found = returns(p, base)
+        y = float(np.percentile(found, 46)) if len(found) > max(8, .05*p.area) else 0
         seen, tall = y, size(t.get('height'), 0)
         floors = int(size(t.get('building:levels'), 0))
         storey = 3.23 if b in ('house', 'apartments', 'residential', 'dormitory', 'detached') else 3.96
@@ -245,6 +302,43 @@ for i, t, p in lines:
         if kind[0] in (1, 2) and t.get('oneway') in ('yes', '-1'):
             single = t['lanes'] == '1' if t.get('lanes') else t['highway'] == 'tertiary'
             out['oneway'].append([index, 1 if t['oneway'] == 'yes' else -1, int(single)])
+
+# --- Shop fronts: where a tenant meets a wall with a walk or street in front ---
+# The coordinates lie on the finished outline. src/hilldale-mall.js looks them up there.
+walks = S.STRtree([S.LineString(list(zip(r[4][::2], r[4][1::2]))) for r in out['roads'] if r[0] in (0, 1, 2)])
+solid = S.union_all([S.Polygon(list(zip(b[6][0][::2], b[6][0][1::2]))) for b in out['buildings']])
+for building in out['buildings']:
+    if building[0] not in malls:
+        continue
+    ring = building[6][0]
+    points = list(zip(ring[::2], ring[1::2]))
+    for (ax, az), (bx, bz) in zip(points, points[1:]+points[:1]):
+        long = float(np.hypot(bx-ax, bz-az))
+        if long < 1.5:
+            continue
+        dx, dz = (bx-ax)/long, (bz-az)/long
+        at = lambda u, d=0.: (ax+dx*u+dz*d, az+dz*u-dx*d)
+        spans = []
+        for t, q in tenants:
+            on = S.LineString([at(0), at(long)]).intersection(q.buffer(.7, join_style='mitre'))
+            us = [(x-ax)*dx+(z-az)*dz for g in S.get_parts(on) if g.geom_type == 'LineString' for x, z in g.coords]
+            if us and max(us)-min(us) > 1.9 and S.LineString([at(min(us)+.8), at(max(us)-.8)]).distance(q) < .6:
+                spans.append([min(us), max(us), t])
+        spans.sort(key=lambda s: s[0]+s[1])
+        # The .7 m tolerance makes neighbours overlap. They share the middle.
+        for p, q in zip(spans, spans[1:]):
+            if p[1] > q[0]:
+                p[1] = q[0] = (p[1]+q[0])/2
+        if spans:
+            spans[0][0] = 0 if spans[0][0] < 1 else spans[0][0]
+            spans[-1][1] = long if spans[-1][1] > long-1 else spans[-1][1]
+        for u, v, t in spans:
+            m = (u+v)/2
+            if v-u < .8 or solid.contains(S.Point(at(m, .6))):
+                continue
+            if len(walks.query(S.LineString([at(m, .5), at(m, 13)]), predicate='intersects')):
+                kind = t.get('amenity') or t.get('shop') or t.get('leisure') or ''
+                out['shops'].append([building[0], t.get('name', ''), kind, *(round(float(c), 1) for c in (*at(u), *at(v)))])
 
 # --- Trees: surveyed points first, then lidar canopy maxima ---
 taken, hard = raster(blockers), raster([p for p in paved if not p.is_empty])
