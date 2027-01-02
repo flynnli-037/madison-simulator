@@ -234,7 +234,7 @@ function colonial(m,b,w,lod){
 }
 // 4833: buff brick, tall strips of windows and a brown mansard.
 function mansard(m,b,w,lod){
-  const buff=[B,0xa89a86],brown=[SHINGLE,0x7a5c4c],strip=[P,0x74402f],low=b[4]*.68;
+  const buff=[B,0xa89a86],brown=[SHINGLE,0xb08c78],strip=[P,0x74402f],low=b[4]*.68;
   streetBuilding(m,b,w,lod,{
     zones:[{h:low,wall:buff,n:2,bays:[{p:3.9,w:1.45,h:1.5,y:.8,c:2,strip},{p:3.9,w:2.2,h:2,y:.25,c:2,balcony:{w:3,d:1.2,tint:0x3c302b,up:true}}],belt:0x3a2c26,beltTile:ENAMEL,beltHeight:.24},
       {wall:brown,n:1,bays:[{p:3.9,w:1.15,h:1.35,y:.75,c:2,frame:0x8f8574}]}],
@@ -380,7 +380,7 @@ function stateRamp(m,b,w,lod){
 // The ramp at Madison Yards: blank concrete toward the avenue, open decks
 // toward Segoe Road. Two openings near the west end are boarded up.
 function blankRamp(m,b,w,lod){
-  const concrete=[S,0xb4b5b1],frameTint=[P,0x2c2a28];
+  const concrete=[ENAMEL,0xa9aaa6],frameTint=[P,0x2c2a28];
   const blank=(m,e,top,level,foot)=>{
     const L=e.len;
     face(m,0,L,foot,top,concrete[1],concrete[0]);
