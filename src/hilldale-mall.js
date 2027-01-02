@@ -395,7 +395,9 @@ function ramp(m,b,w,lod){
       const way=walls.filter(a=>a.index<front&&a.len>9&&Math.abs(a.nz-e.nz)<.1).at(-1)||walls[0];
       const sign=Math.abs(way.nz-e.nz)<.2?way:walls.find(a=>a.len>9);
       m.at(sign.x,b[3],sign.z,sign.angle);
-      lettering(m,name,sign.len/2,top/n*1.2,.05,Math.min(6.4,sign.len-1.5),.6,0xa63a2c);
+      const wide=Math.min(6.4,sign.len-1.5);
+      lettering(m,name,sign.len/2,top/n*1.22,.08,wide,.6,ivory);
+      m.box(sign.len/2,top/n*1.22-.38,.06,wide+.2,.1,.12,0xa63a2c,ENAMEL);
       // Concrete edges of the brick bands.
       for(const a of walls)if(!stairs.includes(a.index)&&a.len>4){
         m.at(a.x,b[3],a.z,a.angle);
