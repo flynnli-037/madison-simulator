@@ -1,6 +1,7 @@
 import { gamesAt } from './activities.js';
 import { BAGS_SPOT } from './bags-sim.js';
 import { bakke } from './bakke-place.js';
+import { squareStop } from './capitol-square.js';
 import { PLACES } from './places.js';
 import { buildings } from './teaching-data.js';
 
@@ -40,8 +41,8 @@ export const hilldale={id:'hilldale',name:'Hilldale',icon:'ShoppingBag',district
   aliases:['Hilldale Shopping Center','Hilldale Mall','Price Place','The Plaza','Apple Store','lululemon',"Macy's",'Target',
     'Sephora',"L.L.Bean",'Shake Shack','Sur La Table','Anthropologie',"Levi's",'Madewell','sweetgreen'],
   note:'Shops and restaurants along Price Place and The Plaza, west of campus.'};
-// Apartment meeting points don't change the landmark passport.
-const apartments=[
+// Downtown meeting points do not change the landmark passport.
+const landmarks=[squareStop,
   {
     id: 'towers', name: 'The Towers on State', icon: 'Landmark',
     address: '502 N Frances St.', aliases: ['Towers', 'Buckner', '604 State St', 'Towers apartments'],
@@ -55,7 +56,7 @@ const apartments=[
     note: 'Look up from North Bedford Street at the apartment tower near the Kohl Center.'
   },
 ];
-const fixed=new Map([...PLACES,hilldale,...apartments,green,nick,bakke,...TEACHING].map(place=>[place.id,place]));
+const fixed=new Map([...PLACES,hilldale,...landmarks,green,nick,bakke,...TEACHING].map(place=>[place.id,place]));
 const roomId=(building,number)=>building.id+'-r'+number.toLowerCase();
 for (const building of TEACHING) for (const room of building.rooms) {
   const id=roomId(building,room.number);
@@ -73,7 +74,7 @@ export function roomDestination(building,number) {
 export function destinationGroup(place) {
   if (place.category==='game') return 'games';
   if (place.category==='academic') return 'academic';
-  return (PLACES.includes(place)||place===hilldale||apartments.includes(place)) ? 'places' : 'food';
+  return (PLACES.includes(place)||place===hilldale||landmarks.includes(place)) ? 'places' : 'food';
 }
 
 const abbr={
@@ -178,7 +179,7 @@ export class DirectoryIndex {
       used.add(place.id);
       return true;
     });
-    this.entries=[...PLACES,hilldale,...apartments,green,nick,bakke,...TEACHING,...this.extras].map(index);
+    this.entries=[...PLACES,hilldale,...landmarks,green,nick,bakke,...TEACHING,...this.extras].map(index);
   }
   // An unlisted room can still lead to its building. Keep these suggestions
   // separate from real matches so an unknown room never gets an identifier.
